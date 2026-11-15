@@ -181,6 +181,10 @@ def convert(csv_path: Path, expected: int | None = EXPECTED_COUNT) -> list[dict]
             card["stone_tablet"] = True
         if row.get("w_mamodo"):                   # W魔物:類型仍是魔物,記下名字中的兩隻魔物與兩個搭檔
             card.update(derive_w_mamodo(row))
+        if row.get("spell_no"):                   # 戰術編號(卡面「〇〇第N の術」;未公開為 X),只供顯示
+            card["spell_no"] = "X" if row["spell_no"] == "X" else int(row["spell_no"])
+        if row["type"] == "mamodo":               # 搭檔(卡面「パートナー＝〇〇」),只供顯示;沒有搭檔時為空清單
+            card["partners"] = [x.strip() for x in row["related_partner_ja"].split("／") if x.strip()]
         cards.append(card)
 
     cards.sort(key=lambda c: (c["number"][0], c["number"]))

@@ -182,3 +182,24 @@ def test_power_multiplier_prefix(tmp_path):
     p = tmp_path / "cards_ja.csv"
     write_csv(p, [{**SPELL, "number": "S-160", "power": "×3000", "damage": "?", "sets_ja": "LEVEL:5"}])
     assert convert(p, expected=None)[0]["power"] == {"special": True, "per_heads": 3000}
+
+
+def test_spell_number_and_partners(tmp_path):
+    # 身分行資料(card-flavor-identity):戰術 spell_no(整數或 "X"、指令戰術沒有);魔物 partners
+    p = tmp_path / "cards_ja.csv"
+    write_csv(p, [{**SPELL, "number": "S-001", "spell_no": "1", "sets_ja": "LEVEL:1"},
+                  {**SPELL, "number": "S-100", "spell_no": "X", "sets_ja": "LEVEL:3"},
+                  {**SPELL, "number": "S-145", "related_mamodo_ja": "コマンド", "sets_ja": "LEVEL:4"},
+                  {**MAMODO, "number": "M-001", "sets_ja": "LEVEL:1"},
+                  {**MAMODO, "number": "M-103", "name_ja": "ガッシュ・ベル＆キャンチョメ", "w_mamodo": "1",
+                   "related_partner_ja": "高嶺清麿／パルコ・フォルゴレ", "sets_ja": "LEVEL:5"},
+                  {**MAMODO, "number": "PR-012", "related_partner_ja": "", "sets_ja": "プロモ"},
+                  {"number": "E-001", "type": "event", "name_ja": "守る心", "class": "none", "ad": "A",
+                   "cost": "0", "effect_ja": "x", "sets_ja": "LEVEL:1"}])
+    cards = {c["number"]: c for c in convert(p, expected=None)}
+    assert cards["S-001"]["spell_no"] == 1 and cards["S-100"]["spell_no"] == "X"
+    assert "spell_no" not in cards["S-145"] and "spell_no" not in cards["M-001"]
+    assert cards["M-001"]["partners"] == ["高嶺清麿"]
+    assert cards["M-103"]["partners"] == ["高嶺清麿", "パルコ・フォルゴレ"]
+    assert cards["PR-012"]["partners"] == []
+    assert not {"partners", "spell_no"} & set(cards["E-001"]) and "partners" not in cards["S-001"]

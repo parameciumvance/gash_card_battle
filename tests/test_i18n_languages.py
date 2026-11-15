@@ -42,6 +42,12 @@ def cards_json():
 
 
 def card_texts(lang):
+    """卡片文字檔的卡片項目(略過 `_comment`、`_names` 等底線開頭的保留鍵)。"""
+    data = json.loads((DATA / f"cards.{lang}.json").read_text(encoding="utf-8"))
+    return {k: v for k, v in data.items() if not k.startswith("_")}
+
+
+def card_text_file(lang):
     return json.loads((DATA / f"cards.{lang}.json").read_text(encoding="utf-8"))
 
 
@@ -199,7 +205,51 @@ def test_card_text_name_ja_matches_csv(lang):
 
 
 def test_ja_card_texts_are_generated():
-    assert card_texts("ja") == build_ja(load_csv())
+    assert card_text_file("ja") == build_ja(load_csv())
+
+
+# ---------------------------------------------------------------- 風味文與身分行的名字(card-flavor-identity)
+
+def test_ja_flavor_examples():
+    ja = card_texts("ja")
+    assert ja["M-001"]["flavor"] == [{"text": "イギリスの森の中で倒れているところを、清麿の父に助けられた。"}]
+    assert [line.get("src") for line in ja["Ex-077"]["flavor"]] == ["tbb", "file-1"]
+    assert not ja["Ex-077"]["flavor"][0]["text"].startswith("(")
+    assert ja["Ex-020"]["flavor"][1] == {"text": "ちっとも反省しねぇ!!! もう許さねぇ!!!"}      # 空括號去掉
+    assert [line.get("src") for line in ja["E-024"]["flavor"]] == [None, "level-s"]
+    assert [line.get("src") for line in ja["P-052"]["flavor"]] == [None, None]
+    assert [line.get("src") for line in ja["PR-014"]["flavor"]] == ["ps2", "gc"]
+    assert ja["E-029"]["flavor"][0]["text"].startswith('"オレの友達"')
+    assert ja["Ex-013"]["flavor"] == []                                          # 沒有風味文
+
+
+def test_flavor_unknown_mark_raises():
+    from tools.build_card_texts import parse_flavor
+    with pytest.raises(ValueError, match="X-001"):
+        parse_flavor({"number": "X-001", "flavor_ja": "(ポスター)テスト"})
+
+
+@pytest.mark.parametrize("lang", ("en", "zh-TW", "zh-CN"))
+def test_flavor_lines_match_ja(lang):
+    ja, texts = card_texts("ja"), card_texts(lang)
+    shape = lambda t: [line.get("src") for line in t.get("flavor", [])]   # noqa: E731
+    assert [n for n in ja if shape(texts[n]) != shape(ja[n])] == []
+    assert [n for n in ja if any(not line.get("text") for line in texts[n].get("flavor", []))] == []
+    if lang == "en":                                                           # 英文已翻譯,沒有假名
+        assert [n for n in ja if any(KANA_RE.search(line["text"]) for line in texts[n]["flavor"])] == []
+
+
+@pytest.mark.parametrize("lang", ("en", "zh-TW", "zh-CN"))
+def test_identity_names_translated(lang):
+    # 身分行的名字:有同名卡就用卡名,沒有的(只出現在魔物卡上的搭檔)要在 _names
+    texts, names = card_texts(lang), card_text_file(lang).get("_names", {})
+    strip = lambda n: re.sub(r"\s*[（(][^（()）]*[）)]\s*$", "", n)   # noqa: E731  家族名:去掉括號註記
+    by_ja = {t["name_ja"] for t in texts.values()} | {strip(t["name_ja"]) for t in texts.values()}
+    needed = {p for c in cards_json().values() for p in c.get("partners", [])}
+    needed |= {c["related_mamodo"] for c in cards_json().values() if c["type"] in ("spell", "partner")
+               and c["related_mamodo"] != "コマンド"}
+    assert sorted(n for n in needed if n not in by_ja and n not in names) == []
+    assert sorted(set(names) & by_ja) == []                                    # 有卡的名字不重複登記
 
 
 # ---------------------------------------------------------------- 簡體中文(由繁中產生)
@@ -215,14 +265,13 @@ def test_zh_cn_files_are_generated_from_zh_tw():
 def test_zh_cn_converts_script_and_keeps_names():
     zh_tw, zh_cn = card_texts("zh-TW"), card_texts("zh-CN")
     assert zh_cn["M-001"]["name"] == "贾修・贝尔"                     # 譯名只轉字形
-    assert {n: t["name_ja"] for n, t in zh_cn.items() if isinstance(t, dict)} == \
-        {n: t["name_ja"] for n, t in zh_tw.items() if isinstance(t, dict)}   # 日文原名不轉換
+    assert {n: t["name_ja"] for n, t in zh_cn.items()} == {n: t["name_ja"] for n, t in zh_tw.items()}   # 日文原名不轉換
     assert load("zh-CN.json")["app.title"] == load("zh-TW.json")["app.title"]
     assert load("zh-CN.json")["ui.landing.npc"] == "NPC 对战"
 
 
 def test_zh_cn_terms():
-    effects = "".join(t["effect"] for t in card_texts("zh-CN").values() if isinstance(t, dict))
+    effects = "".join(t["effect"] for t in card_texts("zh-CN").values())
     assert "【宣告使用→】" in effects and "声明" not in effects        # 遊戲術語保留
     rules = (I18N / "rules.zh-CN.json").read_text(encoding="utf-8")
     assert "进阶规则" in rules and "高端" not in rules
