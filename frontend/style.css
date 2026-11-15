@@ -1685,3 +1685,12 @@ body.sending #card-menu button { pointer-events: none; opacity: .6; }
 #tutorial-panel .tutorial-fold { font-size: 12px; padding: 3px 10px; border-radius: 6px;
   border: 1px solid var(--panel-line); background: transparent; color: var(--ink-dim); cursor: pointer; }
 #tutorial-panel.collapsed { gap: 4px; padding-top: 6px; padding-bottom: 6px; }
+
+/* 詳情的身分行與風味文(battle-ui「詳情的身分行與風味文」):只在放大檢視與詳情面板(cardEl 的 fullName) */
+.card .cidentity { font-size: 11px; font-weight: bold; color: #4a4335; margin-top: 4px; }
+.card .cflavor { font-size: 11px; font-style: italic; color: #5d5547; margin-top: 2px;
+  border-top: 1px dashed rgba(74,67,53,.35); padding-top: 3px; }
+.card .cflavor-line + .cflavor-line { margin-top: 2px; }
+.card .cflavor-src { font-style: normal; font-weight: bold; margin-right: 2px; }
+#zoom-card .card .cidentity { font-size: 13px; }
+#zoom-card .card .cflavor { font-size: 12.5px; }

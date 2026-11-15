@@ -1094,6 +1094,9 @@
   "damage": null,
   "sets": [
    "ex-sheet-1"
+  ],
+  "partners": [
+   "高嶺清麿"
   ]
  },
  {
@@ -1114,6 +1117,9 @@
   "sets": [
    "ex-sheet-1",
    "tbb1"
+  ],
+  "partners": [
+   "詞音"
   ]
  },
  {
@@ -1134,6 +1140,9 @@
   "sets": [
    "ex-sheet-1",
    "tbb1"
+  ],
+  "partners": [
+   "遠藤喜一郎"
   ]
  },
  {
@@ -1153,6 +1162,9 @@
   "damage": null,
   "sets": [
    "ex-sheet-1"
+  ],
+  "partners": [
+   "窪塚泳太"
   ]
  },
  {
@@ -1172,6 +1184,9 @@
   "damage": null,
   "sets": [
    "ex-sheet-1"
+  ],
+  "partners": [
+   "大海恵"
   ]
  },
  {
@@ -1191,6 +1206,9 @@
   "damage": null,
   "sets": [
    "ex-sheet-1"
+  ],
+  "partners": [
+   "清兵衛"
   ]
  },
  {
@@ -1316,7 +1334,8 @@
   "damage": 2,
   "sets": [
    "ex-sheet-1"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "Ex-014",
@@ -1335,7 +1354,8 @@
   "damage": 1,
   "sets": [
    "ex-sheet-1"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "Ex-015",
@@ -1354,7 +1374,8 @@
   "damage": null,
   "sets": [
    "ex-sheet-1"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "Ex-016",
@@ -1373,7 +1394,8 @@
   "damage": 1,
   "sets": [
    "ex-sheet-1"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "Ex-017",
@@ -1392,7 +1414,8 @@
   "damage": 1,
   "sets": [
    "ex-sheet-1"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "Ex-018",
@@ -1411,7 +1434,8 @@
   "damage": null,
   "sets": [
    "ex-sheet-1"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "Ex-019",
@@ -1430,7 +1454,8 @@
   "damage": null,
   "sets": [
    "ex-sheet-1"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "Ex-020",
@@ -1449,7 +1474,8 @@
   "damage": 3,
   "sets": [
    "ex-sheet-1"
-  ]
+  ],
+  "spell_no": 4
  },
  {
   "number": "Ex-021",
@@ -1540,6 +1566,9 @@
   "sets": [
    "ex-sheet-2",
    "tbb2"
+  ],
+  "partners": [
+   "高嶺清麿"
   ]
  },
  {
@@ -1560,6 +1589,9 @@
   "sets": [
    "ex-sheet-2",
    "tbb1"
+  ],
+  "partners": [
+   "パルコ・フォルゴレ"
   ]
  },
  {
@@ -1580,6 +1612,9 @@
   "sets": [
    "ex-sheet-2",
    "tbb1"
+  ],
+  "partners": [
+   "ハカセ"
   ]
  },
  {
@@ -1599,6 +1634,9 @@
   "damage": null,
   "sets": [
    "ex-sheet-2"
+  ],
+  "partners": [
+   "シェリー"
   ]
  },
  {
@@ -1618,6 +1656,9 @@
   "damage": null,
   "sets": [
    "ex-sheet-2"
+  ],
+  "partners": [
+   "デュフォー"
   ]
  },
  {
@@ -1637,6 +1678,9 @@
   "damage": null,
   "sets": [
    "ex-sheet-2"
+  ],
+  "partners": [
+   "リィエン"
   ]
  },
  {
@@ -1658,6 +1702,9 @@
    "ex-sheet-2",
    "tbb2",
    "re"
+  ],
+  "partners": [
+   "ウルル"
   ]
  },
  {
@@ -1678,6 +1725,9 @@
   "sets": [
    "ex-sheet-2",
    "tbb1"
+  ],
+  "partners": [
+   "ナゾナゾ博士"
   ]
  },
  {
@@ -1790,7 +1840,8 @@
   "damage": 1,
   "sets": [
    "ex-sheet-2"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "Ex-039",
@@ -1809,7 +1860,8 @@
   "damage": 2,
   "sets": [
    "ex-sheet-2"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "Ex-040",
@@ -1828,7 +1880,8 @@
   "damage": 2,
   "sets": [
    "ex-sheet-2"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "Ex-041",
@@ -1847,7 +1900,8 @@
   "damage": 2,
   "sets": [
    "ex-sheet-2"
-  ]
+  ],
+  "spell_no": 5
  },
  {
   "number": "Ex-042",
@@ -1866,7 +1920,8 @@
   "damage": 2,
   "sets": [
    "ex-sheet-2"
-  ]
+  ],
+  "spell_no": 4
  },
  {
   "number": "Ex-043",
@@ -1885,7 +1940,8 @@
   "damage": 1,
   "sets": [
    "ex-sheet-2"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "Ex-044",
@@ -1904,7 +1960,8 @@
   "damage": null,
   "sets": [
    "ex-sheet-2"
-  ]
+  ],
+  "spell_no": 6
  },
  {
   "number": "Ex-045",
@@ -1994,6 +2051,9 @@
   "sets": [
    "festa-2004-spring",
    "tbb2"
+  ],
+  "partners": [
+   "モーリス"
   ]
  },
  {
@@ -2036,6 +2096,9 @@
   "sets": [
    "ex-sheet-3",
    "tbb1"
+  ],
+  "partners": [
+   "高嶺清麿"
   ]
  },
  {
@@ -2055,6 +2118,9 @@
   "damage": null,
   "sets": [
    "ex-sheet-3"
+  ],
+  "partners": [
+   "リィエン"
   ]
  },
  {
@@ -2075,6 +2141,9 @@
   "sets": [
    "ex-sheet-3",
    "tbb1"
+  ],
+  "partners": [
+   "ウルル"
   ]
  },
  {
@@ -2096,6 +2165,9 @@
    "ex-sheet-3",
    "tbb2",
    "re"
+  ],
+  "partners": [
+   "ナゾナゾ博士"
   ]
  },
  {
@@ -2115,6 +2187,9 @@
   "damage": null,
   "sets": [
    "ex-sheet-3"
+  ],
+  "partners": [
+   "ゴルドー"
   ]
  },
  {
@@ -2135,7 +2210,10 @@
   "sets": [
    "ex-sheet-3"
   ],
-  "stone_tablet": true
+  "stone_tablet": true,
+  "partners": [
+   "ヘンリカ・アボット"
+  ]
  },
  {
   "number": "Ex-057",
@@ -2155,7 +2233,10 @@
   "sets": [
    "ex-sheet-3"
   ],
-  "stone_tablet": true
+  "stone_tablet": true,
+  "partners": [
+   "ポール・カーン"
+  ]
  },
  {
   "number": "Ex-058",
@@ -2175,7 +2256,10 @@
   "sets": [
    "ex-sheet-3"
   ],
-  "stone_tablet": true
+  "stone_tablet": true,
+  "partners": [
+   "フランソワーズ・カルダン"
+  ]
  },
  {
   "number": "Ex-059",
@@ -2250,7 +2334,8 @@
   "damage": 2,
   "sets": [
    "ex-sheet-3"
-  ]
+  ],
+  "spell_no": 5
  },
  {
   "number": "Ex-063",
@@ -2269,7 +2354,8 @@
   "damage": null,
   "sets": [
    "ex-sheet-3"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "Ex-064",
@@ -2288,7 +2374,8 @@
   "damage": null,
   "sets": [
    "ex-sheet-3"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "Ex-065",
@@ -2308,7 +2395,8 @@
   "sets": [
    "ex-sheet-3",
    "tbb2"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "Ex-066",
@@ -2327,7 +2415,8 @@
   "damage": 2,
   "sets": [
    "ex-sheet-3"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "Ex-067",
@@ -2346,7 +2435,8 @@
   "damage": 2,
   "sets": [
    "ex-sheet-3"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "Ex-068",
@@ -2365,7 +2455,8 @@
   "damage": 1,
   "sets": [
    "ex-sheet-3"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "Ex-069",
@@ -2492,6 +2583,9 @@
   "sets": [
    "ex-sheet-4",
    "re"
+  ],
+  "partners": [
+   "高嶺清麿"
   ]
  },
  {
@@ -2512,6 +2606,9 @@
   "sets": [
    "ex-sheet-4",
    "tbb2"
+  ],
+  "partners": [
+   "ココ"
   ]
  },
  {
@@ -2534,6 +2631,9 @@
    "tbb2",
    "re",
    "file-1"
+  ],
+  "partners": [
+   "カフカ・サンビーム"
   ]
  },
  {
@@ -2555,7 +2655,10 @@
    "ex-sheet-4",
    "tbb2"
   ],
-  "stone_tablet": true
+  "stone_tablet": true,
+  "partners": [
+   "高橋真美子"
+  ]
  },
  {
   "number": "Ex-079",
@@ -2576,7 +2679,10 @@
    "ex-sheet-4",
    "tbb2"
   ],
-  "stone_tablet": true
+  "stone_tablet": true,
+  "partners": [
+   "ジョン・オーエン"
+  ]
  },
  {
   "number": "Ex-080",
@@ -2597,7 +2703,10 @@
    "ex-sheet-4",
    "tbb2"
   ],
-  "stone_tablet": true
+  "stone_tablet": true,
+  "partners": [
+   "ビリー・フェリス"
+  ]
  },
  {
   "number": "Ex-081",
@@ -2618,7 +2727,10 @@
    "ex-sheet-4",
    "tbb2"
   ],
-  "stone_tablet": true
+  "stone_tablet": true,
+  "partners": [
+   "モヒカン・エース"
+  ]
  },
  {
   "number": "Ex-082",
@@ -2639,7 +2751,10 @@
    "ex-sheet-4",
    "tbb2"
   ],
-  "stone_tablet": true
+  "stone_tablet": true,
+  "partners": [
+   "アルベール"
+  ]
  },
  {
   "number": "Ex-083",
@@ -2713,7 +2828,8 @@
   "sets": [
    "ex-sheet-4",
    "tbb2"
-  ]
+  ],
+  "spell_no": 6
  },
  {
   "number": "Ex-087",
@@ -2732,7 +2848,8 @@
   "damage": 2,
   "sets": [
    "ex-sheet-4"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "Ex-088",
@@ -2752,7 +2869,8 @@
   "sets": [
    "ex-sheet-4",
    "tbb2"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "Ex-089",
@@ -2771,7 +2889,8 @@
   "damage": 2,
   "sets": [
    "ex-sheet-4"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "Ex-090",
@@ -2790,7 +2909,8 @@
   "damage": 2,
   "sets": [
    "ex-sheet-4"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "Ex-091",
@@ -2809,7 +2929,8 @@
   "damage": 2,
   "sets": [
    "ex-sheet-4"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "Ex-092",
@@ -2828,7 +2949,8 @@
   "damage": 3,
   "sets": [
    "ex-sheet-4"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "Ex-093",
@@ -2953,6 +3075,9 @@
    "festa-2004-spring",
    "tbb2",
    "re"
+  ],
+  "partners": [
+   "高嶺清麿"
   ]
  },
  {
@@ -3008,6 +3133,9 @@
   "damage": null,
   "sets": [
    "level-1"
+  ],
+  "partners": [
+   "高嶺清麿"
   ]
  },
  {
@@ -3027,6 +3155,9 @@
   "damage": null,
   "sets": [
    "level-1"
+  ],
+  "partners": [
+   "高嶺清麿"
   ]
  },
  {
@@ -3047,6 +3178,9 @@
   "sets": [
    "level-1",
    "tbb1"
+  ],
+  "partners": [
+   "高嶺清麿"
   ]
  },
  {
@@ -3066,6 +3200,9 @@
   "damage": null,
   "sets": [
    "level-1"
+  ],
+  "partners": [
+   "細川"
   ]
  },
  {
@@ -3085,6 +3222,9 @@
   "damage": null,
   "sets": [
    "level-1"
+  ],
+  "partners": [
+   "シェリー"
   ]
  },
  {
@@ -3104,6 +3244,9 @@
   "damage": null,
   "sets": [
    "level-1"
+  ],
+  "partners": [
+   "連次"
   ]
  },
  {
@@ -3123,6 +3266,9 @@
   "damage": null,
   "sets": [
    "level-1"
+  ],
+  "partners": [
+   "連次"
   ]
  },
  {
@@ -3142,6 +3288,9 @@
   "damage": null,
   "sets": [
    "level-1"
+  ],
+  "partners": [
+   "春彦"
   ]
  },
  {
@@ -3161,6 +3310,9 @@
   "damage": null,
   "sets": [
    "level-1"
+  ],
+  "partners": [
+   "しおり"
   ]
  },
  {
@@ -3180,6 +3332,9 @@
   "damage": null,
   "sets": [
    "level-1"
+  ],
+  "partners": [
+   "しおり"
   ]
  },
  {
@@ -3200,6 +3355,9 @@
   "sets": [
    "level-1",
    "tbb1"
+  ],
+  "partners": [
+   "清兵衛"
   ]
  },
  {
@@ -3219,6 +3377,9 @@
   "damage": null,
   "sets": [
    "level-1"
+  ],
+  "partners": [
+   "パルコ・フォルゴレ"
   ]
  },
  {
@@ -3239,6 +3400,9 @@
   "sets": [
    "level-1",
    "tbb1"
+  ],
+  "partners": [
+   "パルコ・フォルゴレ"
   ]
  },
  {
@@ -3258,6 +3422,9 @@
   "damage": null,
   "sets": [
    "level-1"
+  ],
+  "partners": [
+   "大海恵"
   ]
  },
  {
@@ -3277,6 +3444,9 @@
   "damage": null,
   "sets": [
    "level-1"
+  ],
+  "partners": [
+   "大海恵"
   ]
  },
  {
@@ -3298,6 +3468,9 @@
    "level-2",
    "tbb2",
    "file-1"
+  ],
+  "partners": [
+   "高嶺清麿"
   ]
  },
  {
@@ -3317,6 +3490,9 @@
   "damage": null,
   "sets": [
    "level-2"
+  ],
+  "partners": [
+   "シェリー"
   ]
  },
  {
@@ -3337,6 +3513,9 @@
   "sets": [
    "level-2",
    "tbb1"
+  ],
+  "partners": [
+   "シェリー"
   ]
  },
  {
@@ -3356,6 +3535,9 @@
   "damage": null,
   "sets": [
    "level-2"
+  ],
+  "partners": [
+   "パルコ・フォルゴレ"
   ]
  },
  {
@@ -3375,6 +3557,9 @@
   "damage": null,
   "sets": [
    "level-2"
+  ],
+  "partners": [
+   "大海恵"
   ]
  },
  {
@@ -3394,6 +3579,9 @@
   "damage": null,
   "sets": [
    "level-2"
+  ],
+  "partners": [
+   "窪塚泳太"
   ]
  },
  {
@@ -3413,6 +3601,9 @@
   "damage": null,
   "sets": [
    "level-2"
+  ],
+  "partners": [
+   "ココ"
   ]
  },
  {
@@ -3432,6 +3623,9 @@
   "damage": null,
   "sets": [
    "level-2"
+  ],
+  "partners": [
+   "ペリコ"
   ]
  },
  {
@@ -3452,6 +3646,9 @@
   "sets": [
    "level-2",
    "tbb1"
+  ],
+  "partners": [
+   "リュック"
   ]
  },
  {
@@ -3472,6 +3669,9 @@
   "sets": [
    "level-2",
    "tbb1"
+  ],
+  "partners": [
+   "リュック"
   ]
  },
  {
@@ -3493,6 +3693,9 @@
    "level-2",
    "tbb1",
    "re"
+  ],
+  "partners": [
+   "レンブラント"
   ]
  },
  {
@@ -3512,6 +3715,9 @@
   "damage": null,
   "sets": [
    "level-2"
+  ],
+  "partners": [
+   "ステング"
   ]
  },
  {
@@ -3531,6 +3737,9 @@
   "damage": null,
   "sets": [
    "level-2"
+  ],
+  "partners": [
+   "ステング"
   ]
  },
  {
@@ -3551,6 +3760,9 @@
   "sets": [
    "level-2",
    "tbb1"
+  ],
+  "partners": [
+   "デュフォー"
   ]
  },
  {
@@ -3571,6 +3783,9 @@
   "sets": [
    "level-2",
    "tbb2"
+  ],
+  "partners": [
+   "ジェム"
   ]
  },
  {
@@ -3590,6 +3805,9 @@
   "damage": null,
   "sets": [
    "level-2"
+  ],
+  "partners": [
+   "イギリス紳士"
   ]
  },
  {
@@ -3609,6 +3827,9 @@
   "damage": null,
   "sets": [
    "mahon-file"
+  ],
+  "partners": [
+   "高嶺清麿"
   ]
  },
  {
@@ -3628,6 +3849,9 @@
   "damage": null,
   "sets": [
    "mahon-file"
+  ],
+  "partners": [
+   "シェリー"
   ]
  },
  {
@@ -3647,6 +3871,9 @@
   "damage": null,
   "sets": [
    "mahon-file"
+  ],
+  "partners": [
+   "パルコ・フォルゴレ"
   ]
  },
  {
@@ -3666,6 +3893,9 @@
   "damage": null,
   "sets": [
    "level-3"
+  ],
+  "partners": [
+   "高嶺清麿"
   ]
  },
  {
@@ -3685,6 +3915,9 @@
   "damage": null,
   "sets": [
    "level-3"
+  ],
+  "partners": [
+   "ゲルハルト"
   ]
  },
  {
@@ -3704,6 +3937,9 @@
   "damage": null,
   "sets": [
    "level-3"
+  ],
+  "partners": [
+   "秋山進一"
   ]
  },
  {
@@ -3724,6 +3960,9 @@
   "sets": [
    "level-3",
    "tbb1"
+  ],
+  "partners": [
+   "アポロ"
   ]
  },
  {
@@ -3743,6 +3982,9 @@
   "damage": null,
   "sets": [
    "level-3"
+  ],
+  "partners": [
+   "ゴルドー"
   ]
  },
  {
@@ -3763,6 +4005,9 @@
   "sets": [
    "level-3",
    "tbb1"
+  ],
+  "partners": [
+   "ルーパー"
   ]
  },
  {
@@ -3783,6 +4028,9 @@
   "sets": [
    "level-3",
    "tbb1"
+  ],
+  "partners": [
+   "ヒゲ"
   ]
  },
  {
@@ -3803,6 +4051,9 @@
   "sets": [
    "level-3",
    "re"
+  ],
+  "partners": [
+   "リィエン"
   ]
  },
  {
@@ -3823,6 +4074,9 @@
   "sets": [
    "level-3",
    "re"
+  ],
+  "partners": [
+   "ガリオント"
   ]
  },
  {
@@ -3842,6 +4096,9 @@
   "damage": null,
   "sets": [
    "level-3"
+  ],
+  "partners": [
+   "フリト"
   ]
  },
  {
@@ -3861,6 +4118,9 @@
   "damage": null,
   "sets": [
    "level-3"
+  ],
+  "partners": [
+   "カフカ・サンビーム"
   ]
  },
  {
@@ -3880,6 +4140,9 @@
   "damage": null,
   "sets": [
    "level-3"
+  ],
+  "partners": [
+   "カフカ・サンビーム"
   ]
  },
  {
@@ -3899,6 +4162,9 @@
   "damage": null,
   "sets": [
    "level-3"
+  ],
+  "partners": [
+   "高嶺清麿"
   ]
  },
  {
@@ -3919,6 +4185,9 @@
   "sets": [
    "cardset-gash-nakama",
    "file-1"
+  ],
+  "partners": [
+   "高嶺清麿"
   ]
  },
  {
@@ -3938,6 +4207,9 @@
   "damage": null,
   "sets": [
    "cardset-gash-nakama"
+  ],
+  "partners": [
+   "パルコ・フォルゴレ"
   ]
  },
  {
@@ -3957,6 +4229,9 @@
   "damage": null,
   "sets": [
    "cardset-gash-nakama"
+  ],
+  "partners": [
+   "大海恵"
   ]
  },
  {
@@ -3976,6 +4251,9 @@
   "damage": null,
   "sets": [
    "cardset-zeon"
+  ],
+  "partners": [
+   "デュフォー"
   ]
  },
  {
@@ -3995,6 +4273,9 @@
   "damage": null,
   "sets": [
    "cardset-zeon"
+  ],
+  "partners": [
+   "グスタフ"
   ]
  },
  {
@@ -4014,6 +4295,9 @@
   "damage": null,
   "sets": [
    "cardset-zeon"
+  ],
+  "partners": [
+   "シェリー"
   ]
  },
  {
@@ -4033,6 +4317,9 @@
   "damage": null,
   "sets": [
    "limited-1"
+  ],
+  "partners": [
+   "高嶺清麿"
   ]
  },
  {
@@ -4052,6 +4339,9 @@
   "damage": null,
   "sets": [
    "limited-1"
+  ],
+  "partners": [
+   "シェリー"
   ]
  },
  {
@@ -4071,6 +4361,9 @@
   "damage": null,
   "sets": [
    "limited-1"
+  ],
+  "partners": [
+   "パルコ・フォルゴレ"
   ]
  },
  {
@@ -4091,6 +4384,9 @@
   "sets": [
    "limited-1",
    "re"
+  ],
+  "partners": [
+   "大海恵"
   ]
  },
  {
@@ -4110,6 +4406,9 @@
   "damage": null,
   "sets": [
    "limited-1"
+  ],
+  "partners": [
+   "カフカ・サンビーム"
   ]
  },
  {
@@ -4129,6 +4428,9 @@
   "damage": null,
   "sets": [
    "mahon-file-2"
+  ],
+  "partners": [
+   "デュフォー"
   ]
  },
  {
@@ -4148,6 +4450,9 @@
   "damage": null,
   "sets": [
    "mahon-file-2"
+  ],
+  "partners": [
+   "カフカ・サンビーム"
   ]
  },
  {
@@ -4167,6 +4472,9 @@
   "damage": null,
   "sets": [
    "mahon-file-2"
+  ],
+  "partners": [
+   "ココ"
   ]
  },
  {
@@ -4188,6 +4496,9 @@
    "special-box",
    "tbb1",
    "re"
+  ],
+  "partners": [
+   "高嶺清麿"
   ]
  },
  {
@@ -4208,6 +4519,9 @@
   "sets": [
    "special-box",
    "tbb1"
+  ],
+  "partners": [
+   "シェリー"
   ]
  },
  {
@@ -4228,6 +4542,9 @@
   "sets": [
    "special-box",
    "tbb1"
+  ],
+  "partners": [
+   "しおり"
   ]
  },
  {
@@ -4249,6 +4566,9 @@
    "special-box",
    "tbb1",
    "re"
+  ],
+  "partners": [
+   "パルコ・フォルゴレ"
   ]
  },
  {
@@ -4269,6 +4589,9 @@
   "sets": [
    "special-box",
    "tbb1"
+  ],
+  "partners": [
+   "大海恵"
   ]
  },
  {
@@ -4290,6 +4613,9 @@
    "special-box",
    "tbb2",
    "file-1"
+  ],
+  "partners": [
+   "カフカ・サンビーム"
   ]
  },
  {
@@ -4311,6 +4637,9 @@
    "special-box",
    "tbb1",
    "re"
+  ],
+  "partners": [
+   "ゴルドー"
   ]
  },
  {
@@ -4331,6 +4660,9 @@
   "sets": [
    "special-box",
    "tbb1"
+  ],
+  "partners": [
+   "リィエン"
   ]
  },
  {
@@ -4352,6 +4684,9 @@
    "level-4",
    "tbb1",
    "re"
+  ],
+  "partners": [
+   "高嶺清麿"
   ]
  },
  {
@@ -4371,6 +4706,9 @@
   "damage": null,
   "sets": [
    "level-4"
+  ],
+  "partners": [
+   "シェリー"
   ]
  },
  {
@@ -4390,6 +4728,9 @@
   "damage": null,
   "sets": [
    "level-4"
+  ],
+  "partners": [
+   "パルコ・フォルゴレ"
   ]
  },
  {
@@ -4409,6 +4750,9 @@
   "damage": null,
   "sets": [
    "level-4"
+  ],
+  "partners": [
+   "大海恵"
   ]
  },
  {
@@ -4429,6 +4773,9 @@
   "sets": [
    "level-4",
    "tbb1"
+  ],
+  "partners": [
+   "カフカ・サンビーム"
   ]
  },
  {
@@ -4449,6 +4796,9 @@
   "sets": [
    "level-4",
    "tbb1"
+  ],
+  "partners": [
+   "秋山進一"
   ]
  },
  {
@@ -4469,6 +4819,9 @@
   "sets": [
    "level-4",
    "tbb1"
+  ],
+  "partners": [
+   "ガルザ"
   ]
  },
  {
@@ -4490,6 +4843,9 @@
    "level-4",
    "tbb1",
    "re"
+  ],
+  "partners": [
+   "ゴーマン"
   ]
  },
  {
@@ -4510,6 +4866,9 @@
   "sets": [
    "level-4",
    "tbb1"
+  ],
+  "partners": [
+   "ナゾナゾ博士"
   ]
  },
  {
@@ -4529,6 +4888,9 @@
   "damage": null,
   "sets": [
    "level-4"
+  ],
+  "partners": [
+   "ウルル"
   ]
  },
  {
@@ -4553,6 +4915,9 @@
   "effect_icons": [
    "jammer",
    "battle"
+  ],
+  "partners": [
+   "アルヴィン"
   ]
  },
  {
@@ -4573,6 +4938,9 @@
   "sets": [
    "level-4",
    "re"
+  ],
+  "partners": [
+   "ココ"
   ]
  },
  {
@@ -4592,6 +4960,9 @@
   "damage": null,
   "sets": [
    "level-4"
+  ],
+  "partners": [
+   "遠藤喜一郎"
   ]
  },
  {
@@ -4611,6 +4982,9 @@
   "damage": null,
   "sets": [
    "level-4"
+  ],
+  "partners": [
+   "詞音"
   ]
  },
  {
@@ -4630,6 +5004,9 @@
   "damage": null,
   "sets": [
    "level-4"
+  ],
+  "partners": [
+   "ウルル"
   ]
  },
  {
@@ -4649,6 +5026,9 @@
   "damage": null,
   "sets": [
    "level-4"
+  ],
+  "partners": [
+   "モーリス"
   ]
  },
  {
@@ -4668,6 +5048,9 @@
   "damage": null,
   "sets": [
    "limited-2"
+  ],
+  "partners": [
+   "高嶺清麿"
   ]
  },
  {
@@ -4687,6 +5070,9 @@
   "damage": null,
   "sets": [
    "limited-2"
+  ],
+  "partners": [
+   "デュフォー"
   ]
  },
  {
@@ -4706,6 +5092,9 @@
   "damage": null,
   "sets": [
    "limited-2"
+  ],
+  "partners": [
+   "リィエン"
   ]
  },
  {
@@ -4725,6 +5114,9 @@
   "damage": null,
   "sets": [
    "limited-2"
+  ],
+  "partners": [
+   "ウルル"
   ]
  },
  {
@@ -4745,6 +5137,9 @@
   "sets": [
    "limited-2",
    "re"
+  ],
+  "partners": [
+   "ココ"
   ]
  },
  {
@@ -4765,6 +5160,9 @@
   "sets": [
    "level-5",
    "tbb2"
+  ],
+  "partners": [
+   "高嶺清麿"
   ]
  },
  {
@@ -4786,6 +5184,9 @@
    "level-5",
    "tbb2",
    "re"
+  ],
+  "partners": [
+   "パルコ・フォルゴレ"
   ]
  },
  {
@@ -4806,6 +5207,9 @@
   "sets": [
    "level-5",
    "tbb2"
+  ],
+  "partners": [
+   "大海恵"
   ]
  },
  {
@@ -4827,6 +5231,9 @@
    "level-5",
    "tbb2",
    "re"
+  ],
+  "partners": [
+   "細川"
   ]
  },
  {
@@ -4846,6 +5253,9 @@
   "damage": null,
   "sets": [
    "level-5"
+  ],
+  "partners": [
+   "春彦"
   ]
  },
  {
@@ -4866,6 +5276,9 @@
   "sets": [
    "level-5",
    "re"
+  ],
+  "partners": [
+   "しおり"
   ]
  },
  {
@@ -4885,6 +5298,9 @@
   "damage": null,
   "sets": [
    "level-5"
+  ],
+  "partners": [
+   "しおり"
   ]
  },
  {
@@ -4905,6 +5321,9 @@
   "sets": [
    "level-5",
    "tbb2"
+  ],
+  "partners": [
+   "ナゾナゾ博士"
   ]
  },
  {
@@ -4924,6 +5343,9 @@
   "damage": null,
   "sets": [
    "level-5"
+  ],
+  "partners": [
+   "ウルル"
   ]
  },
  {
@@ -4943,6 +5365,9 @@
   "damage": null,
   "sets": [
    "level-5"
+  ],
+  "partners": [
+   "ココ"
   ]
  },
  {
@@ -4962,6 +5387,9 @@
   "damage": null,
   "sets": [
    "level-5"
+  ],
+  "partners": [
+   "ハカセ"
   ]
  },
  {
@@ -4981,6 +5409,9 @@
   "damage": null,
   "sets": [
    "level-5"
+  ],
+  "partners": [
+   "ハカセ"
   ]
  },
  {
@@ -5008,6 +5439,10 @@
    "キャンチョメ"
   ],
   "w_partners": [
+   "高嶺清麿",
+   "パルコ・フォルゴレ"
+  ],
+  "partners": [
    "高嶺清麿",
    "パルコ・フォルゴレ"
   ]
@@ -5039,6 +5474,10 @@
   "w_partners": [
    "高嶺清麿",
    "カフカ・サンビーム"
+  ],
+  "partners": [
+   "高嶺清麿",
+   "カフカ・サンビーム"
   ]
  },
  {
@@ -5067,6 +5506,10 @@
   "w_partners": [
    "高嶺清麿",
    "リィエン"
+  ],
+  "partners": [
+   "高嶺清麿",
+   "リィエン"
   ]
  },
  {
@@ -5087,7 +5530,10 @@
   "sets": [
    "level-5"
   ],
-  "stone_tablet": true
+  "stone_tablet": true,
+  "partners": [
+   "モヒカン・エース"
+  ]
  },
  {
   "number": "M-107",
@@ -5108,7 +5554,10 @@
    "level-5",
    "re"
   ],
-  "stone_tablet": true
+  "stone_tablet": true,
+  "partners": [
+   "アルベール"
+  ]
  },
  {
   "number": "MJ-001",
@@ -6334,6 +6783,9 @@
   "damage": null,
   "sets": [
    "promo"
+  ],
+  "partners": [
+   "高嶺清麿"
   ]
  },
  {
@@ -6353,6 +6805,9 @@
   "damage": null,
   "sets": [
    "promo"
+  ],
+  "partners": [
+   "高嶺清麿"
   ]
  },
  {
@@ -6372,6 +6827,9 @@
   "damage": null,
   "sets": [
    "promo"
+  ],
+  "partners": [
+   "カフカ・サンビーム"
   ]
  },
  {
@@ -6391,6 +6849,9 @@
   "damage": null,
   "sets": [
    "promo"
+  ],
+  "partners": [
+   "高嶺清麿"
   ]
  },
  {
@@ -6463,6 +6924,9 @@
   "damage": null,
   "sets": [
    "promo"
+  ],
+  "partners": [
+   "大海恵"
   ]
  },
  {
@@ -6482,7 +6946,8 @@
   "damage": null,
   "sets": [
    "promo"
-  ]
+  ],
+  "spell_no": 6
  },
  {
   "number": "PR-010",
@@ -6518,6 +6983,9 @@
   "damage": null,
   "sets": [
    "promo"
+  ],
+  "partners": [
+   "高嶺清麿"
   ]
  },
  {
@@ -6537,7 +7005,8 @@
   "damage": null,
   "sets": [
    "promo"
-  ]
+  ],
+  "partners": []
  },
  {
   "number": "PR-013",
@@ -6599,6 +7068,10 @@
   "w_partners": [
    "高嶺清麿",
    "シェリー"
+  ],
+  "partners": [
+   "高嶺清麿",
+   "シェリー"
   ]
  },
  {
@@ -6635,6 +7108,9 @@
   "damage": null,
   "sets": [
    "promo"
+  ],
+  "partners": [
+   "シェリー"
   ]
  },
  {
@@ -6654,6 +7130,9 @@
   "damage": null,
   "sets": [
    "promo"
+  ],
+  "partners": [
+   "パルコ・フォルゴレ"
   ]
  },
  {
@@ -6673,7 +7152,8 @@
   "damage": 1,
   "sets": [
    "level-1"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-002",
@@ -6694,7 +7174,8 @@
    "level-1",
    "tbb1",
    "file-1"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-003",
@@ -6714,7 +7195,8 @@
   "sets": [
    "level-1",
    "tbb2"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-004",
@@ -6734,7 +7216,8 @@
   "sets": [
    "level-1",
    "file-1"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "S-005",
@@ -6753,7 +7236,8 @@
   "damage": 3,
   "sets": [
    "level-1"
-  ]
+  ],
+  "spell_no": 4
  },
  {
   "number": "S-006",
@@ -6772,7 +7256,8 @@
   "damage": 1,
   "sets": [
    "level-1"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-007",
@@ -6791,7 +7276,8 @@
   "damage": 1,
   "sets": [
    "level-1"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-008",
@@ -6810,7 +7296,8 @@
   "damage": 2,
   "sets": [
    "level-1"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-009",
@@ -6829,7 +7316,8 @@
   "damage": 1,
   "sets": [
    "level-1"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-010",
@@ -6848,7 +7336,8 @@
   "damage": 2,
   "sets": [
    "level-1"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "S-011",
@@ -6868,7 +7357,8 @@
   "sets": [
    "level-1",
    "tbb1"
-  ]
+  ],
+  "spell_no": 4
  },
  {
   "number": "S-012",
@@ -6887,7 +7377,8 @@
   "damage": 1,
   "sets": [
    "level-1"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-013",
@@ -6906,7 +7397,8 @@
   "damage": 2,
   "sets": [
    "level-1"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-014",
@@ -6925,7 +7417,8 @@
   "damage": 1,
   "sets": [
    "level-1"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-015",
@@ -6944,7 +7437,8 @@
   "damage": 3,
   "sets": [
    "level-1"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-016",
@@ -6963,7 +7457,8 @@
   "damage": 1,
   "sets": [
    "level-1"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-017",
@@ -6982,7 +7477,8 @@
   "damage": 2,
   "sets": [
    "level-1"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-018",
@@ -7001,7 +7497,8 @@
   "damage": 2,
   "sets": [
    "level-1"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-019",
@@ -7020,7 +7517,8 @@
   "damage": 0,
   "sets": [
    "level-1"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-020",
@@ -7039,7 +7537,8 @@
   "damage": null,
   "sets": [
    "level-1"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-021",
@@ -7060,7 +7559,8 @@
    "level-1",
    "tbb2",
    "re"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-022",
@@ -7079,7 +7579,8 @@
   "damage": null,
   "sets": [
    "level-1"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-023",
@@ -7098,7 +7599,8 @@
   "damage": 1,
   "sets": [
    "level-1"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-024",
@@ -7117,7 +7619,8 @@
   "damage": null,
   "sets": [
    "level-1"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "S-025",
@@ -7213,7 +7716,8 @@
   "damage": 2,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-030",
@@ -7232,7 +7736,8 @@
   "damage": 1,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-031",
@@ -7252,7 +7757,8 @@
   "sets": [
    "level-2",
    "tbb1"
-  ]
+  ],
+  "spell_no": 4
  },
  {
   "number": "S-032",
@@ -7271,7 +7777,8 @@
   "damage": 2,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-033",
@@ -7290,7 +7797,8 @@
   "damage": 2,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-034",
@@ -7309,7 +7817,8 @@
   "damage": 2,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "S-035",
@@ -7328,7 +7837,8 @@
   "damage": 3,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 4
  },
  {
   "number": "S-036",
@@ -7347,7 +7857,8 @@
   "damage": 3,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 5
  },
  {
   "number": "S-037",
@@ -7366,7 +7877,8 @@
   "damage": 1,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-038",
@@ -7385,7 +7897,8 @@
   "damage": 2,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-039",
@@ -7404,7 +7917,8 @@
   "damage": 2,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-040",
@@ -7424,7 +7938,8 @@
   "damage": 1,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-041",
@@ -7443,7 +7958,8 @@
   "damage": null,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "S-042",
@@ -7463,7 +7979,8 @@
   "sets": [
    "level-2",
    "tbb1"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-043",
@@ -7482,7 +7999,8 @@
   "damage": null,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-044",
@@ -7502,7 +8020,8 @@
   "sets": [
    "level-2",
    "tbb1"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-045",
@@ -7521,7 +8040,8 @@
   "damage": 1,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-046",
@@ -7540,7 +8060,8 @@
   "damage": 2,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "S-047",
@@ -7559,7 +8080,8 @@
   "damage": 3,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 4
  },
  {
   "number": "S-048",
@@ -7578,7 +8100,8 @@
   "damage": null,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-049",
@@ -7597,7 +8120,8 @@
   "damage": 3,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-050",
@@ -7616,7 +8140,8 @@
   "damage": 1,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-051",
@@ -7635,7 +8160,8 @@
   "damage": 3,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-052",
@@ -7654,7 +8180,8 @@
   "damage": 1,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-053",
@@ -7673,7 +8200,8 @@
   "damage": 2,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-054",
@@ -7692,7 +8220,8 @@
   "damage": 2,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "S-055",
@@ -7711,7 +8240,8 @@
   "damage": 4,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 4
  },
  {
   "number": "S-056",
@@ -7768,7 +8298,8 @@
   "damage": null,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-059",
@@ -7787,7 +8318,8 @@
   "damage": 1,
   "sets": [
    "level-3"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-060",
@@ -7806,7 +8338,8 @@
   "damage": 2,
   "sets": [
    "level-3"
-  ]
+  ],
+  "spell_no": 5
  },
  {
   "number": "S-061",
@@ -7827,7 +8360,8 @@
    "level-3",
    "tbb1"
   ],
-  "damage_variable": true
+  "damage_variable": true,
+  "spell_no": 4
  },
  {
   "number": "S-062",
@@ -7846,7 +8380,8 @@
   "damage": 2,
   "sets": [
    "level-3"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-063",
@@ -7865,7 +8400,8 @@
   "damage": null,
   "sets": [
    "level-3"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-064",
@@ -7885,7 +8421,8 @@
   "sets": [
    "level-3",
    "tbb1"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "S-065",
@@ -7904,7 +8441,8 @@
   "damage": 1,
   "sets": [
    "level-3"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-066",
@@ -7923,7 +8461,8 @@
   "damage": 1,
   "sets": [
    "level-3"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "S-067",
@@ -7942,7 +8481,8 @@
   "damage": 1,
   "sets": [
    "level-3"
-  ]
+  ],
+  "spell_no": 6
  },
  {
   "number": "S-068",
@@ -7961,7 +8501,8 @@
   "damage": 2,
   "sets": [
    "level-3"
-  ]
+  ],
+  "spell_no": 7
  },
  {
   "number": "S-069",
@@ -7980,7 +8521,8 @@
   "damage": 1,
   "sets": [
    "level-3"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-070",
@@ -7999,7 +8541,8 @@
   "damage": 2,
   "sets": [
    "level-3"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-071",
@@ -8019,7 +8562,8 @@
   "sets": [
    "level-3",
    "tbb1"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "S-072",
@@ -8038,7 +8582,8 @@
   "damage": null,
   "sets": [
    "level-3"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-073",
@@ -8057,7 +8602,8 @@
   "damage": null,
   "sets": [
    "level-3"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-074",
@@ -8076,7 +8622,8 @@
   "damage": null,
   "sets": [
    "level-3"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-075",
@@ -8095,7 +8642,8 @@
   "damage": null,
   "sets": [
    "level-3"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "S-076",
@@ -8115,7 +8663,8 @@
   "sets": [
    "level-3",
    "tbb1"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-077",
@@ -8134,7 +8683,8 @@
   "damage": 2,
   "sets": [
    "level-3"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-078",
@@ -8153,7 +8703,8 @@
   "damage": 2,
   "sets": [
    "level-3"
-  ]
+  ],
+  "spell_no": 4
  },
  {
   "number": "S-079",
@@ -8172,7 +8723,8 @@
   "damage": null,
   "sets": [
    "level-3"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-080",
@@ -8191,7 +8743,8 @@
   "damage": 2,
   "sets": [
    "level-3"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-081",
@@ -8210,7 +8763,8 @@
   "damage": 2,
   "sets": [
    "level-3"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-082",
@@ -8229,7 +8783,8 @@
   "damage": 1,
   "sets": [
    "level-3"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-083",
@@ -8248,7 +8803,8 @@
   "damage": 1,
   "sets": [
    "level-3"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-084",
@@ -8267,7 +8823,8 @@
   "damage": 2,
   "sets": [
    "level-3"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "S-085",
@@ -8286,7 +8843,8 @@
   "damage": 3,
   "sets": [
    "level-3"
-  ]
+  ],
+  "spell_no": 4
  },
  {
   "number": "S-086",
@@ -8307,7 +8865,8 @@
    "level-3",
    "tbb1",
    "file-1"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-087",
@@ -8326,7 +8885,8 @@
   "damage": 2,
   "sets": [
    "level-3"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-088",
@@ -8404,7 +8964,8 @@
   "damage": 4,
   "sets": [
    "cardset-gash-nakama"
-  ]
+  ],
+  "spell_no": 4
  },
  {
   "number": "S-092",
@@ -8423,7 +8984,8 @@
   "damage": 2,
   "sets": [
    "cardset-gash-nakama"
-  ]
+  ],
+  "spell_no": 5
  },
  {
   "number": "S-093",
@@ -8442,7 +9004,8 @@
   "damage": null,
   "sets": [
    "cardset-gash-nakama"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-094",
@@ -8461,7 +9024,8 @@
   "damage": 1,
   "sets": [
    "cardset-gash-nakama"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-095",
@@ -8480,7 +9044,8 @@
   "damage": null,
   "sets": [
    "cardset-gash-nakama"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "S-096",
@@ -8499,7 +9064,8 @@
   "damage": 1,
   "sets": [
    "cardset-gash-nakama"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-097",
@@ -8518,7 +9084,8 @@
   "damage": null,
   "sets": [
    "cardset-gash-nakama"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "S-098",
@@ -8538,7 +9105,8 @@
   "sets": [
    "cardset-gash-nakama",
    "re"
-  ]
+  ],
+  "spell_no": 5
  },
  {
   "number": "S-099",
@@ -8557,7 +9125,8 @@
   "damage": 1,
   "sets": [
    "cardset-zeon"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-100",
@@ -8576,7 +9145,8 @@
   "damage": 2,
   "sets": [
    "cardset-zeon"
-  ]
+  ],
+  "spell_no": "X"
  },
  {
   "number": "S-101",
@@ -8595,7 +9165,8 @@
   "damage": 3,
   "sets": [
    "cardset-zeon"
-  ]
+  ],
+  "spell_no": 5
  },
  {
   "number": "S-102",
@@ -8614,7 +9185,8 @@
   "damage": 1,
   "sets": [
    "cardset-zeon"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-103",
@@ -8633,7 +9205,8 @@
   "damage": 2,
   "sets": [
    "cardset-zeon"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "S-104",
@@ -8652,7 +9225,8 @@
   "damage": 2,
   "sets": [
    "cardset-zeon"
-  ]
+  ],
+  "spell_no": 4
  },
  {
   "number": "S-105",
@@ -8671,7 +9245,8 @@
   "damage": 3,
   "sets": [
    "cardset-zeon"
-  ]
+  ],
+  "spell_no": 4
  },
  {
   "number": "S-106",
@@ -8690,7 +9265,8 @@
   "damage": null,
   "sets": [
    "cardset-zeon"
-  ]
+  ],
+  "spell_no": 5
  },
  {
   "number": "S-107",
@@ -8711,7 +9287,8 @@
    "special-box",
    "tbb2",
    "re"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-108",
@@ -8730,7 +9307,8 @@
   "damage": 2,
   "sets": [
    "special-box"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-109",
@@ -8750,7 +9328,8 @@
   "sets": [
    "special-box",
    "file-1"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-110",
@@ -8769,7 +9348,8 @@
   "damage": 1,
   "sets": [
    "special-box"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "S-111",
@@ -8789,7 +9369,8 @@
   "sets": [
    "special-box",
    "tbb2"
-  ]
+  ],
+  "spell_no": 4
  },
  {
   "number": "S-112",
@@ -8809,7 +9390,8 @@
   "sets": [
    "special-box",
    "tbb2"
-  ]
+  ],
+  "spell_no": 5
  },
  {
   "number": "S-113",
@@ -8829,7 +9411,8 @@
   "sets": [
    "level-4",
    "tbb1"
-  ]
+  ],
+  "spell_no": 6
  },
  {
   "number": "S-114",
@@ -8848,7 +9431,8 @@
   "damage": null,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-115",
@@ -8867,7 +9451,8 @@
   "damage": 1,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 4
  },
  {
   "number": "S-116",
@@ -8886,7 +9471,8 @@
   "damage": null,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 5
  },
  {
   "number": "S-117",
@@ -8905,7 +9491,8 @@
   "damage": 3,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 8
  },
  {
   "number": "S-118",
@@ -8924,7 +9511,8 @@
   "damage": 1,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-119",
@@ -8943,7 +9531,8 @@
   "damage": 1,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-120",
@@ -8962,7 +9551,8 @@
   "damage": null,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "S-121",
@@ -8981,7 +9571,8 @@
   "damage": null,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 4
  },
  {
   "number": "S-122",
@@ -9000,7 +9591,8 @@
   "damage": 3,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 5
  },
  {
   "number": "S-123",
@@ -9019,7 +9611,8 @@
   "damage": 1,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-124",
@@ -9038,7 +9631,8 @@
   "damage": 2,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 4
  },
  {
   "number": "S-125",
@@ -9057,7 +9651,8 @@
   "damage": null,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 6
  },
  {
   "number": "S-126",
@@ -9076,7 +9671,8 @@
   "damage": 3,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 8
  },
  {
   "number": "S-127",
@@ -9095,7 +9691,8 @@
   "damage": 1,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-128",
@@ -9114,7 +9711,8 @@
   "damage": null,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-129",
@@ -9133,7 +9731,8 @@
   "damage": 1,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "S-130",
@@ -9152,7 +9751,8 @@
   "damage": 3,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 7
  },
  {
   "number": "S-131",
@@ -9171,7 +9771,8 @@
   "damage": 2,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 5
  },
  {
   "number": "S-132",
@@ -9190,7 +9791,8 @@
   "damage": 2,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 7
  },
  {
   "number": "S-133",
@@ -9210,7 +9812,8 @@
   "sets": [
    "level-4",
    "tbb1"
-  ]
+  ],
+  "spell_no": 8
  },
  {
   "number": "S-134",
@@ -9229,7 +9832,8 @@
   "damage": 1,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-135",
@@ -9249,7 +9853,8 @@
   "sets": [
    "level-4",
    "tbb1"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-136",
@@ -9268,7 +9873,8 @@
   "damage": null,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-137",
@@ -9288,7 +9894,8 @@
   "sets": [
    "level-4"
   ],
-  "damage_variable": true
+  "damage_variable": true,
+  "spell_no": 2
  },
  {
   "number": "S-138",
@@ -9307,7 +9914,8 @@
   "damage": 3,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "S-139",
@@ -9326,7 +9934,8 @@
   "damage": null,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 4
  },
  {
   "number": "S-140",
@@ -9345,7 +9954,8 @@
   "damage": null,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-141",
@@ -9364,7 +9974,8 @@
   "damage": 1,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-142",
@@ -9383,7 +9994,8 @@
   "damage": 1,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "S-143",
@@ -9403,7 +10015,8 @@
   "damage": 2,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 4
  },
  {
   "number": "S-144",
@@ -9422,7 +10035,8 @@
   "damage": null,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 5
  },
  {
   "number": "S-145",
@@ -9480,7 +10094,8 @@
   "damage": null,
   "sets": [
    "level-5"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "S-148",
@@ -9499,7 +10114,8 @@
   "damage": 3,
   "sets": [
    "level-5"
-  ]
+  ],
+  "spell_no": 4
  },
  {
   "number": "S-149",
@@ -9518,7 +10134,8 @@
   "damage": null,
   "sets": [
    "level-5"
-  ]
+  ],
+  "spell_no": 5
  },
  {
   "number": "S-150",
@@ -9537,7 +10154,8 @@
   "damage": 2,
   "sets": [
    "level-5"
-  ]
+  ],
+  "spell_no": 6
  },
  {
   "number": "S-151",
@@ -9556,7 +10174,8 @@
   "damage": 2,
   "sets": [
    "level-5"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "S-152",
@@ -9575,7 +10194,8 @@
   "damage": 1,
   "sets": [
    "level-5"
-  ]
+  ],
+  "spell_no": 4
  },
  {
   "number": "S-153",
@@ -9594,7 +10214,8 @@
   "damage": null,
   "sets": [
    "level-5"
-  ]
+  ],
+  "spell_no": 5
  },
  {
   "number": "S-154",
@@ -9613,7 +10234,8 @@
   "damage": 2,
   "sets": [
    "level-5"
-  ]
+  ],
+  "spell_no": 6
  },
  {
   "number": "S-155",
@@ -9632,7 +10254,8 @@
   "damage": null,
   "sets": [
    "level-5"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "S-156",
@@ -9651,7 +10274,8 @@
   "damage": 3,
   "sets": [
    "level-5"
-  ]
+  ],
+  "spell_no": 4
  },
  {
   "number": "S-157",
@@ -9670,7 +10294,8 @@
   "damage": 1,
   "sets": [
    "level-5"
-  ]
+  ],
+  "spell_no": 5
  },
  {
   "number": "S-158",
@@ -9689,7 +10314,8 @@
   "damage": 2,
   "sets": [
    "level-5"
-  ]
+  ],
+  "spell_no": 6
  },
  {
   "number": "S-159",
@@ -9708,7 +10334,8 @@
   "damage": 1,
   "sets": [
    "level-5"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "S-160",
@@ -9729,7 +10356,8 @@
   "sets": [
    "level-5"
   ],
-  "damage_variable": true
+  "damage_variable": true,
+  "spell_no": 6
  },
  {
   "number": "S-161",
@@ -9748,7 +10376,8 @@
   "damage": 2,
   "sets": [
    "level-5"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-162",
@@ -9767,7 +10396,8 @@
   "damage": 1,
   "sets": [
    "level-5"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-163",
@@ -9786,7 +10416,8 @@
   "damage": 2,
   "sets": [
    "level-5"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-164",
@@ -9805,7 +10436,8 @@
   "damage": null,
   "sets": [
    "level-5"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "S-165",
@@ -9824,7 +10456,8 @@
   "damage": null,
   "sets": [
    "level-5"
-  ]
+  ],
+  "spell_no": 5
  },
  {
   "number": "S-166",
@@ -9843,7 +10476,8 @@
   "damage": null,
   "sets": [
    "level-5"
-  ]
+  ],
+  "spell_no": 6
  },
  {
   "number": "S-167",
@@ -9862,7 +10496,8 @@
   "damage": null,
   "sets": [
    "level-5"
-  ]
+  ],
+  "spell_no": 7
  },
  {
   "number": "S-168",
@@ -9882,7 +10517,8 @@
   "sets": [
    "level-5",
    "tbb2"
-  ]
+  ],
+  "spell_no": 9
  },
  {
   "number": "S-169",
@@ -9901,7 +10537,8 @@
   "damage": 2,
   "sets": [
    "level-5"
-  ]
+  ],
+  "spell_no": 4
  },
  {
   "number": "S-170",
@@ -9920,7 +10557,8 @@
   "damage": 2,
   "sets": [
    "level-5"
-  ]
+  ],
+  "spell_no": 5
  },
  {
   "number": "S-171",
@@ -9939,7 +10577,8 @@
   "damage": null,
   "sets": [
    "level-5"
-  ]
+  ],
+  "spell_no": 6
  },
  {
   "number": "S-172",
@@ -9958,7 +10597,8 @@
   "damage": 3,
   "sets": [
    "level-5"
-  ]
+  ],
+  "spell_no": 7
  },
  {
   "number": "S-173",
@@ -9978,7 +10618,8 @@
   "sets": [
    "level-5"
   ],
-  "damage_variable": true
+  "damage_variable": true,
+  "spell_no": 1
  },
  {
   "number": "S-174",
@@ -9998,7 +10639,8 @@
   "sets": [
    "level-5"
   ],
-  "damage_variable": true
+  "damage_variable": true,
+  "spell_no": 1
  },
  {
   "number": "S-175",
@@ -10017,7 +10659,8 @@
   "damage": null,
   "sets": [
    "level-5"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-176",
@@ -10036,7 +10679,8 @@
   "damage": 2,
   "sets": [
    "level-5"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "S-177",
@@ -10055,7 +10699,8 @@
   "damage": null,
   "sets": [
    "level-5"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-178",
@@ -10074,7 +10719,8 @@
   "damage": 2,
   "sets": [
    "level-5"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-179",
@@ -10094,6 +10740,7 @@
   "sets": [
    "level-5",
    "tbb2"
-  ]
+  ],
+  "spell_no": 3
  }
 ]

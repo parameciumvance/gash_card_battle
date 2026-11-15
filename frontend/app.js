@@ -14,7 +14,8 @@ let PENDING = new Set();   // 資料已收錄、效果尚未實作的卡號(data
 function openCards() { return Object.values(CARDS).filter((c) => !PENDING.has(c.number)); }
 // 卡池可列出的卡(deck-builder「卡池的尚未開放卡片」):構築器含尚未開放的卡(顯示但不可選),金手指只有開放的卡
 function poolCards(withPending) { return withPending ? Object.values(CARDS) : openCards(); }
-let TEXT = {};        // 卡片文字(目前語言的 data/cards.<lang>.json)
+let TEXT = {};        // 卡片文字(目前語言的 data/cards.<lang>.json;底線開頭的保留鍵已移出)
+let TEXT_NAMES = {};  // 沒有對應卡片的名字的譯名(文字檔的 _names,如只出現在魔物卡上的搭檔)
 let PRESETS = [];     // 探索得到的預組清單 [{id, name}]
 let META = { assets: null, version: null };  // /api/meta:卡圖安裝狀態、版本號
 let RULES = null;     // 規則頁內容(i18n/rules.<lang>.json)
@@ -954,6 +955,68 @@ function resetLog() {
 // 卡圖一律是 WebP;卡片元件、聚焦展示(anim.js)、規則頁共用
 function artUrl(num) { return `/static/assets/cards/${num}.webp`; }
 
+// 名字(日文)→ 目前語言的譯名:同名卡的卡名,沒有卡的名字查 TEXT_NAMES,都沒有時用原文
+let NAME_INDEX = null;
+function localName(nameJa) {
+  if (!NAME_INDEX || NAME_INDEX.text !== TEXT) {
+    const map = {};
+    for (const z of Object.values(TEXT)) if (z.name_ja && !(z.name_ja in map)) map[z.name_ja] = z.name;
+    for (const z of Object.values(TEXT)) {   // 家族名(「バルトロ（アーマー体）」→「バルトロ」):沒有同名卡時用去掉括號註記的卡名
+      const base = familyLabel(z.name_ja || "");
+      if (base && !(base in map)) map[base] = familyLabel(z.name);
+    }
+    NAME_INDEX = { text: TEXT, map };
+  }
+  return NAME_INDEX.map[nameJa] || TEXT_NAMES[nameJa] || nameJa;
+}
+
+// 英文序數(1st、2nd、3rd、11th…);其他語言直接用數字,未公開的編號為 X
+function spellOrdinal(n) {
+  if (LANG !== "en") return String(n);
+  if (n === "X") return "Xth";
+  const v = n % 100;
+  const suffix = v >= 11 && v <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" }[n % 10] || "th");
+  return `${n}${suffix}`;
+}
+
+// 卡面的身分行(battle-ui「身分行的寫法」):戰術「〇〇第N の術」、指令戰術、魔物的搭檔、搭檔的魔物
+function cardIdentity(def) {
+  if (def.type === "spell") {
+    if (def.related_mamodo === COMMAND_MAMODO) return t("card.identity.command");
+    if (def.spell_no === undefined) return null;
+    return t("card.identity.spell", { mamodo: localName(def.related_mamodo), n: spellOrdinal(def.spell_no) });
+  }
+  if (def.type === "mamodo" && def.partners && def.partners.length) {
+    return t("card.identity.mamodo", { names: def.partners.map(localName).join(t("card.identity.sep")) });
+  }
+  if (def.type === "partner" && def.related_mamodo) {
+    return t("card.identity.partner", { name: localName(def.related_mamodo) });
+  }
+  return null;
+}
+
+// 風味文:逐行,帶版本標記的行在行首標出商品名(card-data「卡片風味文」)
+function flavorEl(lines) {
+  const box = document.createElement("div");
+  box.className = "cflavor";
+  for (const line of lines) {
+    const row = document.createElement("div");
+    row.className = "cflavor-line";
+    if (line.src) {
+      const src = document.createElement("span");
+      src.className = "cflavor-src";
+      src.textContent = t(`card.flavor_src.${line.src}`);
+      row.appendChild(src);
+    }
+    const text = document.createElement("span");
+    text.className = "cflavor-text";
+    text.textContent = line.text;
+    row.appendChild(text);
+    box.appendChild(row);
+  }
+  return box;
+}
+
 function cardEl(num, opts = {}) {
   const def = CARDS[num] || {};
   const z = TEXT[num] || { name: num };
@@ -1023,6 +1086,17 @@ function cardEl(num, opts = {}) {
   eff.className = "ceffect";
   eff.textContent = z.effect || "";
   el.appendChild(eff);
+
+  if (opts.fullName) {   // 放大檢視與詳情面板:比照實體卡,效果文下方先身分行、再風味文
+    const idText = cardIdentity(def);
+    if (idText) {
+      const idEl = document.createElement("div");
+      idEl.className = "cidentity";
+      idEl.textContent = idText;
+      el.appendChild(idEl);
+    }
+    if (z.flavor && z.flavor.length) el.appendChild(flavorEl(z.flavor));
+  }
 
   // 魔力與費用一律以角落徽章呈現(所有卡面;缺卡圖時也是);傳入目前數值時與卡面不同依有利 / 不利著色
   if (cost) {    // 費用:只寫數值,蓋在卡圖原本的費用格上
@@ -5756,6 +5830,8 @@ async function loadLanguage() {
     LANG = FALLBACK_LANG;
     [DICT, TEXT] = await files(LANG);
   }
+  TEXT_NAMES = TEXT._names || {};
+  TEXT = Object.fromEntries(Object.entries(TEXT).filter(([k]) => !k.startsWith("_")));
   RULES = await fetchJson(`/static/i18n/rules.${LANG}.json`)
     .catch(() => fetchJson(`/static/i18n/rules.${FALLBACK_LANG}.json`)).catch(() => null);
   const releases = await fetchJson(`/static/i18n/releases.${LANG}.json`)

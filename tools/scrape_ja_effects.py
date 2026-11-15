@@ -50,6 +50,7 @@ Ex-100~101 也在 61(--untyped --range Ex-000:Ex-000 --range Ex-049:Ex-050 --ran
 from __future__ import annotations
 
 import csv
+import html as htmllib
 import re
 import sys
 import time
@@ -66,7 +67,7 @@ UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.3
 FIELDNAMES = [
     "number", "type", "name_ja", "related_mamodo_ja", "related_partner_ja", "cost", "ad",
     "class", "attr_ja", "effect_icon_ja", "effect_ja", "power", "damage", "flavor_ja",
-    "sets_ja", "url", "raw_header_lines", "stone_tablet", "w_mamodo",
+    "sets_ja", "url", "raw_header_lines", "stone_tablet", "w_mamodo", "spell_no",
 ]
 
 CATEGORY_TO_TYPE = {
@@ -120,6 +121,19 @@ KNOWN_TEXT_ERRORS: dict[str, tuple[str, str]] = {
 # (以換行分隔);頁面第二行不是登記的文字時報錯。E-024:LEVEL:S 再錄版與原版各一行風味文
 KNOWN_EXTRA_FLAVOR: dict[str, str] = {
     "E-024": "これは私の趣味ではない...断じてだ!!",
+}
+
+# 已確認的風味文錯誤(使用者校對,2026-11-15):卡號 → (頁面上的錯誤原文, 修正後的文字),套用在合併後的風味文;
+# 找不到原文時報錯。S-013:「足」應為「尾」;E-051:兩人的台詞分兩行(比照 P-052)
+KNOWN_FLAVOR_ERRORS: dict[str, tuple[str, str]] = {
+    "S-013": ("自らの足を", "自らの尾を"),
+    "E-051": ("くれるかい?もちろんだ", "くれるかい?\nもちろんだ"),
+}
+
+# 已確認的風味文斷行錯誤:卡號 → 印在第一行行尾、實際屬於第二行行首的版本標記;頁面不是登記的樣子時報錯。
+# E-024:「森の妖精･･････? (LEVEL:S)」換行「これは私の趣味ではない...」,(LEVEL:S) 是第二行(再錄版)的標記
+KNOWN_FLAVOR_MARK_ON_WRONG_LINE: dict[str, str] = {
+    "E-024": "(LEVEL:S)",
 }
 
 # 已確認的風味文位置錯誤:卡號 → 印在第一段最後(對應搭檔尾行之後)的風味文,移回 flavor_ja;
@@ -182,7 +196,8 @@ def fetch(url_or_path: str) -> str:
 
 
 def strip_tags(html: str) -> str:
-    return TAG_RE.sub("", html).strip()
+    """去掉標籤並還原 HTML 實體(如 E-029 風味文的 &quot;)。"""
+    return htmllib.unescape(TAG_RE.sub("", html)).strip()
 
 
 # ---------------------------------------------------------------- 產品頁:収録カード 清單
@@ -413,7 +428,7 @@ def parse_card_page(html: str, category_ja: str, number: str) -> dict:
         lines += [x for x in BR_RE.split(extra)
                   if strip_tags(x) and strip_tags(x) != FRAME_NOTE]
     header, consumed = parse_header(lines, type_, number)
-    result: dict = {"related_mamodo_ja": "", "related_partner_ja": "", "effect_ja": "",
+    result: dict = {"related_mamodo_ja": "", "related_partner_ja": "", "effect_ja": "", "spell_no": "",
                      "raw_header_lines": "|".join(strip_tags(x) for x in lines[:consumed]),
                      **header}
 
@@ -424,6 +439,7 @@ def parse_card_page(html: str, category_ja: str, number: str) -> dict:
         cmd = COMMAND_SPELL_TAIL_RE.search(last) if not m else None
         if m:
             result["related_mamodo_ja"] = m.group(1)
+            result["spell_no"] = "X" if m.group(2) in ("X", "Ｘ") else m.group(2)   # 「第Xの術」:編號未公開(S-100)
             remainder = last[:m.start()]  # 保留最後一個句號之前的敘述文字(可能與尾巴同一行)
             body_lines = body_lines[:-1] + ([remainder] if remainder else [])
         elif cmd:
@@ -476,7 +492,18 @@ def parse_card_page(html: str, category_ja: str, number: str) -> dict:
         if flavor_lines[1:2] != [KNOWN_EXTRA_FLAVOR[number]]:
             raise ValueError(f"{number}: 第二行不是登記的風味文,來源可能已修正,請確認後更新 KNOWN_EXTRA_FLAVOR")
         flavor_count = 2
+    if number in KNOWN_FLAVOR_MARK_ON_WRONG_LINE:
+        mark = KNOWN_FLAVOR_MARK_ON_WRONG_LINE[number]
+        if flavor_count < 2 or not flavor_lines[0].endswith(mark):
+            raise ValueError(f"{number}: 第一行風味文的行尾不是登記的版本標記,來源可能已修正,"
+                             "請確認後更新 KNOWN_FLAVOR_MARK_ON_WRONG_LINE")
+        flavor_lines = [flavor_lines[0][:-len(mark)].rstrip(), mark + flavor_lines[1], *flavor_lines[2:]]
     result["flavor_ja"] = "\n".join(flavor_lines[:flavor_count])
+    if number in KNOWN_FLAVOR_ERRORS:
+        wrong, fixed = KNOWN_FLAVOR_ERRORS[number]
+        if wrong not in result["flavor_ja"]:
+            raise ValueError(f"{number}: 找不到登記的風味文錯誤原文,來源可能已修正,請確認後更新 KNOWN_FLAVOR_ERRORS")
+        result["flavor_ja"] = result["flavor_ja"].replace(wrong, fixed)
     sets = flavor_lines[flavor_count:]
     if number in KNOWN_SET_ERRORS:
         wrong, fixed = KNOWN_SET_ERRORS[number]

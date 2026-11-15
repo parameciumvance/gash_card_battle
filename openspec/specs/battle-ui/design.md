@@ -86,6 +86,10 @@
 - 放大檢視疊放中的魔物(`stack` ≥ 2)時,`renderZoom` 在行動區上方加 `.zoom-stack`,列出疊在下方的卡(由上而下);點小卡以 `ZOOM = {num, ctx: null, back}` 改為純展示,`back` 存在時加「返回」按鈕(`keepOpen`,不關閉檢視)回到原魔物。疊放是公開資訊,雙方都可看。
 - 頁位 `bookPageSlotEl` 的移除:只有牌組編輯器傳入 `actions.remove`。選中的有卡頁位顯示 `.slot-remove`「移除」按鈕,Delete / Backspace 同效;再點已選中的頁只取消選取,不移除(避免連點誤刪)。金手指不傳 `remove`,魔書不能有空頁。
 - 篩選列 `renderCardPoolFilters`、卡池 `renderCardPool`、頁位 `bookPageSlotEl` 由牌組編輯器與金手指共用,差異以參數(`detail`)傳入,不在函式內判斷呼叫端。篩選的設計(類型多選、魔物與產品單選、彈出網格、事件規則)見 `deck-builder/design.md`;金手指是 `<dialog>`,篩選網格的 Esc 只收起網格(`stopPropagation`),不關閉視窗。
+- 身分行與風味文(card-flavor-identity,2026-11-15):`opts.fullName`(放大檢視與詳情面板)時,效果文之後依實體卡順序加 `.cidentity` 與 `.cflavor`(每行 `.cflavor-line`,版本標記 `.cflavor-src`、本文 `.cflavor-text`);小卡面不加。
+  - 身分行由 `cardIdentity(def)` 依 `cards.json` 的 `spell_no` / `partners` / `related_mamodo` 與介面字串 `card.identity.*` 組成(使用者決定的寫法:ja「〇〇第1の術」、zh-TW「〇〇第1咒語」、en「〇〇's 1st Spell」;指令戰術、魔物的搭檔、搭檔的魔物各一個樣板)。不存成文字,改譯名時自動跟著變。英文序數由 `spellOrdinal` 產生,其他語言直接用數字;所有語言的樣板參數相同(i18n 測試要求)。
+  - 名字由 `localName(name_ja)` 查目前語言:同 `name_ja` 的卡名 → 去掉括號註記後的家族名(バルトロ、ロブノス 的戰術對應的是家族名,卡名都帶「（アーマー体）」之類)→ 文字檔的 `_names`(沒有卡的搭檔,如 ヘンリカ・アボット)→ 原文。載入文字檔時把底線開頭的保留鍵移出 `TEXT`,`_names` 存到 `TEXT_NAMES`。
+  - 風味文斜體、較淡,上方以虛線與效果文 / 身分行分隔;版本標記用介面字串 `card.flavor_src.<src>`(含括號,如「【零食】」),粗體、不斜體。
 
 ## 對決舞台的攻防卡面
 

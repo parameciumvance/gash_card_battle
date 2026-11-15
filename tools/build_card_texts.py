@@ -27,6 +27,28 @@ JA_OUT = ROOT / "data/cards.ja.json"
 EN_OUT = ROOT / "data/cards.en.json"
 
 EFFECT_NAME_RE = re.compile(r"《([^》]+)》")
+# 風味文行首的版本標記(atwiki 以括號標出再收錄商品的版本)→ src 代號;空括號「( )」沒有標記
+FLAVOR_SRC = {"スナック": "snack", "グミカ": "gummy", "TBB": "tbb", "FILE:1": "file-1", "LEVEL:S": "level-s",
+              "PS2": "ps2", "GC": "gc"}
+FLAVOR_MARK_RE = re.compile(r"^[（(]([^）)]*)[）)]\s*")
+
+
+def parse_flavor(row: dict) -> list[dict]:
+    """flavor_ja → [{"text"} 或 {"src", "text"}](card-data「卡片風味文」「風味文的版本標記」);未知標記報錯。"""
+    out = []
+    for line in filter(None, (x.strip() for x in row["flavor_ja"].split("\n"))):
+        m = FLAVOR_MARK_RE.match(line)
+        if not m:
+            out.append({"text": line})
+            continue
+        mark, text = m.group(1).strip(), line[m.end():]
+        if not mark:
+            out.append({"text": text})
+        elif mark in FLAVOR_SRC:
+            out.append({"src": FLAVOR_SRC[mark], "text": text})
+        else:
+            raise ValueError(f"{row['number']}: 風味文有未知的版本標記「{mark}」,請先在 FLAVOR_SRC 登記")
+    return out
 
 
 def load_csv(csv_path: Path = CSV_PATH) -> list[dict]:
@@ -50,6 +72,7 @@ def build_ja(rows: list[dict]) -> dict[str, dict]:
             "name_ja": row["name_ja"],
             "attr": ja_attr(row),
             "effect": row["effect_ja"],
+            "flavor": parse_flavor(row),
         }
         for row in sorted(rows, key=lambda r: r["number"])
     }
@@ -95,9 +118,13 @@ def element_names(rows: list[dict], tts: dict[str, dict]) -> dict[str, str]:
     return out
 
 
+def _same_shape(a: list[dict], b: list[dict]) -> bool:
+    return [x.get("src") for x in a] == [x.get("src") for x in b]
+
+
 def build_en(rows: list[dict], tts: dict[str, dict], existing: dict[str, dict]) -> dict[str, dict]:
     names = element_names(rows, tts)
-    out = {}
+    out = {k: v for k, v in existing.items() if k.startswith("_")}   # 保留鍵(_names:沒有卡的搭檔名譯名)
     for row in sorted(rows, key=lambda r: r["number"]):
         num = row["number"]
         attr = tts[num]["attr"] if ja_attr(row) else None  # 日文沒有效果名(白板魔物)時不留卡表的英文
@@ -108,8 +135,17 @@ def build_en(rows: list[dict], tts: dict[str, dict], existing: dict[str, dict]) 
             "name_ja": row["name_ja"],
             "attr": attr,
             "effect": existing.get(num, {}).get("effect", ""),
+            "flavor": _en_flavor(row, existing.get(num, {}).get("flavor")),
         }
     return out
+
+
+def _en_flavor(row: dict, current: list[dict] | None) -> list[dict]:
+    """英文風味文是手寫翻譯:行數與版本標記和日文一致時保留;否則依日文的形狀留空 text(列為未翻譯)。"""
+    ja = parse_flavor(row)
+    if current is not None and _same_shape(current, ja):
+        return current
+    return [{**({"src": x["src"]} if "src" in x else {}), "text": ""} for x in ja]
 
 
 def _write(path: Path, data: dict) -> None:
@@ -123,8 +159,11 @@ def main() -> None:
     en = build_en(rows, load_tts_names(), existing)
     _write(EN_OUT, en)
     effect_ja = {row["number"]: row["effect_ja"] for row in rows}
-    missing = [n for n, c in en.items() if not c["effect"] and effect_ja[n]]   # 白板魔物沒有效果文
-    print(f"已寫入 {JA_OUT.name}、{EN_OUT.name}: {len(en)} 張;英文效果未翻譯: {missing or '無'}")
+    cards = {n: c for n, c in en.items() if not n.startswith("_")}
+    missing = [n for n, c in cards.items() if not c["effect"] and effect_ja[n]]   # 白板魔物沒有效果文
+    flavor = [n for n, c in cards.items() if any(not x["text"] for x in c["flavor"])]
+    print(f"已寫入 {JA_OUT.name}、{EN_OUT.name}: {len(cards)} 張;英文效果未翻譯: {missing or '無'};"
+          f"英文風味文未翻譯: {len(flavor)} 張")
 
 
 if __name__ == "__main__":
