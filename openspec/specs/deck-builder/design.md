@@ -14,6 +14,7 @@
   - 產品圖 `frontend/products/<代號>.webp`(進 git,經 `/static/products/` 提供;`frontend/assets/` 在正式站是卡圖 volume,不能放),取自維護者的產品照片,長邊 400px;載入失敗就移除圖,只留產品名稱。
 - **排序**:`renderCardPool` 以 `comparePoolCards` 排列:類型依 `POOL_SORT_TYPES`(魔物 → 搭檔 → 戰術 → 事件 → MJ12;MJ12 只排序、沒有類型篩選鈕,所以不在 `POOL_TYPES`),同類型依卡號;原本是卡號字串排序,事件(E-)會排在最前。卡號比較一律用 `compareCardNumbers`:原有前綴(M- / P- / S- / E-)在前,接著 Ex-、PR-(`NUMBER_PREFIX_RANK`),同前綴依編號;魔物代表卡與家族排列也用它(字串比較會讓 Ex-028 排在 M-005 前面)。
 - **設定檔 `frontend/pool-filters.json`**:`products` 每個內層陣列是一排(一個賽季的系列),只列出的產品會顯示;`mamodo` 是家族順序,沒列出的依代表卡卡號接在後面(新彈加入的魔物不會因為忘了改設定而消失);`mamodo_merge` 把家族併入另一家族(`filterFamily`),只影響篩選,不改 `cards.json` 的 `related_mamodo`。放在 `frontend/` 是因為它是介面呈現的設定,不是卡片資料。
+- **W魔物**(season5-card-data,2026-11-14):卡片的家族由 `filterFamilies` 決定,W魔物是 `w_names` 的兩隻魔物(各自套用 `mamodo_merge`),其他卡是 `related_mamodo`。W魔物不自成家族、不當代表卡;選其中任一隻都列出。不用 `mamodo_merge` 併入其中一隻,因為選另一隻時會看不到。構築器會列出尚未開放的卡,所以資料收錄後就要處理,不然網格會多出「○○＆○○」家族。
 
 - **產品分排與換行**(2026-10-28):一排是一個賽季的系列。
   - 排序:第 1 賽季 / 第 2 賽季 / 第 3 賽季 / 特典卡。
@@ -23,6 +24,7 @@
   - 不採用固定每行 3 格:桌面浪費空間,也不必為了寬度在設定檔拆排。
   - 新產品在卡片開放前,構築器照常列出(見「尚未開放的卡」),金手指不列。
   - 第 4 賽季(season4-card-data,2026-11-07):第 3 賽季那一排末尾加 DX赤い魔本(附錄卡 Ex-100、Ex-101 屬第 3 賽季);新增第 4 排 LEVEL:4、拡張シート LEVEL:3、電撃フェスタ2004春の陣;特典卡那排變成第 5 排。DX赤い魔本 的產品圖取自使用者提供的網路圖片,其他照舊取自產品照片。
+  - 第 5 賽季(season5-card-data,2026-11-14):新增第 5 排 LEVEL:5、LIMITED EDITION Ⅱ、拡張シート LEVEL:4(主力產品在前,比照第 4 排);特典卡那排變成第 6 排。產品圖都取自產品照片。
 
 ## 尚未開放的卡(pending-cards-preview,2026-11-07)
 

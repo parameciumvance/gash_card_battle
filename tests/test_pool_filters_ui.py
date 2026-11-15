@@ -145,7 +145,7 @@ def test_pool_order_mamodo_partner_spell_event(builder):
     pr = [n for n in numbers if n.startswith("PR-")]
     assert numbers == head + ex + pr
     assert ex == sorted(ex, key=number_key) and pr == sorted(pr, key=number_key)
-    assert numbers[len(head)] == "Ex-000" and numbers[len(head) - 1] == "MJ-006"
+    assert numbers[len(head)] == "Ex-000" and numbers[len(head) - 1] == "MJ-012"
 
 
 # ---------------------------------------------------------------- 對應魔物「無」與事件
@@ -172,7 +172,7 @@ def test_event_only_pauses_mamodo_filter(builder):
     assert pool_numbers(builder) == cards_where(builder, "c.type === 'event'")
     type_badge(builder, "event").click()
     assert not menu(builder, "mamodo").is_disabled()
-    assert pool_numbers(builder) == cards_where(builder, "filterFamily(c.related_mamodo) === 'ガッシュ・ベル'")
+    assert pool_numbers(builder) == cards_where(builder, "filterFamilies(c).includes('ガッシュ・ベル')")
 
 
 def test_event_only_ignores_mamodo_none(builder):
@@ -248,6 +248,7 @@ SEASON_ROWS = [
     ["level-3", "cardset-gash-nakama", "cardset-zeon", "limited-1", "special-box", "mahon-file-2", "ex-sheet-2",
      "dx-red-book"],
     ["level-4", "ex-sheet-3", "festa-2004-spring"],
+    ["level-5", "limited-2", "ex-sheet-4"],
     ["ex", "promo"],
 ]
 
@@ -257,7 +258,7 @@ def test_product_rows_by_season_when_all_open(browser, server):
     menu(page, "product").click()
     assert product_rows(page) == SEASON_ROWS
     for code in ("limited-1", "special-box", "mahon-file-2", "ex-sheet-1", "ex-sheet-2", "dx-red-book",
-                 "level-4", "ex-sheet-3", "festa-2004-spring", "ex", "promo"):
+                 "level-4", "ex-sheet-3", "festa-2004-spring", "level-5", "limited-2", "ex-sheet-4", "ex", "promo"):
         assert tile(page, "product", code).locator("img").count() == 1, code
         assert tile(page, "product", code).locator(".filter-caption").inner_text() == page.evaluate(f"t('product.{code}')")
     context.close()
@@ -356,7 +357,7 @@ def test_mamodo_tiles_use_representative_art(builder):
     menu(builder, "mamodo").click()
     keys = tile_keys(builder, "mamodo")
     assert keys[0] == "__none__"
-    families = builder.evaluate("[...new Set(poolCards(true).map((c) => c.related_mamodo))]"
+    families = builder.evaluate("[...new Set(poolCards(true).flatMap((c) => c.w_mamodo ? c.w_names : [c.related_mamodo]))]"
                                 ".filter((m) => m && m !== 'コマンド' && m !== '金色のガッシュベル' && m !== 'ロード')")
     assert sorted(keys[1:]) == sorted(families)
     crop = tile(builder, "mamodo", "ブラゴ").locator(".filter-crop")
@@ -372,7 +373,7 @@ def test_merged_family_and_plain_labels(builder):
     tile(builder, "mamodo", "ガッシュ・ベル").click()
     numbers = pool_numbers(builder)
     assert "M-047" in numbers                                                # 金色のガッシュベル併入ガッシュ・ベル
-    assert numbers == cards_where(builder, "['ガッシュ・ベル', '金色のガッシュベル'].includes(c.related_mamodo)")
+    assert numbers == cards_where(builder, "(c.w_mamodo ? c.w_names : [c.related_mamodo]).some((m) => ['ガッシュ・ベル', '金色のガッシュベル'].includes(m))")
 
 
 def test_lord_merged_into_zofis(builder):
@@ -383,6 +384,20 @@ def test_lord_merged_into_zofis(builder):
     numbers = pool_numbers(builder)
     assert "M-081" in numbers
     assert numbers == cards_where(builder, "['ゾフィス', 'ロード'].includes(c.related_mamodo)")
+
+
+@pytest.mark.parametrize("family", ["ガッシュ・ベル", "キャンチョメ"])
+def test_w_mamodo_listed_under_both_families(builder, family):
+    # W魔物(M-103 ガッシュ・ベル＆キャンチョメ)不自成家族,選名字中任一隻魔物都列出;也不當代表卡
+    menu(builder, "mamodo").click()
+    assert not [k for k in tile_keys(builder, "mamodo") if "＆" in k]
+    assert "/M-001.webp" in tile(builder, "mamodo", "ガッシュ・ベル").locator(".filter-crop").evaluate(
+        "(e) => e.style.backgroundImage")
+    tile(builder, "mamodo", family).click()
+    numbers = pool_numbers(builder)
+    assert "M-103" in numbers
+    assert numbers == cards_where(
+        builder, f"(c.w_mamodo ? c.w_names : [c.related_mamodo]).map(filterFamily).includes('{family}')")
 
 
 def test_mamodo_order_follows_config(browser, server):
@@ -413,7 +428,7 @@ def test_missing_art_falls_back_to_text(browser, server):
     assert blago.locator(".filter-crop").count() == 0
     assert blago.inner_text() == page.evaluate("TEXT['M-005'].name")
     blago.click()
-    assert pool_numbers(page) == cards_where(page, "c.related_mamodo === 'ブラゴ'")
+    assert pool_numbers(page) == cards_where(page, "(c.w_mamodo ? c.w_names : [c.related_mamodo]).includes('ブラゴ')")
     context.close()
     assert not errors
 

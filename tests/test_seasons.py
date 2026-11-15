@@ -25,10 +25,9 @@ def test_special_assignment_overrides_range():
     assert card_season("Ex-000") == 4
 
 
-def test_card_outside_every_season_has_none():
-    assert card_season("M-086") is None                  # LIMITED EDITION Ⅱ:第 5 賽季,尚未定義
-    assert card_season("Ex-075") is None
-    assert card_season("MJ-007") is None                 # MJ12:第 4 賽季只到 MJ-006
+@pytest.mark.parametrize("number", ["M-108", "Ex-102", "PR-019", "MJ-013", "S-180"])
+def test_card_outside_every_season_has_none(number):
+    assert card_season(number) is None                   # 第 6 賽季以後,尚未定義
 
 
 @pytest.mark.parametrize("number, season", [("Ex-100", 3), ("Ex-101", 3), ("Ex-099", 4)])
@@ -46,6 +45,13 @@ def test_pr_seasons(number, season):
 @pytest.mark.parametrize("number", ["M-070", "M-085", "S-146", "P-050", "E-054", "Ex-049", "Ex-074", "MJ-001", "MJ-006"])
 def test_season4_cards(number):
     assert card_season(number) == 4
+
+
+@pytest.mark.parametrize("number", ["M-086", "M-090", "M-091", "M-107", "S-147", "S-179", "P-056", "E-060",
+                                    "Ex-075", "Ex-098", "MJ-007", "MJ-012", "PR-014", "PR-016", "PR-018"])
+def test_season5_cards(number):
+    # LIMITED EDITION Ⅱ、LEVEL:5、魔本拡張シート LEVEL:4、PR-014~018(PR-016/017 照範圍,不特別歸屬)
+    assert card_season(number) == 5
 
 
 def test_preset_deck_seasons():
