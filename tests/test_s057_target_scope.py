@@ -101,10 +101,12 @@ def test_standby_used_up_by_unaffected_spell():
 
 def test_unaffected_attack_spells_are_target_specified():
     # 有「ダメージ」的戰術中,S-057 不改變的只有已指定對象的(名單變動時要確認效果文)
+    # 尚未開放的卡在實作效果的批次再確認,開放時會進入這份名單
+    from gash.engine.cards import pending_cards
     from gash.engine.effects import registry as reg
     unaffected = sorted(
         n for n, c in DB.items()
-        if c.type == "spell" and "ダメージ" in (c.effect_ja or "") and "ダメージを" in (c.effect_ja or "")
+        if c.type == "spell" and n not in pending_cards() and "ダメージ" in (c.effect_ja or "") and "ダメージを" in (c.effect_ja or "")
         and not spell_has_untargeted_damage(c) and not c.is_command_spell
         and not (reg.SPELL_RIDERS.get(n) and reg.SPELL_RIDERS[n].no_book_damage)
         and ("あたえる" in c.effect_ja or "相手の魔本にダメージ" in c.effect_ja))

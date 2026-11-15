@@ -4599,6 +4599,11 @@ function filterFamily(fam) {
   return (FILTER_CFG.mamodo_merge || {})[fam] || fam;
 }
 
+// 卡片在魔物篩選中屬於的家族:W魔物屬於名字中的兩隻魔物(不自成家族),其餘為 related_mamodo
+function filterFamilies(def) {
+  return (def.w_mamodo ? def.w_names : [def.related_mamodo]).map(filterFamily);
+}
+
 // 魔物名稱去掉括號註記(「ロブノス(分身体)」→「ロブノス」)
 function familyLabel(name) {
   return name.replace(/\s*[（(][^（()）]*[）)]\s*$/, "");
@@ -4608,10 +4613,12 @@ function familyLabel(name) {
 function mamodoFilterItems(withPending) {
   const reps = {};   // 家族 → 代表卡(卡號最小的魔物卡;卡池沒有該家族的魔物卡時為 null,只顯示名稱)
   for (const c of poolCards(withPending)) {
-    const fam = filterFamily(c.related_mamodo);
-    if (!fam || fam === COMMAND_MAMODO) continue;
-    if (!(fam in reps)) reps[fam] = null;
-    if (c.type === "mamodo" && (!reps[fam] || compareCardNumbers(c.number, reps[fam]) < 0)) reps[fam] = c.number;
+    for (const fam of filterFamilies(c)) {
+      if (!fam || fam === COMMAND_MAMODO) continue;
+      if (!(fam in reps)) reps[fam] = null;
+      if (c.type === "mamodo" && !c.w_mamodo                                  // W魔物不當代表卡
+          && (!reps[fam] || compareCardNumbers(c.number, reps[fam]) < 0)) reps[fam] = c.number;
+    }
   }
   const order = FILTER_CFG.mamodo || [];
   const rank = (fam) => (order.includes(fam) ? order.indexOf(fam) : order.length);
@@ -4659,7 +4666,7 @@ function poolCardMatches(def, filters) {
   if (filters.ftypes.size && !filters.ftypes.has(poolType(def))) return false;
   if (filters.ftags && POOL_TAGS.some((tag) => filters.ftags.has(tag.key) && !tag.has(def))) return false;   // 各組都要符合
   if (filters.fmamodo && !mamodoFilterPaused(filters)
-      && filters.fmamodo !== (isCommandSpell(def) ? MAMODO_NONE : filterFamily(def.related_mamodo))) return false;   // 事件沒有對應魔物,不符合
+      && !(isCommandSpell(def) ? [MAMODO_NONE] : filterFamilies(def)).includes(filters.fmamodo)) return false;   // 事件沒有對應魔物,不符合
   if (filters.fproduct && !productHas(def, filters.fproduct)) return false;
   if (filters.fseason) {
     const season = cardSeason(def.number);
