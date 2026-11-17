@@ -7,6 +7,7 @@ from ...state import (
 )
 from .. import registry as reg
 from ..tree import (
+    OpponentStoneTabletMamodo, OwnPetrifiedMamodo, PetrifyChosenOpponentMamodo, UnpetrifyAllOwnMamodo, by_choice, deploy_any_number,
     GainMpPerCount, OpponentMamodoWithDiscardCostEffect, OwnDiscardMamodoCards, ScheduleEndPhaseMpHalfBattleLoss,
     DiscardChosenOpponentMamodo,
     DiscardChosenOpponentFieldCard, OpponentFieldCards,
@@ -452,6 +453,29 @@ reg.event("Ex-000", when=HasOptions(EffectOptions((
     ),
 ))
 
+# 「片方または両方を、好きな順で使う」(比照 E-021):●魔本の好きなページから石版魔物を何枚でも場に出す
+# ●自分の「石版状態」の魔物すべてを「健康状態」にする(不限石版魔物)
+E060_EFFECTS = (("deploy", "deploy_stone_tablets", DeployableMamodoInOwnBook(stone_tablet=True)),
+                ("recover", "recover_petrified", OwnPetrifiedMamodo()))
+
+
+reg.event("E-060", when=HasOptions(EffectOptions(E060_EFFECTS)), effect=Sequence(steps=(
+    Choose(
+        EffectOptions(E060_EFFECTS), bind="first", prompt="pick_effect",
+        then=by_choice("first", (
+            ("deploy", deploy_any_number(DeployableMamodoInOwnBook(stone_tablet=True), bind="first_page")),
+            ("recover", UnpetrifyAllOwnMamodo()),
+        )),
+    ),
+    Choose(
+        EffectOptions(E060_EFFECTS, after="first"), bind="second", prompt="pick_effect",
+        then=by_choice("second", (
+            ("deploy", deploy_any_number(DeployableMamodoInOwnBook(stone_tablet=True), bind="second_page")),
+            ("recover", UnpetrifyAllOwnMamodo()),
+        )),
+    ),
+)))
+
 reg.event("Ex-021", when=has_own_mamodo, effect=Choose(
     OwnMamodo(), bind="slot", prompt="pick_own_mamodo",
     then=SeparateEffects(steps=(
@@ -547,6 +571,11 @@ reg.event("Ex-073", effect=GainMpPerCount(count=OwnDiscardMamodoCards()))
 reg.event("Ex-074", when=HasOptions(OpponentFieldCards(card_type="mj12")), effect=Choose(
     OpponentFieldCards(card_type="mj12"), bind="field", prompt="pick_opponent_field_card",
     then=DiscardChosenOpponentFieldCard(),
+))
+
+reg.event("Ex-097", when=HasOptions(OpponentStoneTabletMamodo()), effect=Choose(
+    OpponentStoneTabletMamodo(), bind="choice", prompt="pick_opponent_mamodo",
+    then=PetrifyChosenOpponentMamodo(),
 ))
 
 reg.event("Ex-100", effect=Coin(

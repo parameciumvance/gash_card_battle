@@ -9,7 +9,7 @@ viewer 取值:0 / 1 / "spectator" / "all"(本機模式全視角)。
 from __future__ import annotations
 
 from ..engine.engine import (
-    _spell_any_page_standby, _spell_usable_by, ability_block, attack_undefendable, effect_block_sources, end_flip_loses, start_flip_end_loses,
+    _spell_any_page_standby, _spell_usable_by, ability_block, attack_target_condition_ok, attack_undefendable, effect_block_sources, end_flip_loses, start_flip_end_loses,
     event_cost_breakdown,
     event_limit, exhausted_spell_pages, mamodo_attack_spec, mamodo_defense_spec, partner_targets, play_block,
     power_breakdown, restriction_live,
@@ -59,13 +59,16 @@ def _slot_view(game: Game, player: int, slot, viewer=None) -> dict:
         "stack": list(slot.stack),
         "top": slot.top,
         "injured": slot.injured,
+        "petrified": slot.petrified,   # 石版状態(公開)
         "partner": slot.partner,
         "partner_owner": slot.partner_owner,   # 借來的搭檔(M-058)的持有者;None 為魔物槽的玩家
         "power": power,
         "power_breakdown": power_items,   # 逐項加總等於 power(公開)
         # 失效中的常駐效果:頂層與搭檔中被「使えない」擋下者與限制來源(限制是公開的)
-        "blocked_effects": [{"card": n, "by": by} for n in (slot.top, slot.partner)
-                            if reg.has_passive(n) and (by := effect_block_sources(game, player, slot, n))],
+        # 石版状態的魔物另有石版標示,不列(效果全部不能用)
+        "blocked_effects": [] if slot.petrified else [
+            {"card": n, "by": by} for n in (slot.top, slot.partner)
+            if reg.has_passive(n) and (by := effect_block_sources(game, player, slot, n))],
         "ability": _ability_view(slot.top),
         "partner_ability": _ability_view(slot.partner),
         "mamodo_attack": _public_spec(mamodo_attack_spec(game, player, slot)),   # 魔物效果攻擊規格(M-027 / S-113)
@@ -193,6 +196,8 @@ def _any_page_spells(game: Game, p: int) -> list[dict]:
             entry["users"] = _spell_users(game, p, page, card)
             if card.effect_icon == "nonbattle":
                 entry["condition_ok"] = _condition_ok(game, p, card)
+            elif card.can_attack():
+                entry["condition_ok"] = attack_target_condition_ok(game, p, card)
         out.append(entry)
     return out
 
@@ -219,6 +224,8 @@ def _player_view(game: Game, p: int, viewer) -> dict:
                     entry["targets"] = [s.uid for s in partner_targets(game, p, card)]
             if can_see_player(viewer, p) and (card.type == "event" or card.effect_icon == "nonbattle"):
                 entry["condition_ok"] = _condition_ok(game, p, card)
+            elif can_see_player(viewer, p) and card.type == "spell" and card.can_attack():
+                entry["condition_ok"] = attack_target_condition_ok(game, p, card)   # 攻擊時選得到對手魔物
             if page in in_use:
                 entry["in_use"] = True  # 持有者視角亦附標,供前端高亮
         else:

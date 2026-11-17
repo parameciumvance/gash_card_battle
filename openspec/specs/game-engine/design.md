@@ -226,6 +226,15 @@ negated                                                                ← 無�
 - M-084:`turn_pages(..., by=)` 記錄效果的使用者;`by` 是對手時累加 `PlayerState.pages_turned_by_opponent`(結束時歸零)。新增翻對手魔書的效果時要傳 `by`。
 - M-073:`ScheduleAnyPageUse` 的 `defense_only`、`discard_after_battle`;`_consume_any_page` 記在 `battle.data["discard_after_battle"]`,`_end_battle` 棄掉仍在魔書的那張卡(`book_page_reachable` 檢查 Ex-060)。
 
+## 石版状態(stone-tablet-state)
+
+- 規則依官方規則書第 33 頁(13 條)、第 31 頁(結束階段第 1 步的「石版魔物の回復」)、第 32 頁(不能自己讓場上變成 0 體)。
+- `MamodoSlot.petrified` 與 `injured` 互斥:進入石版時清掉負傷,回復時直接是健康(使用者確認)。不改成單一狀態欄位,`injured` 的使用點太多。
+- 限制的落點:戰術的使用魔物(`_spell_usable_by`)、魔物效果與搭檔效果的「使えない」(`_mamodo_effect_blocks`、`partner_effect_block_sources`)、保護候選、裝搭檔的對象。
+- 選擇:`selectable_opponent_slots` / `selectable_own_slots` 預設排除石版;`discard=True`(選來棄掉)時不排除。指定「石版状態」的效果(E-060)直接取石版的魔物槽。掃描測試確認效果樹中所有 Choose 的選項來源只有棄掉用的會列出石版魔物。
+- 計數:`active_slots` 是效果計算魔物數量時用的(石版不算);場上上限、魔物消失處理、勝利條件、不能讓場上變成 0 體用全部的魔物槽。全部都是石版状態時不算沒有魔物(使用者決定,2026-11-16)。
+- 結束階段的回復是 `_end_phase_effects` 的一項(`stone_recovery`),可與其他結束階段效果排序;決策一次提交每體的處理(`{uid: recover / discard / keep}`)。付 MP 用 `pay_mp`,不是效果讓 MP 減少。逾時代打全部不處理;NPC 的候選為依魔力由高到低回復付得起的數量或全部不處理,由模擬評估選擇。
+
 ## 進入戰鬥確認時插入的行動(nonbattle-spell-insert)
 
 - `_battle_in_response` 接受的插入行動原本是 `play_card` / `use_field_ability` / `use_book_card` / `use_action_effect`,漏了 `use_borrowed_effect`;E-010 借用的搭檔效果同樣是使用效果的 1 個行動,改為一併放行(使用者 2026-11-13 決定)。非戰鬥戰術經 `use_book_card` 原本就可插入,補測試記錄。

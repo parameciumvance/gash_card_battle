@@ -6,6 +6,7 @@ from ...state import (
 )
 from .. import registry as reg
 from ..tree import (
+    PetrifyRememberedOpponentMamodo,
     GuardBookAndNamedMamodo, LockOpponentMamodoPerHeads, OpponentMamodoCount, OpponentUsedAttrLastTurn,
     RestrictOwnNamedSpells, ScheduleAnyPageUse, ScheduleAttackSpellBoost, opponent_has_mamodo,
     AddSpellPowerPerHeads, AddSpellSelfBonus, CounterBookDamage, EndBattleWithoutCounter, TurnPagesForward, AddAttackSelfBonus, AddDefenseSelfBonus, AddPowerToAllOpponentMamodo,
@@ -691,6 +692,15 @@ reg.spell_rider("S-146", declare_condition=UserPowerExceedsOpponentsBy(gap=5000)
     )),
     FinishAttackWithoutDamage(),
 )), on_win_owns_damage=True)
+
+# 相手の魔物1体を選び、「石版状態」にする:任何魔物;宣告時選對象,攻擊獲勝時生效(戰鬥戰術的預設),沒有魔書傷害
+reg.spell_rider("S-179", on_declare=Choose(
+    OpponentMamodo(), bind="choice", prompt="pick_opponent_mamodo",
+    then=RememberInBattle(key="stone_target", ref=Ref("choice")),
+), on_win=Sequence(steps=(
+    PetrifyRememberedOpponentMamodo(key="stone_target"),
+    FinishAttackWithoutDamage(),
+)), on_win_owns_damage=True, targets_opponent_mamodo=True)
 
 reg.spell_rider("Ex-014", counter=True)
 # Ex-015:攻擊獲勝時(防方獲勝時攻方的效果不解決)

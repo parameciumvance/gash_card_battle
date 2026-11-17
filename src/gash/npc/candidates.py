@@ -26,6 +26,8 @@ def candidates(game: Game, player: int) -> list[dict]:
         if st.pending.player != player:
             return []
         opts = st.pending.options
+        if st.pending.kind == "stone_recovery":
+            return _stone_recovery_choices(game, player)
         return [{"type": "choose", "value": choice_value(opts, i)} for i in range(len(opts))]
     if st.phase == START:
         return [{"type": "flip_pages", "count": n} for n in range(4)]
@@ -38,6 +40,18 @@ def candidates(game: Game, player: int) -> list[dict]:
         return [{"type": "battle_in_response", "allow": True}] + _actions(game, player)
     return ([{"type": "pass"}] + _actions(game, player)
             + _spell_declarations(game, player, "declare_attack") + _mamodo_attacks(game, player))
+
+
+def _stone_recovery_choices(game: Game, player: int) -> list[dict]:
+    """石版魔物の回復:全部不處理,或依魔力由高到低回復 MP 付得起的數量(不捨棄)。"""
+    from ..engine.engine import STONE_RECOVERY_MP, power_breakdown
+    ps = game.state.players[player]
+    stones = sorted((s for s in ps.slots if s.petrified), key=lambda s: -power_breakdown(game, player, s)[0])
+    count = min(len(stones), ps.mp // STONE_RECOVERY_MP)
+    out = [{"type": "choose", "value": {}}]
+    if count:
+        out.insert(0, {"type": "choose", "value": {str(s.uid): "recover" for s in stones[:count]}})
+    return out
 
 
 def _actions(game: Game, player: int) -> list[dict]:

@@ -15,6 +15,7 @@ from typing import Any, ClassVar
 
 from ..cards import EVENT, PARTNER
 from ..state import (
+    active_slots,
     DUR_TURN, DUR_UNTIL_END_NEXT_TURN, MAMODO_LOCKED, NO_ATTACK, NO_ATTACK_SPELL, NO_DEFENSE_SPELL_SLOT,
     NO_EFFECTS_AND_SPELLS, NO_MAMODO_EFFECTS, NO_NAMED_SPELLS, NO_PROTECT, NO_PROTECT_SLOT, NO_SPELLS,
     MAMODO_EFFECTS_LOCKED, NO_STONE_TABLET_EFFECTS, ONLY_MAMODO, PROTECT_ONLY, PendingChoice,
@@ -339,7 +340,7 @@ def mp_reduced_by_opponent(game, player) -> bool:
 
 
 def has_two_or_more_mamodo(game, player) -> bool:
-    return len(game.state.players[player].slots) >= 2
+    return len(active_slots(game.state.players[player].slots)) >= 2      # 石版状態的不算
 
 
 def opponent_has_mamodo(game, player) -> bool:
@@ -407,7 +408,7 @@ class OwnMamodo:
         player = ctx["player"]
         if self.discard and own_mamodo_discard_blocked(game, player):
             return []
-        return [slot_option(player, s) for s in selectable_own_slots(game, player)]
+        return [slot_option(player, s) for s in selectable_own_slots(game, player, discard=self.discard)]
 
     def validate(self, game, ctx, value) -> None:
         from ..engine import IllegalCommand
@@ -688,9 +689,9 @@ class OpponentMamodoExcept:
 
 
 def _partner_slots(game, player, card) -> list:
-    """player 場上可裝備 card(搭檔卡)的魔物:同家族、尚未裝備搭檔。"""
+    """player 場上可裝備 card(搭檔卡)的魔物:同家族、尚未裝備搭檔、不是石版状態。"""
     return [s for s in game.state.players[player].slots
-            if family(game, s) == card.related_mamodo and s.partner is None]
+            if family(game, s) == card.related_mamodo and s.partner is None and not s.petrified]
 
 
 @dataclass(frozen=True)
@@ -845,8 +846,8 @@ class OpponentPartneredMamodo:
     discard: bool = False
 
     def _ok(self, game, opp, slot) -> bool:
-        if not slot.partner or (self.usable_only and slot.partner not in reg.ACTIVATED):
-            return False
+        if not slot.partner or (self.usable_only and (slot.partner not in reg.ACTIVATED or slot.petrified)):
+            return False   # 石版状態の魔物についたパートナーの効果は使えません(選搭檔卡來棄掉則不受影響)
         return not (self.discard and partner_discard_guarded(game, opp, slot))
 
     def options(self, game, ctx) -> list[dict]:
@@ -887,6 +888,7 @@ class DeployableMamodoInOwnBook:
         return out
 
     name: str = ""   # 指定時只列名稱相同的魔物(E-034「ティオ」)
+    stone_tablet: bool = False   # 只列石版魔物(E-060)
     no_stack: bool = False   # 不列疊放的魔物(Ex-046)
     pair: bool = False       # 只列放出後仍有第 2 張可放的卡(Ex-046 的第 1 張)
 
@@ -897,6 +899,8 @@ class DeployableMamodoInOwnBook:
             targets = [t for t in targets if game.db[t["card"]].name_ja == self.name]
         if self.no_stack:
             targets = [t for t in targets if t["card"] not in reg.STACK_ON]
+        if self.stone_tablet:
+            targets = [t for t in targets if game.db[t["card"]].stone_tablet]
         if self.pair:
             if len(game.state.players[ctx["player"]].slots) + 2 > MAX_FIELD_MAMODO:
                 return []
@@ -1207,7 +1211,7 @@ class OwnMamodoAndPartnerCount:
     """計數規格:自己場上魔物與搭檔的數量(E-046 的擲幣次數)。"""
 
     def value(self, game, ctx) -> int:
-        slots = game.state.players[ctx["player"]].slots
+        slots = active_slots(game.state.players[ctx["player"]].slots)      # 石版状態的魔物不算
         return len(slots) + sum(1 for s in slots if s.partner)
 
 
@@ -3087,7 +3091,7 @@ class OpponentMamodoWithDiscardCostEffect:
 
     def options(self, game, ctx) -> list[dict]:
         opp = 1 - ctx["player"]
-        return [slot_option(opp, s) for s in selectable_opponent_slots(game, ctx["player"])
+        return [slot_option(opp, s) for s in selectable_opponent_slots(game, ctx["player"], discard=True)   # 選來棄掉
                 if reg.has_discard_cost_effect(s.top)]
 
     def validate(self, game, ctx, value) -> None:
@@ -3869,7 +3873,7 @@ class SpellUsesPerTurnWhileCopies:
     def __call__(self, game, player, spell_card):
         if spell_card.name_ja != self.spell:
             return None
-        count = sum(1 for s in game.state.players[player].slots if s.top == self.number)
+        count = sum(1 for s in active_slots(game.state.players[player].slots) if s.top == self.number)
         return self.uses if count >= self.copies else None
 
 
@@ -4339,7 +4343,7 @@ class OwnMamodoToDiscardKeepingField:
 
     def options(self, game, ctx) -> list[dict]:
         player = ctx["player"]
-        slots = game.state.players[player].slots
+        slots = game.state.players[player].slots          # 選來棄掉:石版状態的也可以;場上判斷算全部
         can_deploy = bool(DeployableMamodoInOwnBook().options(game, ctx))
         out = [slot_option(player, s) for s in slots if len(slots) >= 2 or _deployable_after_discard(game, ctx, s)]
         if out and can_deploy:
@@ -4657,3 +4661,95 @@ def rider_hook(number: str, hook: str, tree: Effect):
     def handler(game, batch, player):     # on_damage / on_win / on_counter / on_protected / on_effects_end
         run_effect(game, batch, effect_id, {"player": player, "source": number})
     return handler
+
+
+# ================================================================ 石版状態(stone-tablet-state;game-engine「石版状態」)
+
+@dataclass(frozen=True)
+class OpponentStoneTabletMamodo:
+    """對手場上可被選擇的石版魔物(Ex-097;已是石版状態的依一般選擇規則不能選)。選項值為 slot UID。"""
+
+    def options(self, game, ctx) -> list[dict]:
+        from ..engine import is_stone_tablet
+        player = ctx["player"]
+        return [slot_option(1 - player, s) for s in selectable_opponent_slots(game, player)
+                if is_stone_tablet(game, s)]
+
+    def validate(self, game, ctx, value) -> None:
+        from ..engine import IllegalCommand
+        if value not in {o["value"] for o in self.options(game, ctx)}:
+            raise IllegalCommand("choose.invalid", "須選擇對手場上的石版魔物")
+
+
+@dataclass(frozen=True)
+class OwnPetrifiedMamodo:
+    """自己場上石版状態的魔物(E-060「自分の『石版状態』の魔物すべて」:指定石版状態,不經一般選擇規則)。"""
+
+    def options(self, game, ctx) -> list[dict]:
+        player = ctx["player"]
+        return [slot_option(player, s) for s in game.state.players[player].slots if s.petrified]
+
+    def validate(self, game, ctx, value) -> None:
+        from ..engine import IllegalCommand
+        if value not in {o["value"] for o in self.options(game, ctx)}:
+            raise IllegalCommand("choose.invalid", "須選擇自己石版状態的魔物")
+
+
+@dataclass(frozen=True)
+class PetrifyChosenOpponentMamodo(Effect):
+    """讓綁定(target)的對手魔物進入石版状態(Ex-097);對象已離場時沒有效果。"""
+    target: Ref = Ref("choice")
+
+    def run(self, rt, ctx, path):
+        from .primitives import petrify_slot
+        opp = 1 - ctx["player"]
+        slot = rt.game.state.slot_by_uid(opp, ctx.get(self.target.name))
+        if slot is not None:
+            petrify_slot(rt.game, rt.batch, opp, slot, ctx["source"])
+        return True
+
+
+@dataclass(frozen=True)
+class PetrifyRememberedOpponentMamodo(Effect):
+    """讓宣告時記下(battle.data[key])的對手魔物進入石版状態(S-179 攻擊獲勝時);對象已離場時沒有效果。"""
+    key: str = "stone_target"
+
+    def run(self, rt, ctx, path):
+        battle = rt.game.state.battle
+        uid = battle.data.get(self.key) if battle is not None else None
+        if uid is None:
+            return True
+        return PetrifyChosenOpponentMamodo(target=Ref("_remembered")).run(rt, {**ctx, "_remembered": uid}, path)
+
+
+@dataclass(frozen=True)
+class UnpetrifyAllOwnMamodo(Effect):
+    """自己場上石版状態的魔物全部回到健康状態(E-060)。"""
+
+    def run(self, rt, ctx, path):
+        from .primitives import unpetrify_slot
+        player = ctx["player"]
+        for slot in [s for s in rt.game.state.players[player].slots if s.petrified]:
+            unpetrify_slot(rt.game, rt.batch, player, slot, ctx["source"])
+        return True
+
+
+def deploy_any_number(spec, *, bind: str = "deploy", times: int = 3):
+    """「何枚でも選び、場に出す」:每次選 1 張放出或選「不再放出」(OrSkip),最多 times 次(場上上限 3 體)。"""
+    effect = Nothing()
+    for i in reversed(range(times)):
+        name = f"{bind}_{i}"
+        effect = Choose(
+            OrSkip(spec), bind=name, prompt="pick_mamodo_in_own_book",
+            then=When(Bound(name, None), then=Nothing(), otherwise=Sequence(steps=(
+                DeployMamodoFromBook(page=Ref(name)), effect))),
+            auto_single=False)
+    return effect
+
+
+def by_choice(name: str, branches: tuple) -> Effect:
+    """依 ctx[name] 的選擇執行對應的效果:branches 為 ((值, 效果), ...);沒有符合的值時不做事(「片方または両方」的分支)。"""
+    effect: Effect = Nothing()
+    for value, then in reversed(branches):
+        effect = When(Bound(name, value), then=then, otherwise=effect)
+    return effect
