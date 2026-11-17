@@ -64,6 +64,7 @@ class SpellRider:
     damage_cap: int | None = None         # 傷害上限(S-032/S-034)
     injure_instead: bool = False          # 獲勝時負傷對手魔物代替魔書傷害(S-058)
     chooses_damage_target: bool = False   # 傷害對象由使用者選擇效果時決定,S-057 不改變(S-070)
+    targets_opponent_mamodo: bool = False # 攻擊宣告時要選對手 1 隻魔物,選不到時不能宣告(S-179;injure_instead 的也是)
     on_defense_damaged: Callable | None = None  # 以此戰術防禦卻被造成傷害後 fn(game, batch, defender, amount)
     damage_bonus: Callable | None = None  # 依合計魔力調整傷害 fn(game, battle) -> int(S-042)
     damage_regardless: bool = False       # 不論魔力勝負都造成攻擊的傷害(攻擊被無效時除外)(S-100)

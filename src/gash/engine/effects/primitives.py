@@ -199,6 +199,23 @@ def mp_counter_after_reduction(game, batch, victim, amount, level=0) -> None:
     reduce_opponent_mp(game, batch, victim, amount, card, _counter_level=level + 1)
 
 
+def petrify_slot(game, batch, player, slot, source):
+    """讓魔物進入石版状態(game-engine「石版状態」):與負傷互斥,進入時不再負傷。"""
+    if slot.petrified:
+        return
+    slot.petrified = True
+    slot.injured = False
+    game.emit(batch, "mamodo_petrified", player=player, slot=slot.uid, card=slot.top, source=source)
+
+
+def unpetrify_slot(game, batch, player, slot, source):
+    """石版状態的魔物回到健康状態(只由指定「石版状態の魔物」的效果或結束階段的回復呼叫)。"""
+    if not slot.petrified:
+        return
+    slot.petrified = False
+    game.emit(batch, "mamodo_unpetrified", player=player, slot=slot.uid, card=slot.top, source=source)
+
+
 def heal_slot(game, batch, player, slot, source):
     if slot.injured:
         slot.injured = False
@@ -368,16 +385,19 @@ def unselectable_by(game, chooser, owner, slot) -> bool:
     return not card_effect_blocked(game, owner, slot, slot.top)
 
 
-def selectable_opponent_slots(game, chooser) -> list:
+def selectable_opponent_slots(game, chooser, *, discard: bool = False) -> list:
     """chooser 的效果「選ぶ」時可選的對手魔物(game-engine「不能被對手選擇的魔物」「雙方都不能選擇的魔物」)。
-    所有「由效果選對手魔物」的地方都用它。"""
+    所有「由效果選對手魔物」的地方都用它。石版状態的魔物不能選;discard(選來棄掉)時可以
+    (game-engine「石版状態與效果的選擇」)。"""
     owner = 1 - chooser
-    return [s for s in game.state.players[owner].slots if not unselectable_by(game, chooser, owner, s)]
+    return [s for s in game.state.players[owner].slots
+            if (discard or not s.petrified) and not unselectable_by(game, chooser, owner, s)]
 
 
-def selectable_own_slots(game, player) -> list:
-    """player 的效果「選ぶ」時可選的自己魔物(M-075 / Ex-099 雙方都不能選)。"""
-    return [s for s in game.state.players[player].slots if not unselectable_by(game, player, player, s)]
+def selectable_own_slots(game, player, *, discard: bool = False) -> list:
+    """player 的效果「選ぶ」時可選的自己魔物(M-075 / Ex-099 雙方都不能選);石版状態同上。"""
+    return [s for s in game.state.players[player].slots
+            if (discard or not s.petrified) and not unselectable_by(game, player, player, s)]
 
 
 def slot_option(player, slot, card=None, **extra):

@@ -99,6 +99,7 @@ class MamodoSlot:
     uid: int
     stack: list[str]            # 疊放的魔物卡號,最上層生效
     injured: bool = False
+    petrified: bool = False      # 石版状態(規則書第 33 頁);與 injured 互斥
     partner: str | None = None
     partner_owner: int | None = None   # 搭檔的持有者(M-058 借來的對手的搭檔);None 為魔物槽的玩家
     column: int | None = None   # 場上欄位(0–2,由左至右);只表示位置,不影響規則
@@ -113,6 +114,12 @@ class FieldCard:
     """獨立卡區的卡:不裝在魔物上的場上卡片(MJ12;之後的獨立バルカン)。uid 與魔物槽共用序號。"""
     uid: int
     card: str
+
+
+def active_slots(slots: list["MamodoSlot"]) -> list["MamodoSlot"]:
+    """效果計算魔物數量時算入的魔物:石版状態的不算(規則書第 33 頁「カードの効果などで、魔物の数を数えるときは、
+    石版状態の魔物の数は数えません」)。場上上限、有沒有魔物等場上判斷仍用全部的魔物槽。"""
+    return [s for s in slots if not s.petrified]
 
 
 def slot_columns(slots: list["MamodoSlot"]) -> dict[int, int]:

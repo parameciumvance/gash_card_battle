@@ -11,7 +11,7 @@ from gash.engine.deck import load_deck
 
 RANGES = {"M": (86, 107), "S": (147, 179), "P": (51, 56), "E": (55, 60), "Ex": (75, 98), "MJ": (7, 12), "PR": (14, 18)}
 NEW = [f"{p}-{i:03d}" for p, (lo, hi) in RANGES.items() for i in range(lo, hi + 1)]
-IMPLEMENTED: set[str] = set()                                # 已實作、移出尚未開放清單的卡
+IMPLEMENTED: set[str] = {"S-179", "Ex-097", "E-060"}        # 已實作、移出尚未開放清單的卡(stone-tablet-state)
 
 
 def _raw():

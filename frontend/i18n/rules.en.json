@@ -133,7 +133,8 @@
           "A MAMODO takes damage: whatever the amount, it becomes Injured (the card is turned sideways). An Injured MAMODO that takes damage once more is discarded, together with its Partner.",
           "PROTECT: when your Spell Book or a MAMODO would take damage, another MAMODO in your play area may take it instead. The protecting MAMODO takes 1 damage and the original target takes none. The same MAMODO can PROTECT any number of times per turn until it is discarded.",
           "Effects that are not damage, such as “turn the Spell Book” or “discard”, cannot be PROTECTed against.",
-          "When several damages happen at once, the player taking them decides the order."
+          "When several damages happen at once, the player taking them decides the order.",
+          "Stone Tablet state: some effects turn a MAMODO into a Stone Tablet (the card is turned face down and shows the MAMODO's portrait). A MAMODO in the Stone Tablet state cannot use its SPELLs or its “MAMODO effects”, and the effects of its Partner cannot be used. You cannot attach a new Partner to it, and it cannot PROTECT. Unless an effect names the Stone Tablet state, effects cannot choose it (effects that discard can) and effects that make a MAMODO Healthy do not affect it. It is not counted when effects count MAMODO, but it is still in play (up to 3 MAMODO in play). In the END PHASE of your own turn, you may pay 2 MP per MAMODO to make it Healthy again, or discard it (you must keep at least 1 MAMODO in play)."
         ]}
       ]
     },

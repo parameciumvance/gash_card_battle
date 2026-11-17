@@ -1017,6 +1017,20 @@ function flavorEl(lines) {
   return box;
 }
 
+// 魔物頭像:卡圖插圖區的裁切(與構築器魔物篩選同一套);卡圖無法載入時以名稱代替
+function mamodoAvatarEl(num) {
+  const holder = el("span", "stone-avatar", cname(num));
+  probeArt(num).then((ok) => { if (ok) holder.replaceChildren(artCrop(num, MAMODO_ART, "stone-avatar-crop")); });
+  return holder;
+}
+
+// 石版状態的卡面覆蓋:卡背、魔物頭像與「石版状態」字樣(battle-ui「石版状態的魔物呈現」)
+function stoneCoverEl(num) {
+  const cover = el("div", "stone-cover");
+  cover.append(mamodoAvatarEl(num), el("span", "stone-label", t("card.state.petrified")));
+  return cover;
+}
+
 function cardEl(num, opts = {}) {
   const def = CARDS[num] || {};
   const z = TEXT[num] || { name: num };
@@ -1073,6 +1087,13 @@ function cardEl(num, opts = {}) {
     tag.textContent = t("card.icon.jammer");
     meta.appendChild(tag);
   }
+  // 場上這隻魔物目前是石版状態(放大檢視與詳情面板;battle-ui「石版状態的魔物呈現」)
+  if (opts.stoneState) {
+    const tag = document.createElement("span");
+    tag.className = "cclass ctag-petrified";
+    tag.textContent = t("card.state.petrified");
+    meta.appendChild(tag);
+  }
   // 石版魔物(battle-ui「資訊列的石版標籤」)
   if (def.stone_tablet) {
     const tag = document.createElement("span");
@@ -1123,6 +1144,8 @@ function cardEl(num, opts = {}) {
   numEl.className = "cnum";
   numEl.textContent = num;
   el.appendChild(numEl);   // 卡號放在徽章之後:放大檢視以它為詳情內容的最後一項
+
+  if (opts.petrified) el.appendChild(stoneCoverEl(num));   // 石版状態:卡背加魔物頭像
 
   if (opts.badges) {
     for (const b of opts.badges) {
@@ -1297,6 +1320,7 @@ function renderDetailPanel() {
   const ps = ctx ? S.players[ctx.p] : null;
   const slot = ctx && (ctx.kind === "slot" || ctx.kind === "partner") ? ps.slots.find((x) => x.uid === ctx.uid) : null;
   if (ctx && ctx.kind === "slot" && slot && slot.top === num) opts.power = slot.power;
+  if (ctx && ctx.kind === "slot" && slot && slot.top === num && slot.petrified) opts.stoneState = true;
   const entry = ctx && ctx.kind === "page" ? ps.open_pages.find((e) => e.page === ctx.page)
     : ctx && ctx.kind === "any_page" ? (ps.any_page_spells || []).find((e) => e.page === ctx.page) : null;
   if (entry) opts.cost = entry.cost;
@@ -1527,6 +1551,7 @@ function renderZoom() {
     if (ZOOM.ctx.kind === "slot") {
       const zs = S.players[ZOOM.ctx.p].slots.find((x) => x.uid === ZOOM.ctx.uid);
       if (zs && zs.top === ZOOM.num) opts.power = zs.power;
+      if (zs && zs.top === ZOOM.num && zs.petrified) opts.stoneState = true;
     }
   }
 
@@ -1656,6 +1681,8 @@ function spellUsable(p, entry, forAttack) {
   const icon = forAttack ? ["A", "AD"] : ["D", "AD"];
   if (!icon.includes(def.ad)) return { ok: false };
   if ((ps.used_spell_pages || []).includes(entry.page)) return { ok: false, reason: t("ui.used") };
+  // 攻擊時要選對手魔物的戰術(S-058 等)選不到對象:不能宣告
+  if (forAttack && entry.condition_ok === false) return { ok: false, reason: t("ui.condition") };
   return { ...spellUsersCheck(p, entry), isCommand: isCommandSpell(def) };
 }
 
@@ -2461,6 +2488,7 @@ function slotEl(p, slot) {
   const ctx = { kind: "slot", p, uid: slot.uid };
   return markPickable(markUsable(cardEl(slot.top, {
     injured: slot.injured,
+    petrified: slot.petrified,
     power: slot.power,
     badges: blockedBadges(slot, slot.top),
     zoomCtx: ctx,
@@ -3274,6 +3302,10 @@ function pickState() {
   }
   if (!S || !S.pending || !S.pending.options || !iControl(S.pending.player)) return null;
   const pd = S.pending;
+  if (pd.kind === "stone_recovery") {   // 一次決定每體的處理,由提示中的列操作,不在盤面點選
+    return { player: pd.player, slot: new Map(), book: new Map(), discard: new Map(), field: new Map(),
+             buttons: [], cards: [], books: new Set(), discards: new Set(), stone: true };
+  }
   const results = (pd.info && pd.info.results) || [];
   const pick = { player: pd.player, slot: new Map(), book: new Map(), discard: new Map(), field: new Map(),
                  buttons: [], cards: [], books: new Set(), discards: new Set() };
@@ -3543,6 +3575,7 @@ function choicePromptEl() {
   }
   for (const b of PICK.buttons) addBtn(b.label, () => choosePick(b.value));
   box.appendChild(row);
+  if (PICK.stone) box.appendChild(stoneRecoveryEl(pd));
   if (PICK.cards.length) {
     const cards = document.createElement("div");
     cards.className = "choice-cards";
@@ -3553,6 +3586,50 @@ function choicePromptEl() {
     }
     box.appendChild(cards);
   }
+  return box;
+}
+
+// 結束階段的石版魔物回復(battle-ui「結束階段的石版魔物回復對話框」):逐體選回復 / 捨棄 / 不處理,按「完成」一次送出。
+// 回復受 MP 限制、捨棄不能讓場上變成 0 體,超出時按鈕停用並寫出原因
+let STONE_PLAN = { key: null, plan: {} };
+function stoneRecoveryEl(pd) {
+  const key = JSON.stringify([pd.player, pd.options.map((o) => o.slot)]);
+  if (STONE_PLAN.key !== key) STONE_PLAN = { key, plan: {} };
+  const plan = STONE_PLAN.plan;
+  const cost = (pd.info && pd.info.cost) || 2;
+  const mp = pd.info ? pd.info.mp : S.players[pd.player].mp;
+  const total = S.players[pd.player].slots.length;
+  const count = (action) => Object.values(plan).filter((v) => v === action).length;
+  const box = el("div", "stone-recovery");
+  for (const opt of pd.options) {
+    const current = plan[opt.slot] || "keep";
+    const r = el("div", "stone-recovery-row");
+    r.dataset.slot = opt.slot;
+    r.append(mamodoAvatarEl(opt.card), el("span", "stone-recovery-name", cname(opt.card)));
+    const reasons = [];
+    const recoverOk = opt.can_recover && (current === "recover" || (count("recover") + 1) * cost <= mp);
+    const discardOk = opt.can_discard && (current === "discard" || count("discard") + 1 < total);
+    if (!recoverOk) reasons.push(t("ui.stone.why_mp"));
+    if (!discardOk) reasons.push(t("ui.stone.why_last"));
+    for (const [action, label, ok] of [["recover", t("ui.stone.recover", { n: cost }), recoverOk],
+                                       ["discard", t("ui.stone.discard"), discardOk],
+                                       ["keep", t("ui.stone.keep"), true]]) {
+      const btn = el("button", current === action ? "selected" : "", label);
+      btn.dataset.action = action;
+      btn.disabled = !ok;
+      btn.setAttribute("aria-pressed", String(current === action));
+      btn.onclick = () => { plan[opt.slot] = action; render(); };
+      r.appendChild(btn);
+    }
+    if (reasons.length) r.appendChild(el("span", "stone-recovery-why", reasons.join(t("ui.sep.list"))));
+    box.appendChild(r);
+  }
+  const done = el("button", "primary stone-recovery-done", t("ui.stone.done"));
+  done.onclick = () => {
+    const value = Object.fromEntries(Object.entries(plan).filter(([, v]) => v !== "keep").map(([k, v]) => [String(k), v]));
+    choosePick(value);
+  };
+  box.appendChild(done);
   return box;
 }
 
@@ -4355,6 +4432,8 @@ function logLine(ev) {
     case "attack_redirected": return t("log.attack_redirected", { card: cname(ev.card), source: cname(ev.source) });
     case "mamodo_discarded": return t("log.mamodo_discarded", { ...P, card: cname(ev.cards[ev.cards.length - 1]) });
     case "mamodo_healed": return t("log.mamodo_healed", { ...P, card: cname(ev.card) });
+    case "mamodo_petrified": return t("log.mamodo_petrified", { ...P, card: cname(ev.card) });
+    case "mamodo_unpetrified": return t("log.mamodo_unpetrified", { ...P, card: cname(ev.card) });
     case "card_discarded": return t("log.card_discarded", { ...P, card: cname(ev.card) });
     case "field_card_effect": return t("log.field_card_effect", { ...P, card: cname(ev.card), n: ev.amount });
     case "first_player_set":
