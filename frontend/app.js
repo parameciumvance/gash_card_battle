@@ -2584,7 +2584,9 @@ function nonbattleWaitReason() {
 
 // block:快照的使用可否(持有者才有;undefined 時退回以已使用與規格判斷)。卡本身的原因優先,其次是時機
 function abilityUsableNow(p, ab, used, block) {
-  if (block) return { ok: false, reason: block === "mp" ? mpReason(p, ab.mp_cost) : t(ABILITY_BLOCK_KEYS[block]) };
+  // 沒有另外對應的原因碼用引擎的錯誤字串(error.ability.<code>,如 last_mamodo、petrified)
+  if (block) return { ok: false, reason: block === "mp" ? mpReason(p, ab.mp_cost)
+    : t(ABILITY_BLOCK_KEYS[block] || `error.ability.${block}`) };
   if (block === undefined && usedReason(used)) return { ok: false, reason: usedReason(used) };
   if (S.pending || S.phase !== "battle") return { ok: false, reason: waitReason() };
   if (S.battle) {

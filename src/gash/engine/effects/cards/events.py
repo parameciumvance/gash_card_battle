@@ -139,8 +139,8 @@ reg.event("E-017", effect=Sequence(steps=(
 reg.event("E-018", effect=ReduceOpponentMpUnlessReducedLastTurn(amount=4))
 
 # P-048 作用時沒有可選的魔物(不能棄掉自己場上的魔物)
-reg.event("E-019", when=HasOptions(OwnMamodo(discard=True)), effect=Choose(
-    OwnMamodo(discard=True), bind="slot", prompt="pick_own_mamodo",
+reg.event("E-019", when=HasOptions(OwnMamodo(discard=True, keep_field=True)), effect=Choose(
+    OwnMamodo(discard=True, keep_field=True), bind="slot", prompt="pick_own_mamodo",
     then=DiscardChosenMamodo(),
 ))
 
@@ -476,8 +476,8 @@ reg.event("E-060", when=HasOptions(EffectOptions(E060_EFFECTS)), effect=Sequence
     ),
 )))
 
-reg.event("Ex-021", when=has_own_mamodo, effect=Choose(
-    OwnMamodo(), bind="slot", prompt="pick_own_mamodo",
+reg.event("Ex-021", when=HasOptions(OwnMamodo(keep_field=True)), effect=Choose(
+    OwnMamodo(keep_field=True), bind="slot", prompt="pick_own_mamodo",
     then=SeparateEffects(steps=(
         AddPower(amount=5000, duration=DUR_TURN, target=Ref("slot")),
         ScheduleEndPhaseDiscardSlot(target=Ref("slot")),

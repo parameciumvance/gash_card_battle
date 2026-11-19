@@ -14,7 +14,7 @@ import random
 from .cards import EVENT, MAMODO, MJ12, PARTNER, SPELL, CardDef, card_db
 from .effects import registry as reg
 from .effects.primitives import (
-    add_spell_power, can_stack_on, discard_from_book, family, mamodo_name, page_option, run_on_play, selectable_opponent_slots, slot_option,
+    add_spell_power, can_stack_on, discard_from_book, empties_own_field, family, mamodo_name, page_option, run_on_play, selectable_opponent_slots, slot_option,
     spell_names,
     stack_base,
 )
@@ -1068,6 +1068,7 @@ _ABILITY_ERRORS = {
     "book_hidden": lambda: IllegalCommand("ability.book_hidden", "對手的魔書不能被看(M-079)"),
     "other_pages": lambda: IllegalCommand("ability.other_pages", "不能使用今のページ以外的卡的效果(Ex-060)"),
     "own_discard_blocked": lambda: IllegalCommand("ability.own_discard_blocked", "對手的效果使你不能棄掉自己場上的魔物"),
+    "last_mamodo": lambda: IllegalCommand("ability.last_mamodo", "不能讓自己場上變成 0 體"),
     "field_locked": lambda: IllegalCommand("ability.field_locked", "這張卡的效果目前不能使用"),
 }
 
@@ -1113,6 +1114,8 @@ def ability_block(game: Game, player: int, zone: str, slot: MamodoSlot | None, n
             return "per_game"
     if ps.mp < spec.mp_cost:
         return "mp"
+    if zone == "mamodo" and spec.mode == "discard" and empties_own_field(game, player, slot):
+        return "last_mamodo"                    # 不能自己讓場上變成 0 體(規則書第 32 頁),比照使用條件
     if spec.condition and not spec.condition(game, player, slot):
         return "condition"
     return None
@@ -2812,6 +2815,8 @@ def _jammer_holders(game: Game, player: int, on: str):
                 continue                              # S-144(M-032 / Ex-034)
             if spec["discard_self"] and zone == "mamodo" and own_mamodo_discard_blocked(game, player):
                 continue                              # P-048:不能棄掉自己場上的魔物
+            if spec["discard_self"] and zone == "mamodo" and empties_own_field(game, player, slot):
+                continue                              # 不能自己讓場上變成 0 體
             yield number, slot, {**spec, "zone": zone}
 
 

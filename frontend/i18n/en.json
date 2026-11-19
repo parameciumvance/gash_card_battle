@@ -964,6 +964,7 @@
   "error.event.other_pages": "Effects that use cards outside your Spell Book's current page cannot be used",
   "error.spell.other_pages": "Effects that use cards outside your Spell Book's current page cannot be used",
   "error.ability.own_discard_blocked": "An opponent's effect prevents you from discarding your own MAMODO in play",
+  "error.ability.last_mamodo": "You can't leave yourself with no MAMODO in play",
   "error.action_effect.own_discard_blocked": "An opponent's effect prevents you from discarding your own MAMODO in play",
   "error.ability.field_locked": "This card's effect cannot be used now",
   "error.ability.petrified": "A MAMODO in the Stone Tablet state cannot use effects",

@@ -964,6 +964,7 @@
   "error.event.other_pages": "自分の魔本の今のページ以外のページのカードを使う効果は使えない",
   "error.spell.other_pages": "自分の魔本の今のページ以外のページのカードを使う効果は使えない",
   "error.ability.own_discard_blocked": "相手の効果により、自分の場の魔物を捨て札にできない",
+  "error.ability.last_mamodo": "自分の場の魔物がいない状態にはできない",
   "error.action_effect.own_discard_blocked": "相手の効果により、自分の場の魔物を捨て札にできない",
   "error.ability.field_locked": "このカードの効果は今は使えない",
   "error.ability.petrified": "石版状態の魔物の効果は使えません",
