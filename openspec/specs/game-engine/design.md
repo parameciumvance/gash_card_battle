@@ -235,6 +235,13 @@ negated                                                                ← 無�
 - 計數:`active_slots` 是效果計算魔物數量時用的(石版不算);場上上限、魔物消失處理、勝利條件、不能讓場上變成 0 體用全部的魔物槽。全部都是石版状態時不算沒有魔物(使用者決定,2026-11-16)。
 - 結束階段的回復是 `_end_phase_effects` 的一項(`stone_recovery`),可與其他結束階段效果排序;決策一次提交每體的處理(`{uid: recover / discard / keep}`)。付 MP 用 `pay_mp`,不是效果讓 MP 減少。逾時代打全部不處理;NPC 的候選為依魔力由高到低回復付得起的數量或全部不處理,由模擬評估選擇。
 
+## 不能自己讓場上變成 0 體(no-self-empty-field)
+
+- 規則依官方規則書第 32 頁;判斷時點與適用範圍由使用者確認(2026-11-19)。
+- 共用判斷 `primitives.empties_own_field(game, player, slot)`:唯一的魔物槽(石版也算)且棄掉時不留下下層卡(`DETACH_KEEP_UNDER`)。檢查點:啟動效果 `ability_block` 的 `last_mamodo`(依 `mode="discard"`,放在 MP 之後、使用條件之前)、干擾候選(`_jammer_holders` 的 `discard_self`)、擲幣改正面(`_set_heads_sources`)、`OwnMamodo(keep_field=True)`(E-019、Ex-021)。新增「棄掉自己場上魔物」的選擇時要用 `keep_field`,新增以棄掉自己為代價的魔物效果時用既有的 `mode="discard"` / `discard_self` 就會被擋。
+- 不另外擋:待命之後才執行的棄掉(依使用時判斷,交給魔物消失處理)、保護受到的傷害、同一個效果中暫時 0 體後放出的(M-062、S-043)。石版回復的捨棄在 `_stone_recovery_resolver` 驗證。
+- 掃描測試(`tests/test_no_self_empty_field.py`):事件卡、非戰鬥戰術與魔物啟動效果在複本上實際執行並走過所有決策分支,檢查解決後不會 0 體(含排定棄掉唯一魔物的 `end_phase_discard` 待命);干擾與擲幣改正面直接檢查候選函式。
+
 ## 進入戰鬥確認時插入的行動(nonbattle-spell-insert)
 
 - `_battle_in_response` 接受的插入行動原本是 `play_card` / `use_field_ability` / `use_book_card` / `use_action_effect`,漏了 `use_borrowed_effect`;E-010 借用的搭檔效果同樣是使用效果的 1 個行動,改為一併放行(使用者 2026-11-13 決定)。非戰鬥戰術經 `use_book_card` 原本就可插入,補測試記錄。

@@ -1820,6 +1820,7 @@ def test_m035_breakdown_item():
 def _m032(p0_extra=None):
     g, _ = mk(book("M-001", "E-018"), book("M-032"))
     st = g.state
+    add_slot(g, 1, "M-001")              # M-032 棄掉自己後場上仍有魔物(不能自己讓場上變成 0 體)
     if p0_extra:
         add_slot(g, 0, p0_extra)
     st.players[0].mp, st.players[1].mp = 6, 5
@@ -1835,7 +1836,8 @@ def test_m032_negates_opponent_event():
     assert st.players[1].mp == 1
     assert st.pending.kind == "jammer_negate" and st.pending.player == 1 and st.pending.source == "M-032"
     events = choose(g, True)
-    assert st.players[1].mp == 5 and not st.players[1].slots and "M-032" in st.players[1].discard
+    assert st.players[1].mp == 5 and [s.top for s in st.players[1].slots] == ["M-001"]
+    assert "M-032" in st.players[1].discard
     assert st.players[0].mp == 4 and st.players[0].events_used_this_turn == 1         # 費用與使用次數照算
     assert events_of(events, "effect_negated")[0]["negated"] == "E-018"
 

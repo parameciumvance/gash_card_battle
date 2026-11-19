@@ -120,3 +120,11 @@ def test_opponent_and_spectator_see_no_buttons(page):
     page.evaluate("SESSION = {...SESSION, viewer: 'spectator'}; render();")
     zoom_slot(page, me)
     assert actions(page) == []
+
+
+def test_last_mamodo_reason(page):
+    # 引擎的原因碼沒有另外對應時,用 error.ability.<code>(no-self-empty-field 的 last_mamodo)
+    tp, me = to_nonbattle(page, "turn")
+    tweak(page, f"S.players[{me}].slots[0].ability_block = 'last_mamodo'")
+    zoom_slot(page, me)
+    assert actions(page)[0][1:] == [False, "不能讓自己場上的魔物變成 0 體"]

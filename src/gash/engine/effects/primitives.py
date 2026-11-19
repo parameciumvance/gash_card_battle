@@ -394,6 +394,15 @@ def selectable_opponent_slots(game, chooser, *, discard: bool = False) -> list:
             if (discard or not s.petrified) and not unselectable_by(game, chooser, owner, s)]
 
 
+def empties_own_field(game, player, slot) -> bool:
+    """棄掉 slot 會讓 player 自己場上變成 0 體(game-engine「不能自己讓場上變成 0 體」):它是唯一的魔物槽
+    (石版状態也算在場上),且不是棄掉時留下下層卡的疊放頂層(M-027)。"""
+    slots = game.state.players[player].slots
+    if len(slots) != 1 or slots[0] is not slot:
+        return False
+    return not (len(slot.stack) > 1 and slot.top in reg.DETACH_KEEP_UNDER)
+
+
 def selectable_own_slots(game, player, *, discard: bool = False) -> list:
     """player 的效果「選ぶ」時可選的自己魔物(M-075 / Ex-099 雙方都不能選);石版状態同上。"""
     return [s for s in game.state.players[player].slots
@@ -535,7 +544,8 @@ def _set_heads_sources(game, player, data=None):
     own_block = own_mamodo_discard_blocked(game, player)   # P-048:魔物卡改正面要棄掉自己
     for s in game.state.players[player].slots:
         if (s.top in reg.COIN_SET_HEADS and s.top not in seen and applies(s.top) and not own_block
-                and not mamodo_effect_block(game, player, s)):
+                and not mamodo_effect_block(game, player, s)
+                and not empties_own_field(game, player, s)):     # 不能自己讓場上變成 0 體
             out.append((s.top, s, "mamodo"))
             seen.add(s.top)
         if (s.partner in reg.COIN_SET_HEADS and s.partner not in seen and applies(s.partner)

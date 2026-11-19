@@ -22,6 +22,7 @@ from ..state import (
 )
 from . import registry as reg
 from .primitives import (
+    empties_own_field,
     add_modifier, add_power, add_restriction, add_spell_power, attach_partner_from_book, coin_info,
     discard_from_book, discard_option, discard_partner, flip_coins,
     family, heal_slot, mamodo_name, mark_opp_mp_reduced, mp_guarded, partner_discard_guarded, own_book_turn_effect, page_option, play_mamodo_from_book, reduce_mp,
@@ -400,15 +401,18 @@ class AnyOf:
 @dataclass(frozen=True)
 class OwnMamodo:
     """自己場上可被選擇的魔物(M-075 / Ex-099 除外);以穩定的 slot UID 作為選項值。
-    discard:選來棄掉的(E-019),P-048 作用時沒有選項。"""
+    discard:選來棄掉的(E-019),P-048 作用時沒有選項。keep_field:選來棄掉(含之後才棄掉的待命,Ex-021),
+    會讓自己場上變成 0 體的除外(game-engine「不能自己讓場上變成 0 體」,使用時判斷)。"""
     discard: bool = False
+    keep_field: bool = False
 
     def options(self, game, ctx) -> list[dict]:
         from ..engine import own_mamodo_discard_blocked
         player = ctx["player"]
         if self.discard and own_mamodo_discard_blocked(game, player):
             return []
-        return [slot_option(player, s) for s in selectable_own_slots(game, player, discard=self.discard)]
+        return [slot_option(player, s) for s in selectable_own_slots(game, player, discard=self.discard)
+                if not (self.keep_field and empties_own_field(game, player, s))]
 
     def validate(self, game, ctx, value) -> None:
         from ..engine import IllegalCommand
