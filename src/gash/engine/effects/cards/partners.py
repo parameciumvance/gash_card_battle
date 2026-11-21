@@ -6,6 +6,7 @@ from ...state import (
 )
 from .. import registry as reg
 from ..tree import (
+    ScheduleMj12Assault,
     AttachablePartnerPagesInOwnBook, AttachPartnerFromBookPage, SlotsForBookPartner,
     AttackByFamily, BoundOpponentSlotOnField, RestrictOpponentSlotThisBattle, ScheduleBattleLock, ScheduleOnAttack,
     All, AllowAttrSpellsThisTurn, Bound, EffectOptions, ReduceOpponentMp, TotalPowerWhenBattlingWith, AllowProtectWithOpponentMamodo, CanNegateOpponentSpell, Choose,
@@ -204,6 +205,9 @@ reg.block_own_mamodo_discard("P-048")
 reg.block_turn_back("P-049")
 reg.action_discard("P-049", "partner")
 reg.activated("P-050", mode="discard", timing="nonbattle", effect=StealOpponentMp(amount=2))
+
+# 【スタンバイ】次の相手のターンのエンドフェイズに、自分の場にＭＪ12カードが12枚あれば、相手の魔本を12枚めくる
+reg.activated("P-054", mode="discard", timing="nonbattle", effect=ScheduleMj12Assault(count=12, leaves=12))
 
 # Ex-007 / 010 / 011 / 012:下一場戰鬥中「該魔物の術」1 張「本来のコスト」為 0(追加費用照付,Ex-011 舊規則 FAQ);
 # 攻防都有作用,不限自己的回合(同 P-007)

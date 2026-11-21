@@ -5672,7 +5672,7 @@
   "name_ja": "サイコ・ジャングル",
   "related_mamodo": null,
   "cost": null,
-  "ad": null,
+  "ad": "A",
   "class": "none",
   "attr_name": null,
   "effect_ja": "MPを1へらす→コインを投げる。オモテなら、合計魔力6000で攻撃(相手の魔本に1ダメージ)する。",

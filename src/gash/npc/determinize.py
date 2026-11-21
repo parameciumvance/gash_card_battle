@@ -52,7 +52,7 @@ def known_opponent_pages(game: Game, npc: int) -> dict[int, str]:
     for page in in_use_pages(game, opp):
         known[page] = ps.card_at(page)
     rec = interrupted_attack(game, opp)     # 被插入行動打斷的宣告:宣告時已公開,當回合仍翻開時記得
-    if rec is not None and not rec["mamodo_attack"]:
+    if rec is not None and not rec["mamodo_attack"] and not rec.get("field_attack"):
         known[rec["page"]] = ps.card_at(rec["page"])
     if reveals_open_pages(game, npc, opp):   # P-024:對手翻開的頁對 NPC 公開
         for page in ps.open_pages():

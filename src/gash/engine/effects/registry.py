@@ -154,6 +154,8 @@ COIN_SET_HEADS: set[str] = set()
 
 # 魔物效果攻擊(M-027): 卡號 -> {"mp_cost": int, "power": int, "damage": int}
 MAMODO_ATTACK: dict[str, dict] = {}
+# 場上卡的效果攻擊(MJ-007):卡號 -> {mp_cost, power, damage, declare(效果樹 id 或 None)}
+FIELD_ATTACK: dict[str, dict] = {}
 
 # 魔物效果防禦(M-039): 卡號 -> {"mp_cost": int, "power": int}
 MAMODO_DEFENSE: dict[str, dict] = {}
@@ -562,6 +564,17 @@ def mamodo_attack(number: str, *, mp_cost: int, power: int, damage: int, per_tur
     MAMODO_ATTACK[number] = {"mp_cost": mp_cost, "power": power, "damage": damage, "per_turn": per_turn}
     if condition is not None:
         MAMODO_ATTACK[number]["condition"] = condition
+
+
+def field_attack(number: str, *, mp_cost: int, power: int, damage: int, declare=None):
+    """場上卡(獨立卡區)的效果攻擊(game-engine「場上卡的效果攻擊」;MJ-007):支付 mp_cost,以合計魔力 power 攻擊,
+    造成 damage 點傷害;每回合 1 次(以卡號計)。declare 為戰鬥開始(宣告時點)要先解決的效果樹(MJ-007 的擲幣),
+    樹中以 tree.BeginFieldAttack 開始戰鬥;沒有時直接開始。"""
+    from . import tree
+    if number in FIELD_ATTACK:
+        raise ValueError(f"{number} 的 field_attack 已登記")
+    effect_id = tree._install(number, "field_attack", declare) if declare is not None else None
+    FIELD_ATTACK[number] = {"mp_cost": mp_cost, "power": power, "damage": damage, "declare": effect_id}
 
 
 def ignore_spell_block(number: str):

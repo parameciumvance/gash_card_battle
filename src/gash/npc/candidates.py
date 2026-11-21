@@ -39,7 +39,8 @@ def candidates(game: Game, player: int) -> list[dict]:
     if st.battle_in is not None:
         return [{"type": "battle_in_response", "allow": True}] + _actions(game, player)
     return ([{"type": "pass"}] + _actions(game, player)
-            + _spell_declarations(game, player, "declare_attack") + _mamodo_attacks(game, player))
+            + _spell_declarations(game, player, "declare_attack") + _mamodo_attacks(game, player)
+            + _field_attacks(game, player))
 
 
 def _stone_recovery_choices(game: Game, player: int) -> list[dict]:
@@ -136,6 +137,13 @@ def _mamodo_defenses(game: Game, player: int) -> list[dict]:
 def _mamodo_attacks(game: Game, player: int) -> list[dict]:
     return [{"type": "declare_attack", "mode": "mamodo", "slot_uid": slot.uid}
             for slot in game.state.players[player].slots if mamodo_attack_spec(game, player, slot)]
+
+
+def _field_attacks(game: Game, player: int) -> list[dict]:
+    """場上卡的效果攻擊(MJ-007)。"""
+    from ..engine.effects import registry as reg
+    return [{"type": "declare_attack", "mode": "field", "field_uid": f.uid}
+            for f in game.state.players[player].field_cards if f.card in reg.FIELD_ATTACK]
 
 
 def other_actions_available(game: Game, player: int) -> bool:

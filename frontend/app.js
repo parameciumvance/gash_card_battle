@@ -2527,13 +2527,29 @@ function partnerButtons(p, slot) {
 // 獨立卡區的卡(MJ12)的效果按鈕:與搭檔效果相同的標籤與停用原因(battle-ui「MJ12 的放出與效果操作」)
 function fieldCardButtons(p, fc) {
   const ab = fc.ability;
-  if (!ab || !iControl(p)) return [];
+  if (!ab || !iControl(p)) return fieldAttackButtons(p, fc);
   const label = ab.mode === "discard" ? t("ui.ability_discard")
     : ab.mode === "mp" ? t("ui.ability_mp", { n: ab.mp_cost }) : t("ui.ability");
   const usable = abilityUsableNow(p, ab, fc.ability_used, fc.ability_block);
   return [{
     label, disabled: !usable.ok, reason: usable.reason,
     onclick: () => send({ type: "use_field_ability", player: p, zone: "field", field_uid: fc.uid }),
+  }];
+}
+
+// 場上卡的效果攻擊(MJ-007):回合玩家、非戰鬥、非決策時可宣告;停用原因依快照的 attack_block
+function fieldAttackButtons(p, fc) {
+  const spec = fc.attack;
+  if (!spec || !iControl(p) || p !== S.turn_player) return [];
+  const block = fc.attack_block;
+  const reason = block === "used" ? t("ui.ability.used_turn")
+    : block === "mp" ? mpReason(p, spec.mp_cost)
+    : block ? t(`error.attack.${block}`)
+    : !canActNow(p) ? nonbattleWaitReason() : null;
+  return [{
+    label: t("ui.field_attack", { power: spec.power, dam: spec.damage }), primary: true,
+    disabled: !!reason, reason,
+    onclick: () => send({ type: "declare_attack", player: p, mode: "field", field_uid: fc.uid }),
   }];
 }
 
@@ -2873,13 +2889,15 @@ function renderBattleStage() {
     const bi = S.battle_in;
     const label = bi.spell
       ? t("ui.battle_in_hint", { player: pname(bi.attacker), spell: cname(bi.spell) })
-      : t("ui.battle_in_hint_mamodo", { player: pname(bi.attacker),
-          mamodo: attackerName(bi.attacker, bi.slot) });
+      : bi.card   // 場上卡的效果攻擊(MJ-007)
+        ? t("ui.battle_in_hint_field", { player: pname(bi.attacker), card: cname(bi.card) })
+        : t("ui.battle_in_hint_mamodo", { player: pname(bi.attacker),
+            mamodo: attackerName(bi.attacker, bi.slot) });
     const att = document.createElement("div");
     att.className = "stage-side attack";
-    att.appendChild(stageCards(bi.attacker, bi.slot, bi.spell || null, null, false));
+    att.appendChild(stageCards(bi.attacker, bi.slot, bi.spell || bi.card || null, null, false));
     content.appendChild(att);
-    content.appendChild(mkLabel("stage-hint", label, bi.spell ? [bi.spell] : []));
+    content.appendChild(mkLabel("stage-hint", label, bi.spell ? [bi.spell] : bi.card ? [bi.card] : []));
     return;
   }
   const b = S.battle;
@@ -2887,7 +2905,7 @@ function renderBattleStage() {
   const attackLabel = b.attack_spell
     ? t("ui.battle_attack", { player: pname(b.attacker), spell: cname(b.attack_spell) })
     : t("ui.battle_attack_mamodo", { player: pname(b.attacker),
-        mamodo: attackerName(b.attacker, b.attack_slot) });
+        mamodo: b.attack_card ? cname(b.attack_card) : attackerName(b.attacker, b.attack_slot) });
   const att = document.createElement("div");
   att.className = "stage-side attack";
   att.appendChild(stageCards(b.attacker, b.attack_slot, b.attack_spell, b.attacker_breakdown, b.attack_negated));
@@ -4392,11 +4410,15 @@ function logLine(ev) {
     case "battle_in_check":
       return ev.spell
         ? t("log.battle_in_check", { player: pname(ev.attacker), spell: cname(ev.spell) })
+        : ev.card ? t("log.battle_in_check_field", { player: pname(ev.attacker), card: cname(ev.card) })
         : t("log.battle_in_check_mamodo", { player: pname(ev.attacker), mamodo: cname(ev.mamodo) });
     case "battle_in_voided": return t("log.battle_in_voided");
+    case "field_attack_declared": return t("log.field_attack_declared", { player: pname(ev.player), card: cname(ev.card) });
+    case "field_attack_failed": return t("log.field_attack_failed", { player: pname(ev.player), card: cname(ev.card) });
     case "battle_started":
       return ev.spell
         ? t("log.battle_started", { player: pname(ev.attacker), spell: cname(ev.spell) })
+        : ev.card ? t("log.battle_started_field", { player: pname(ev.attacker), card: cname(ev.card) })
         : t("log.battle_started_mamodo", { player: pname(ev.attacker), mamodo: cname(ev.mamodo) });
     case "card_returned_to_book": return t("log.card_returned_to_book", { ...P, card: cname(ev.card) });
     case "stack_detached": return t("log.stack_detached", { ...P, card: cname(ev.detached) });

@@ -1940,6 +1940,36 @@ def _ability_reuse_standby(game: Game, player: int, slot: MamodoSlot) -> Standby
                  and sb.data.get("mamodo") == fam), None)
 
 
+def field_attack_spec(game: Game, player: int, fc) -> dict | None:
+    """獨立卡區的卡的效果攻擊規格(含使用次數的鍵 key);沒有時 None。"""
+    spec = reg.FIELD_ATTACK.get(fc.card)
+    return None if spec is None else {**spec, "key": f"field_attack:{fc.card}"}
+
+
+def field_attack_block(game: Game, player: int, fc) -> str | None:
+    """場上卡的效果攻擊目前不能宣告的原因代碼(不含回合與攻擊限制;快照與指令共用);可以時 None。"""
+    spec = field_attack_spec(game, player, fc)
+    if spec is None:
+        return "no_field_attack"
+    if field_card_locked(game, player, fc):
+        return "field_locked"                   # Ex-054
+    if uses_this_turn(game.state.players[player], spec["key"]) >= 1:
+        return "used"
+    if game.state.players[player].mp < spec["mp_cost"]:
+        return "mp"
+    return None
+
+
+def _validate_field_attack(game: Game, player: int, field_uid):
+    fc = next((f for f in game.state.players[player].field_cards if f.uid == field_uid), None)
+    if fc is None:
+        raise IllegalCommand("attack.no_field_card", "找不到指定的獨立卡區的卡")
+    block = field_attack_block(game, player, fc)
+    if block:
+        raise IllegalCommand(f"attack.{block}", "目前不能以這張卡攻擊")
+    return fc, field_attack_spec(game, player, fc)
+
+
 def _consume_ability_reuse(game: Game, batch: list[dict], player: int, slot: MamodoSlot) -> None:
     sb = _ability_reuse_standby(game, player, slot)
     if sb is not None:
@@ -1959,6 +1989,12 @@ def _declare_attack(game: Game, batch: list[dict], player: int, command: dict) -
         st.battle_in = {"attacker": player, "mamodo_attack": True, "slot": slot.uid}
         game.emit(batch, "battle_in_check", attacker=player, spell=None,
                   mamodo=slot.top, slot=slot.uid)
+        return
+    if command.get("mode") == "field":       # 場上卡的效果攻擊(MJ-007)
+        fc, _spec = _validate_field_attack(game, player, command.get("field_uid"))
+        st.interrupted_attack = None
+        st.battle_in = {"attacker": player, "field_attack": True, "field_uid": fc.uid, "card": fc.card, "slot": None}
+        game.emit(batch, "battle_in_check", attacker=player, spell=None, card=fc.card, field_uid=fc.uid)
         return
     number, slot = _validate_spell_declaration(
         game, player, command.get("page"), command.get("slot_uid"), attack=True)
@@ -1981,7 +2017,7 @@ def interrupted_attack(game: Game, player: int) -> dict | None:
     rec = game.state.interrupted_attack
     if rec is None or rec["attacker"] != player or rec["turn_no"] != game.state.turn_no:
         return None
-    if not rec["mamodo_attack"] and rec["page"] not in game.state.players[player].open_pages():
+    if not (rec["mamodo_attack"] or rec.get("field_attack")) and rec["page"] not in game.state.players[player].open_pages():
         return None
     return rec
 
@@ -2002,6 +2038,7 @@ def _battle_in_response(game: Game, batch: list[dict], player: int, command: dic
         st.battle_in = None
         st.interrupted_attack = {"attacker": bi["attacker"], "page": bi.get("page"),
                                  "mamodo_attack": bool(bi.get("mamodo_attack")), "slot": bi["slot"],
+                                 "field_attack": bool(bi.get("field_attack")), "field_uid": bi.get("field_uid"),
                                  "turn_no": st.turn_no}
         game.emit(batch, "battle_in_voided", attacker=bi["attacker"])
         _do_action(game, batch, player, command)
@@ -2162,8 +2199,63 @@ def _start_battle(game: Game, batch: list[dict], bi: dict) -> None:
     """戰鬥開始:準備攻擊來源(戰術 / 魔物效果攻擊),之後共用建立戰鬥、啟用待命、發出事件與消耗待命。"""
     st = game.state
     attacker = bi["attacker"]
+    if bi.get("field_attack"):
+        _start_field_attack(game, batch, bi)
+        return
     prepare = _prepare_mamodo_attack if bi.get("mamodo_attack") else _prepare_spell_attack
-    a = prepare(game, batch, bi)
+    _begin_battle(game, batch, bi, prepare(game, batch, bi))
+
+
+def _start_field_attack(game: Game, batch: list[dict], bi: dict) -> None:
+    """場上卡的效果攻擊(MJ-007):戰鬥開始(宣告時點)付費、記使用次數,再解決效果文的宣告時處理(擲幣);
+    由 tree.BeginFieldAttack 建立戰鬥,條件不成立時不建立戰鬥(begin_field_attack / field_attack_failed)。"""
+    attacker = bi["attacker"]
+    fc, spec = _validate_field_attack(game, attacker, bi["field_uid"])   # 插入行動可能已改變盤面
+    _mark_used(game.state.players[attacker], spec["key"])
+    pay_mp(game, batch, attacker, spec["mp_cost"], spec["key"])
+    game.emit(batch, "field_attack_declared", player=attacker, card=fc.card, field_uid=fc.uid)
+    if spec["declare"] is None:
+        begin_field_attack(game, batch, attacker, fc.uid)
+        return
+    from .effects.tree import run_effect
+    run_effect(game, batch, spec["declare"], {"player": attacker, "source": fc.card, "field_uid": fc.uid,
+                                               "side": "attack"})
+
+
+def begin_field_attack(game: Game, batch: list[dict], attacker: int, field_uid: int) -> None:
+    """場上卡的攻擊開始戰鬥:合計魔力與傷害為卡片指定的固定值,沒有攻擊的魔物。卡已離場時不攻擊。"""
+    fc = next((f for f in game.state.players[attacker].field_cards if f.uid == field_uid), None)
+    if fc is None:
+        field_attack_failed(game, batch, attacker, None)
+        return
+    spec = field_attack_spec(game, attacker, fc)
+    a = AttackStart(
+        battle={"attack_page": None, "attack_spell": None, "attack_slot": None},
+        data={"attack_fixed_power": spec["power"], "attack_fixed_source": fc.card,
+              "attack_fixed_damage": spec["damage"], "attack_field_card": fc.card,
+              "attack_usage": usage_record(fc.card, "attack", spec["mp_cost"], {"ability": spec["key"]})},
+        started={"spell": None, "mamodo": None, "slot": None, "card": fc.card, "field_uid": fc.uid},
+        is_spell=False)
+    _begin_battle(game, batch, {"attacker": attacker, "field_attack": True}, a)
+
+
+def field_attack_failed(game: Game, batch: list[dict], attacker: int, card: str | None) -> None:
+    """場上卡的攻擊條件不成立(MJ-007 擲出反面):不開始戰鬥,行動權回到回合玩家(同戰鬥結束後)。"""
+    st = game.state
+    game.emit(batch, "field_attack_failed", player=attacker, card=card)
+    st.action_player = st.turn_player
+    st.consecutive_passes = 0
+
+
+def is_mamodo_effect_attack(battle: BattleState) -> bool:
+    """這場攻擊是「魔物の効果」的攻擊:不是戰術、也不是場上卡(MJ-007)的攻擊。"""
+    return battle.attack_spell is None and not battle.data.get("attack_field_card")
+
+
+def _begin_battle(game: Game, batch: list[dict], bi: dict, a: AttackStart) -> None:
+    """建立戰鬥、啟用待命、發出事件與消耗待命,之後續行宣告時效果(戰術 / 魔物效果 / 場上卡的攻擊共用)。"""
+    st = game.state
+    attacker = bi["attacker"]
     battle = BattleState(attacker=attacker, step=STEP_DEFENSE, **a.battle)
     battle.data.update(a.data)
     st.battle = battle
@@ -2473,6 +2565,10 @@ def side_breakdown(game: Game, battle: BattleState, side: str) -> tuple[int, lis
     spell_items += [_item("static_spell", number, amount)                             # PR-004:常駐的戰術加成
                     for number, s in _field_cards(game, player, reg.STATIC_SPELL_POWER)
                     if (amount := reg.STATIC_SPELL_POWER[number](game, player, card))]
+    spell_items += [_item("static_spell", f.card, amount)                             # MJ-008 / 010 / 011:獨立卡區
+                    for f in game.state.players[player].field_cards
+                    if f.card in reg.STATIC_SPELL_POWER and not field_card_locked(game, player, f)
+                    and (amount := reg.STATIC_SPELL_POWER[f.card](game, player, card))]
     spell_items += [_item("spell_named", m.source, m.data.get("power", 0))           # PR-010:依戰術名稱的加成
                     for m in _spell_named_modifiers(game, player, card) if m.data.get("power")]
     spell_pw = sum(i["amount"] for i in spell_items)
@@ -2612,7 +2708,7 @@ def _attack_damage_amount(game: Game, battle: BattleState) -> int:
         if not m.active(game.state.turn_no) or m.target_player != battle.attacker:
             continue
         if m.data.get("mamodo") is not None:   # M-005:該名稱的戰術,或這隻魔物的魔物效果攻擊
-            if not (m.data["mamodo"] in names or (battle.attack_spell is None and m.target_slot == battle.attack_slot)):
+            if not (m.data["mamodo"] in names or (is_mamodo_effect_attack(battle) and m.target_slot == battle.attack_slot)):
                 continue
         elif m.target_slot not in (None, battle.attack_slot):
             continue
@@ -3623,6 +3719,9 @@ def _end_phase_effects(game: Game) -> list:
             if sb.kind in ("end_phase_mp", "end_phase_turn_opponent", "end_phase_discard",
                            "end_phase_discard_partners")
             and sb.created_turn == st.turn_no]
+    # 指定回合的結束階段待命(P-054「次の相手のターンのエンドフェイズに」):依 data["end_turn"],不看建立回合
+    out += [(sb.kind, sb.source, sb) for sb in st.standby
+            if sb.kind == "end_phase_mj12_assault" and sb.data.get("end_turn") == st.turn_no]
     # PR-011:回合玩家場上的結束階段常駐效果,條件成立且本次結束階段尚未解決者
     ps = st.players[st.turn_player]
     for number, slot in _field_cards(game, st.turn_player, reg.END_PHASE):
@@ -3698,6 +3797,10 @@ def _resolve_end_phase_effect(game: Game, batch: list[dict], effect) -> None:
         gain_mp(game, batch, obj.owner, amount, source, by=obj.owner)
     elif kind == "end_phase_turn_opponent":   # E-041:效果的翻頁,不獲得 MP,翻完即敗
         turn_pages(game, batch, 1 - obj.owner, obj.data.get("leaves", 1), source, by=obj.owner)
+    elif kind == "end_phase_mj12_assault":    # P-054:自己場上 MJ12 達 count 張時翻對手魔書(效果的翻頁,不是傷害)
+        mj12 = sum(1 for f in st.players[obj.owner].field_cards if game.db[f.card].type == MJ12)
+        if mj12 >= obj.data.get("count", 12):
+            turn_pages(game, batch, 1 - obj.owner, obj.data.get("leaves", 12), source, by=obj.owner)
     elif kind == "end_phase_discard":       # E-042 / Ex-021:使用時選定的魔物(之後已離場的跳過)
         for player, uid in obj.data.get("slots", []):
             slot = st.slot_by_uid(player, uid)
@@ -3822,7 +3925,8 @@ def _continue_end_phase(game: Game, batch: list[dict], stage: int) -> None:
     st.standby = [s for s in st.standby
                   if not (s.data.get("expires", "turn") in ("turn", "next_battle")
                           and s.created_turn == st.turn_no)
-                  and not (s.created_turn < st.turn_no and not s.data.get("own_start"))]   # M-067:到擁有者的開始階段
+                  and not (s.created_turn < st.turn_no and not s.data.get("own_start")
+                           and not s.data.get("end_turn", 0) > st.turn_no)]   # M-067:到擁有者的開始階段;P-054:到指定回合
     for p in st.players:
         p.spell_page_uses.clear()
         p.used_abilities.clear()

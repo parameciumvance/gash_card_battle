@@ -113,6 +113,8 @@ def respond(game: Game, who: int, npc: int) -> dict:
         if rec is not None:          # 攻擊宣告被插入行動打斷:以同一頁、同一魔物重新宣告(不合法時由呼叫端改走安全預設)
             if rec["mamodo_attack"]:
                 return {"type": "declare_attack", "mode": "mamodo", "slot_uid": rec["slot"]}
+            if rec.get("field_attack"):
+                return {"type": "declare_attack", "mode": "field", "field_uid": rec["field_uid"]}
             return {"type": "declare_attack", "page": rec["page"], "slot_uid": rec["slot"]}
     return default_command(game)
 
