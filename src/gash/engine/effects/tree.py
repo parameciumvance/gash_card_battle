@@ -4757,3 +4757,78 @@ def by_choice(name: str, branches: tuple) -> Effect:
     for value, then in reversed(branches):
         effect = When(Bound(name, value), then=then, otherwise=effect)
     return effect
+
+
+# ---------------------------------------------------------------- 第 5 賽季戰術第 1 批(season5-spells-basic)
+
+@dataclass(frozen=True)
+class Recall(Effect):
+    """把本場戰鬥宣告時記下的 battle.data[key] 綁到 ctx[bind] 再解決 then;沒有記錄(或已不在戰鬥中)時不解決
+    (S-177:宣告時選的對手魔物,獲勝時才鎖定)。"""
+    key: str = ""
+    bind: str = "choice"
+    then: Effect = field(default_factory=Nothing)
+
+    def children(self):
+        return (self.then,)
+
+    def run(self, rt, ctx, path):
+        battle = rt.game.state.battle
+        value = battle.data.get(self.key) if battle is not None else None
+        if value is None:
+            return True
+        ctx[self.bind] = value
+        return self.then.run(rt, ctx, path + (0,))
+
+
+@dataclass(frozen=True)
+class ZeroOpponentAttrSpellPowerInBattle(Effect):
+    """「このバトル中、相手が使う『attr』属性の術の魔力は0になる」(S-169):本場戰鬥中對手屬性相符的戰術,
+    戰術的魔力(含加在戰術上的加成)歸 0,由 engine.side_breakdown 計算;這張戰術(ctx["side"])被無效時不適用。"""
+    attr: str = ""
+
+    def run(self, rt, ctx, path):
+        battle = rt.game.state.battle
+        if battle is not None:
+            battle.data.setdefault("attr_spell_power_zero", []).append(
+                {"player": 1 - ctx["player"], "attr": self.attr, "source": ctx["source"], "side": ctx.get("side")})
+        return True
+
+
+@dataclass(frozen=True)
+class NegateOpponentAttacksUpTo(Effect):
+    """「相手の合計魔力 threshold 以下の攻撃は無効になる」(Ex-086):對手的攻擊在魔力勝負時合計魔力不超過
+    threshold 就無效,至 duration(engine._resolve_showdown 判斷;戰術與魔物效果的攻擊都算)。"""
+    threshold: int = 0
+    duration: str = DUR_TURN
+
+    def run(self, rt, ctx, path):
+        player = ctx["player"]
+        add_modifier(rt.game, rt.batch, kind="negate_attack_upto", source=ctx["source"], owner=player,
+                     duration=self.duration, target_player=1 - player, amount=self.threshold,
+                     data={"value": self.threshold})
+        return True
+
+
+@dataclass(frozen=True)
+class NamedSpellsCostZeroThisTurn(Effect):
+    """本回合自己名稱為 names(完全相符)的戰術「コストは0になる」:最終費用為 0(S-159;不是「本来のコスト」)。"""
+    names: tuple = ()
+
+    def run(self, rt, ctx, path):
+        player = ctx["player"]
+        add_modifier(rt.game, rt.batch, kind="spell_cost_zero_named", source=ctx["source"], owner=player,
+                     duration=DUR_TURN, target_player=player,
+                     data={"names": list(self.names)})
+        return True
+
+
+@dataclass(frozen=True)
+class DamageByAttackTotalTiers:
+    """「この術のダメージは、自分の攻撃の合計魔力が…のとき n になる」(S-174):tiers 為 ((下限, 傷害), ...) 由小到大,
+    取合計魔力達到的最後一段;印刷傷害為空,以此為傷害。簽名 fn(game, battle) -> int(SpellRider.damage_bonus)。"""
+    tiers: tuple = ()
+
+    def __call__(self, game, battle) -> int:
+        total = battle.data.get("attack_total", 0)
+        return next((damage for floor, damage in reversed(self.tiers) if total >= floor), 0)
