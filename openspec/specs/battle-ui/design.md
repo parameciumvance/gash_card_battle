@@ -125,6 +125,10 @@
 - 動畫:`card_played` 的 `zone: "field"` 飛到 `[data-field-uid]`(手機為小圖示,找不到時飛到獨立卡區);`card_discarded` 的 `zone: "field"` 從該卡飛向棄牌區格。卡號正則(`CARD_NO` 等)加入 `MJ-`。
 - MJ-006 觸發時的事件 `field_card_effect` 有自己的行動記錄文字;MJ-002 / MJ-005 的作用中效果依 `side` 顯示攻擊或防禦,魔力明細項為 `breakdown.side_power`。
 
+## 作用中效果中的戰術名稱(season5-spells-basic)
+
+- 依戰術名稱比對的持續效果(PR-010 `spell_named` 的 `data["name"]`、S-159 `spell_cost_zero_named` 的 `data["names"]`)由引擎以日文名稱完全相符比對;`effectText` 的 `{name}` 經 `localName` 換成該語言的卡名,多個名稱以 `ui.sep.list` 連接。原本 PR-010 直接顯示日文原名(使用者發現,2026-11-21)。
+
 ## 借用效果入口(E-010)
 
 - 行動欄在可行動(非開始、非進入戰鬥確認、非防禦)時,若 `S.effects` 有自己未使用的 `borrow_partner`,加「借用效果:〈卡名〉」按鈕;按下開 `{kind: "borrowed", p}` 的放大檢視,`zoomActions` 以 `borrowedButtons` 提供「使用」,可用性沿用 `abilityUsableNow`(效果項附帶的 `ability`)再加搭檔效果失效判斷,時機不符時顯示原因。借用項目消失或已使用時檢視自動關閉。

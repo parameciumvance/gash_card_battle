@@ -3878,7 +3878,9 @@ function effectText(e) {
   if (e.optional) changes.push(t("effect.piece.optional"));
   return t(key, { target: effectTarget(e), amount: signed(e.amount || 0),
     mamodo: e.mamodo ? mamodoName(e.mamodo) : t("effect.any_mamodo"),
-    card: e.card ? cname(e.card) : "", changes: changes.join(t("ui.sep.list")), name: e.name || "",
+    card: e.card ? cname(e.card) : "", changes: changes.join(t("ui.sep.list")),
+    // 戰術名稱(引擎以日文名稱完全相符比對,PR-010 / S-159)以該語言的卡名顯示
+    name: (e.names || (e.name ? [e.name] : [])).map(localName).join(t("ui.sep.list")),
     attr: e.attr ? t(`attr.${e.attr}`) : "", page: e.page ?? "",
     value: e.value ?? 0, copy: e.copy_card ? cname(e.copy_card) : "", turn: e.turn ?? "",
     min_total: e.min_total ?? "", count: e.count ?? "" });

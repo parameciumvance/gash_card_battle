@@ -644,6 +644,12 @@ def _spell_cost_items(game: Game, player: int, page: int, card: CardDef, slot: M
     cost = sum(i["amount"] for i in items)
     if cost < 0:  # 費用不低於 0
         items.append(_item("cost_floor", None, -cost))
+    st = game.state
+    named = next((m for m in st.modifiers if m.kind == "spell_cost_zero_named" and m.target_player == player
+                  and m.active(st.turn_no) and card.name_ja in m.data.get("names", ())), None)
+    if named is not None and cost > 0:   # S-159「コストは0になる」:最終費用為 0
+        items.append(_item("cost_zero", named.source, -cost))
+        cost = 0
     return max(0, cost), items
 
 
@@ -2472,12 +2478,21 @@ def side_breakdown(game: Game, battle: BattleState, side: str) -> tuple[int, lis
     spell_pw = sum(i["amount"] for i in spell_items)
     if spell_pw < 0:  # 戰術的魔力加減不低於 0(M-008「0より小さくはならない」)
         spell_items.append(_item("spell_floor", None, -spell_pw))
+    zero = next((z for z in battle.data.get("attr_spell_power_zero", ())   # S-169:對手的該屬性戰術魔力為 0
+                 if z["player"] == player and z["attr"] == card.attr_name and not _side_negated(battle, z["side"])), None)
+    if zero and max(0, spell_pw):
+        spell_items.append(_item("attr_zero", zero["source"], -max(0, spell_pw)))
+        spell_pw = 0
     total, items = mamodo + max(0, spell_pw), items + spell_items
     total, items = _static_total(game, player, slot_uid, total, items)
     if side == "attack":
         total, items = _attack_power_from(game, battle, total, items)
     total, items = _side_power(game, player, side, total, items)
     return _negate(total, items, negated, negated_by)
+
+
+def _side_negated(battle: BattleState, side: str | None) -> bool:
+    return battle.attack_negated if side == "attack" else battle.defense_negated if side == "defense" else False
 
 
 def spell_power_preview(game: Game, player: int, slot: MamodoSlot, number: str, side: str) -> tuple[int, list[dict]]:
@@ -2636,6 +2651,15 @@ def _resolve_showdown(game: Game, batch: list[dict]) -> None:
         if st.phase == GAME_OVER or st.battle is None:
             return
     att, att_items = side_breakdown(game, battle, "attack")
+    # Ex-086:「相手の合計魔力 N 以下の攻撃は無効になる」,魔力勝負時判斷
+    upto = next((m for m in st.modifiers if m.kind == "negate_attack_upto" and m.target_player == battle.attacker
+                 and m.active(st.turn_no) and att <= m.amount), None)
+    if upto is not None and not battle.attack_negated:
+        battle.attack_negated = True
+        battle.data["attack_negated_by"] = upto.source
+        battle.data["attack_negated_owner"] = upto.owner   # 被無效的效果(E-052)只算對手的無效
+        game.emit(batch, "attack_negated", source=upto.source, player=upto.owner)
+        att, att_items = side_breakdown(game, battle, "attack")
     deff, def_items = side_breakdown(game, battle, "defense")
     battle.data["attack_total"] = att  # 供傷害免疫等查詢型 hook 使用(M-031)
     battle.data["defense_total"] = deff

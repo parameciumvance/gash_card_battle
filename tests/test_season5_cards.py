@@ -11,7 +11,11 @@ from gash.engine.deck import load_deck
 
 RANGES = {"M": (86, 107), "S": (147, 179), "P": (51, 56), "E": (55, 60), "Ex": (75, 98), "MJ": (7, 12), "PR": (14, 18)}
 NEW = [f"{p}-{i:03d}" for p, (lo, hi) in RANGES.items() for i in range(lo, hi + 1)]
-IMPLEMENTED: set[str] = {"S-179", "Ex-097", "E-060"}        # 已實作、移出尚未開放清單的卡(stone-tablet-state)
+IMPLEMENTED: set[str] = {"S-179", "Ex-097", "E-060",                 # stone-tablet-state
+                        "S-151", "S-156", "S-161", "S-178", "Ex-087", "Ex-088", "Ex-089", "Ex-090", "Ex-091",
+                        "S-147", "S-148", "S-152", "S-158", "S-160", "S-162", "S-163", "S-170", "S-176",
+                        "S-150", "S-154", "S-149", "S-164", "S-174", "Ex-092", "S-177", "S-169", "Ex-086",
+                        "S-159"}                                     # season5-spells-basic
 
 
 def _raw():

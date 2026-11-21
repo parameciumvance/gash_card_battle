@@ -6,7 +6,8 @@ from ...state import (
 )
 from .. import registry as reg
 from ..tree import (
-    PetrifyRememberedOpponentMamodo,
+    PetrifyRememberedOpponentMamodo, DamageByAttackTotalTiers, NamedSpellsCostZeroThisTurn, NegateOpponentAttacksUpTo,
+    Recall, ReduceOwnMp, ZeroOpponentAttrSpellPowerInBattle,
     GuardBookAndNamedMamodo, LockOpponentMamodoPerHeads, OpponentMamodoCount, OpponentUsedAttrLastTurn,
     RestrictOwnNamedSpells, ScheduleAnyPageUse, ScheduleAttackSpellBoost, opponent_has_mamodo,
     AddSpellPowerPerHeads, AddSpellSelfBonus, CounterBookDamage, EndBattleWithoutCounter, TurnPagesForward, AddAttackSelfBonus, AddDefenseSelfBonus, AddPowerToAllOpponentMamodo,
@@ -694,6 +695,113 @@ reg.spell_rider("S-146", declare_condition=UserPowerExceedsOpponentsBy(gap=5000)
 )), on_win_owns_damage=True)
 
 # 相手の魔物1体を選び、「石版状態」にする:任何魔物;宣告時選對象,攻擊獲勝時生效(戰鬥戰術的預設),沒有魔書傷害
+# ---------------------------------------------------------------- 第 5 賽季(第 1 批,season5-spells-basic)
+# 香草戰術:S-151 S-156 S-161 S-178 Ex-087〜Ex-091;S-147 為防禦獲勝時無效(資料驅動)。
+
+reg.spell_rider("S-148", on_damage=RestrictOpponent(flag=NO_SPELLS, duration=DUR_UNTIL_END_NEXT_TURN))
+
+# 【カウンター】魔力勝負で勝ったとき、相手のMPを2へらす:取代反擊傷害
+reg.spell_rider("S-149", counter=True, on_counter=Sequence(steps=(
+    ReduceOpponentMp(amount=2),
+    EndBattleWithoutCounter(),
+)))
+
+# 正面 1 次:魔力 +2000;正面 2 次:魔力 +2000、傷害 +1(不累加)
+reg.spell_rider("S-150", on_declare=Coin(
+    count=2, on=HeadsAtLeast(1),
+    then=Sequence(steps=(
+        AddSpellSelfBonus(amount=2000),
+        When(
+            HeadsAtLeast(2),
+            then=IncreaseThisSpellDamage(amount=1),
+        ),
+    )),
+))
+
+reg.spell_rider("S-152", extra_cost=(1, 3, 2000, 0))
+
+# AD:魔力在防禦也有意義,攻防都擲
+reg.spell_rider("S-154", on_declare=Coin(
+    count=2, on=HeadsAtLeast(2),
+    then=Sequence(steps=(
+        AddSpellSelfBonus(amount=2000),
+        IncreaseThisSpellDamage(amount=2),
+    )),
+))
+
+reg.spell_rider("S-158", on_declare=When(
+    SideIs("attack"),
+    then=Coin(
+        count=1, on=HeadsAtLeast(1),
+        then=MakeAttackUndefendable(),
+    ),
+))
+
+reg.spell_rider("S-159", on_damage=NamedSpellsCostZeroThisTurn(names=("ゴウ・レドルク", "ガル・レドルク")))
+
+reg.spell_rider("S-160", on_declare=Coin(
+    count=3, on=Always(),
+    then=Sequence(steps=(
+        AddSpellPowerPerHeads(per_head=3000),
+        IncreaseThisSpellDamagePerHeads(per_head=1),
+    )),
+))
+
+reg.spell_rider("S-162", on_win=Sequence(steps=(
+    PeekOpponentOpenPages(),
+    When(
+        OpponentOpenPagesLackSpell(),
+        then=IncreaseThisSpellDamage(amount=2),
+    ),
+)))
+
+reg.spell_rider("S-163", on_declare=When(
+    SideIs("defense"),
+    then=AddDefenseSelfBonus(amount=2000),
+))
+
+# 宣告防禦時擲 2 次;於「効果の使用」的最後:至少 1 次正面使攻擊無效,2 次反面自己 MP -1(防禦被無效時都不生效)
+reg.spell_rider("S-164", on_declare=When(
+    SideIs("defense"),
+    then=Coin(
+        count=2, on=HeadsAtLeast(1),
+        then=RememberInBattle(key="defense_coin_heads"),
+        otherwise=RememberInBattle(key="defense_two_tails"),
+    ),
+), on_effects_end=Sequence(steps=(
+    When(
+        BattleRemembered(key="defense_coin_heads"),
+        then=NegateAttack(),
+    ),
+    When(
+        BattleRemembered(key="defense_two_tails"),
+        then=ReduceOwnMp(amount=1),
+    ),
+)))
+
+reg.spell_rider("S-169", on_declare=ZeroOpponentAttrSpellPowerInBattle(attr="雷"))
+
+reg.spell_rider("S-170", on_declare=Sequence(steps=(
+    RestrictInBattle(flag=NO_PARTNER_EFFECTS, who="opponent"),
+    RestrictInBattle(flag=NO_EVENTS, who="opponent"),
+)))
+
+reg.spell_rider("S-174", damage_bonus=DamageByAttackTotalTiers(tiers=((6000, 2), (8000, 3), (10000, 4))))
+
+reg.spell_rider("S-176", on_declare=When(
+    SideIs("attack"),
+    then=ScheduleAfterBattleAttrPower(attr="火", amount=2000, duration=DUR_UNTIL_END_OWN_NEXT_TURN),
+))
+
+# 宣告時選對手 1 隻魔物(選不到時不能宣告),獲勝時到下一回合結束鎖住它的魔物效果與戰術
+reg.spell_rider("S-177", on_declare=Choose(
+    OpponentMamodo(), bind="choice", prompt="pick_opponent_mamodo",
+    then=RememberInBattle(key="lock_target", ref=Ref("choice")),
+), on_win=Recall(
+    key="lock_target", bind="choice",
+    then=LockChosenOpponentMamodo(duration=DUR_UNTIL_END_NEXT_TURN),
+), targets_opponent_mamodo=True)
+
 reg.spell_rider("S-179", on_declare=Choose(
     OpponentMamodo(), bind="choice", prompt="pick_opponent_mamodo",
     then=RememberInBattle(key="stone_target", ref=Ref("choice")),
@@ -751,6 +859,22 @@ reg.spell_rider("Ex-068", on_declare=When(
     SideIs("defense"),
     then=AddDefenseSelfBonus(amount=2000),
 ))
+
+# 「魔力勝負の勝敗にかかわらず」:於「効果の使用」的最後(防禦沒被無效)起,本回合對手合計魔力 8000 以下的攻擊無效
+reg.spell_rider("Ex-086", on_effects_end=NegateOpponentAttacksUpTo(threshold=8000, duration=DUR_TURN))
+
+# 攻擊時宣告時擲幣,獲勝且正面才造成傷害(比照 S-069 的攻擊);防禦時不擲(擲幣只影響傷害)
+reg.spell_rider("Ex-092", on_declare=When(
+    SideIs("attack"),
+    then=Coin(
+        count=1, on=HeadsAtLeast(1),
+        then=RememberInBattle(key="coin_heads"),
+    ),
+), on_win=When(
+    BattleRemembered(key="coin_heads"),
+    then=AttackBookDamage(),
+    otherwise=FinishAttackWithoutDamage(),
+), on_win_owns_damage=True)
 
 # PR-006:下一場戰鬥的攻擊戰術可從任意頁使用;加成不論來自哪一頁,魔物效果攻擊沒有加成
 reg.spell_nonbattle("PR-006", effect=Sequence(steps=(
