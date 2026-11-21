@@ -9,7 +9,7 @@ viewer 取值:0 / 1 / "spectator" / "all"(本機模式全視角)。
 from __future__ import annotations
 
 from ..engine.engine import (
-    _spell_any_page_standby, _spell_usable_by, ability_block, attack_target_condition_ok, attack_undefendable, effect_block_sources, end_flip_loses, start_flip_end_loses,
+    _spell_any_page_standby, _spell_usable_by, ability_block, attack_target_condition_ok, field_attack_block, field_attack_spec, attack_undefendable, effect_block_sources, end_flip_loses, start_flip_end_loses,
     event_cost_breakdown,
     event_limit, exhausted_spell_pages, mamodo_attack_spec, mamodo_defense_spec, partner_targets, play_block,
     power_breakdown, restriction_live,
@@ -95,8 +95,13 @@ def _field_card_view(game: Game, player: int, fc, viewer=None) -> dict:
     ps = game.state.players[player]
     view = {"uid": fc.uid, "card": fc.card, "ability": _ability_view(fc.card),
             "ability_used": _used(ps, "field", fc.card, bool(spec and spec.per_game))}
+    attack = field_attack_spec(game, player, fc)   # 場上卡的效果攻擊(MJ-007)
+    if attack is not None:
+        view["attack"] = {k: attack[k] for k in ("mp_cost", "power", "damage")}
     if can_see_player(viewer, player):
         view["ability_block"] = ability_block(game, player, "field", None, fc.card)
+        if attack is not None:
+            view["attack_block"] = field_attack_block(game, player, fc)
     return view
 
 
@@ -280,6 +285,7 @@ def snapshot(game: Game, viewer) -> dict:
             "step": b.step,
             "attack_spell": b.attack_spell,
             "attack_slot": b.attack_slot,
+            "attack_card": b.data.get("attack_field_card"),   # 場上卡的攻擊(MJ-007):沒有攻擊的魔物
             "attack_negated": b.attack_negated,
             "attack_undefendable": attack_undefendable(game, b),
             "defense_spell": b.defense_spell,

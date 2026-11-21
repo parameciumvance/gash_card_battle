@@ -235,6 +235,15 @@ negated                                                                ← 無�
 - 計數:`active_slots` 是效果計算魔物數量時用的(石版不算);場上上限、魔物消失處理、勝利條件、不能讓場上變成 0 體用全部的魔物槽。全部都是石版状態時不算沒有魔物(使用者決定,2026-11-16)。
 - 結束階段的回復是 `_end_phase_effects` 的一項(`stone_recovery`),可與其他結束階段效果排序;決策一次提交每體的處理(`{uid: recover / discard / keep}`)。付 MP 用 `pay_mp`,不是效果讓 MP 減少。逾時代打全部不處理;NPC 的候選為依魔力由高到低回復付得起的數量或全部不處理,由模擬評估選擇。
 
+## 場上卡的效果攻擊與指定回合的待命(season5-mj12)
+
+- 場上卡的效果攻擊(MJ-007):`reg.field_attack(number, mp_cost, power, damage, declare=)`,`declare` 為宣告時的效果樹(`<卡號>:field_attack`)。指令 `declare_attack mode="field"`、`field_uid`;`battle_in` 帶 `field_attack`、`card`;中斷紀錄 `interrupted_attack` 帶 `field_attack`、`field_uid`。
+- 宣告驗證 `field_attack_block`(快照共用):沒有規格、Ex-054 `field_card_locked`、每回合 1 次(`field_attack:<卡號>`)、MP;回合玩家與 `NO_ATTACK` 由 `_declare_attack` 先檢查。
+- 戰鬥開始 `_start_field_attack`:付費、記使用次數、發 `field_attack_declared`,再以 `run_effect` 解決宣告時的效果樹;`tree.BeginFieldAttack` 呼叫 `begin_field_attack` 建立戰鬥(`attack_slot=None`、`battle.data["attack_field_card"]`),`tree.FieldAttackFailed` 呼叫 `field_attack_failed`(不建立戰鬥,行動權回回合玩家)。擲幣在戰鬥建立前,「下一場戰鬥」的待命不會被沒發生的攻擊消耗;反面不算攻擊過。
+- `_start_battle` 拆出 `_begin_battle`(建立戰鬥、待命、宣告時效果),三種攻擊共用。
+- 「魔物效果攻擊」改以 `is_mamodo_effect_attack(battle)` 判斷(`attack_spell` 與 `attack_field_card` 都沒有);盤點結果:`attack_spell is None` 只在傷害加值的 M-005 類對象判斷要排除場上卡(已改),其餘是「是否戰術攻擊」;`attack_slot` 的使用處在 None 時因找不到魔物槽而略過。M-026 只在 `battle_in.mamodo_attack` 時詢問,不受影響。
+- 指定回合的結束階段待命(P-054):`data["end_turn"]` 為到期回合,`_end_phase_effects` 依它收集(不看建立回合);回合收尾的待命清除對 `end_turn` 大於目前回合的保留。
+
 ## 不能自己讓場上變成 0 體(no-self-empty-field)
 
 - 規則依官方規則書第 32 頁;判斷時點與適用範圍由使用者確認(2026-11-19)。

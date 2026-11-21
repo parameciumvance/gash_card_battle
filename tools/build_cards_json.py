@@ -31,6 +31,13 @@ POWER_X_RE = re.compile(r"^(?:(\d+)[×x]|[×x](\d+))$")   # Ex-050 的來源寫�
 POWER_BONUS_RE = re.compile(r"^\+(\d+)$")
 POWER_BASE_RE = re.compile(r"^(\d+)$")
 
+# 自家規則的卡片資料覆寫(card-data「自家規則的卡片資料覆寫」):本專案決定、與實體卡不同的欄位,轉換時套用;
+# cards_ja.csv 維持與 atwiki 一致。與 scrape_ja_effects.KNOWN_DATA_GAPS(實體卡有、atwiki 漏刊)分開。
+# MJ-007:實體卡與 atwiki 卡頁都沒有「バトル攻撃」圖示,補上以比照有圖示的攻擊效果處理(使用者決定,2026-11-21)
+HOUSE_RULE_FIELDS: dict[str, dict] = {
+    "MJ-007": {"ad": "A"},
+}
+
 EFFECT_ICON_MAP = {"バトル": "battle", "非バトル": "nonbattle", "ジャマー": "jammer"}
 
 # 日文產品名 → 產品代號(前端篩選、產品圖檔名與介面字串的鍵);順序即 sets 的排列順序
@@ -185,6 +192,7 @@ def convert(csv_path: Path, expected: int | None = EXPECTED_COUNT) -> list[dict]
             card["spell_no"] = "X" if row["spell_no"] == "X" else int(row["spell_no"])
         if row["type"] == "mamodo":               # 搭檔(卡面「パートナー＝〇〇」),只供顯示;沒有搭檔時為空清單
             card["partners"] = [x.strip() for x in row["related_partner_ja"].split("／") if x.strip()]
+        card.update(HOUSE_RULE_FIELDS.get(row["number"], {}))
         cards.append(card)
 
     cards.sort(key=lambda c: (c["number"][0], c["number"]))

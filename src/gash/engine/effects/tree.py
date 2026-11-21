@@ -4832,3 +4832,105 @@ class DamageByAttackTotalTiers:
     def __call__(self, game, battle) -> int:
         total = battle.data.get("attack_total", 0)
         return next((damage for floor, damage in reversed(self.tiers) if total >= floor), 0)
+
+
+# ---------------------------------------------------------------- 第 5 賽季的 MJ12(season5-mj12)
+
+@dataclass(frozen=True)
+class BeginFieldAttack(Effect):
+    """場上卡的效果攻擊在宣告時處理完成後開始戰鬥(MJ-007 擲出正面;game-engine「場上卡的效果攻擊」)。"""
+
+    def run(self, rt, ctx, path):
+        from ..engine import begin_field_attack
+        begin_field_attack(rt.game, rt.batch, ctx["player"], ctx["field_uid"])
+        return True
+
+
+@dataclass(frozen=True)
+class FieldAttackFailed(Effect):
+    """場上卡的效果攻擊的條件不成立:不攻擊、不開始戰鬥(MJ-007 擲出反面)。費用與使用次數已在戰鬥開始時計入。"""
+
+    def run(self, rt, ctx, path):
+        from ..engine import field_attack_failed
+        field_attack_failed(rt.game, rt.batch, ctx["player"], ctx["source"])
+        return True
+
+
+@dataclass(frozen=True)
+class AttrSpellPowerBonus:
+    """常駐的戰術魔力加成:自己屬性為 attr 的戰術 +amount(MJ-008 / 010 / 011)。簽名 fn(game, player, spell_card) -> int。"""
+    attr: str = ""
+    amount: int = 0
+
+    def __call__(self, game, player, card) -> int:
+        return self.amount if card.attr_name == self.attr else 0
+
+
+@dataclass(frozen=True)
+class DiscardAllMj12(Effect):
+    """雙方場上(獨立卡區)的 MJ12 全部棄掉(MJ-009)。"""
+
+    def run(self, rt, ctx, path):
+        from ..cards import MJ12
+        from ..engine import discard_field_card
+        game = rt.game
+        for p in (ctx["player"], 1 - ctx["player"]):
+            for fc in [f for f in game.state.players[p].field_cards if game.db[f.card].type == MJ12]:
+                discard_field_card(game, rt.batch, p, fc, reason=ctx["source"])
+        return True
+
+
+@dataclass(frozen=True)
+class Mj12PagesInOwnBook:
+    """自己魔書中可放出的 MJ12(任意頁;Ex-060 作用中只有翻開的頁;同名在自己場上限 1 張)(MJ-012)。選項值為頁碼。
+    discarded:以費用棄掉的這張卡(「このカードを捨て札にする→」)視為已不在場上,使用條件依支付後的場面判斷(比照 P-036)。"""
+    discarded: str = ""
+
+    def options(self, game, ctx) -> list[dict]:
+        from ..cards import MJ12
+        from ..engine import own_book_pages
+        player = ctx["player"]
+        ps = game.state.players[player]
+        on_field = {game.db[f.card].name_ja for f in ps.field_cards if f.card != self.discarded}
+        return [page_option(player, p, ps.card_at(p)) for p in own_book_pages(game, player)
+                if game.db[ps.card_at(p)].type == MJ12 and game.db[ps.card_at(p)].name_ja not in on_field]
+
+    def validate(self, game, ctx, value) -> None:
+        from ..engine import IllegalCommand
+        if value not in {o["value"] for o in self.options(game, ctx)}:
+            raise IllegalCommand("choose.invalid", "須選擇魔書中可放出的 MJ12 卡")
+
+
+@dataclass(frozen=True)
+class DeployMj12FromBook(Effect):
+    """把自己魔書 page 綁定的 MJ12 放到獨立卡區(MJ-012)。"""
+    page: Ref = Ref("page")
+
+    def run(self, rt, ctx, path):
+        from ..state import FieldCard
+        game = rt.game
+        player = ctx["player"]
+        page = ctx[self.page.name]
+        ps = game.state.players[player]
+        number = ps.card_at(page)
+        ps.consumed_pages.add(page)
+        fc = FieldCard(uid=game.state.next_uid(), card=number)
+        ps.field_cards.append(fc)
+        game.emit(rt.batch, "card_played", player=player, card=number, zone="field", field_uid=fc.uid)
+        return True
+
+
+@dataclass(frozen=True)
+class ScheduleMj12Assault(Effect):
+    """[待命] 使用時起算的下一個對手回合的結束階段,自己場上有 count 張以上 MJ12 時對手魔書翻 leaves 張(P-054)。
+    自己的回合使用 → 下一回合;對手的回合使用 → 再下一個對手回合(game-engine「指定回合的結束階段待命」)。"""
+    count: int = 12
+    leaves: int = 12
+
+    def run(self, rt, ctx, path):
+        st = rt.game.state
+        player = ctx["player"]
+        turn = st.turn_no + (1 if st.turn_player == player else 2)
+        schedule_standby(rt.game, rt.batch, kind="end_phase_mj12_assault", source=ctx["source"], owner=player,
+                         data={"end_turn": turn, "expires": "end_turn", "count": self.count, "leaves": self.leaves})
+        return True
