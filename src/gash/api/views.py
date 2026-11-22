@@ -115,10 +115,12 @@ def _borrowed_block(game: Game, p: int):
 
 def _attack_used(game, player, ps, slot):
     """魔物效果攻擊本回合已用滿次數(M-068 每回合 2 次)時為 "turn"。"""
-    from ..engine.engine import _ability_reuse_standby, mamodo_attack_condition_ok
+    from ..engine.engine import _ability_reuse_standby, book_damage_effects_blocked, mamodo_attack_condition_ok
     spec = mamodo_attack_spec(game, player, slot)
     if spec and not mamodo_attack_condition_ok(game, player, slot, spec):
         return "condition"                                                  # Ex-052 / Ex-055
+    if spec and book_damage_effects_blocked(game, player):
+        return "book_damage_blocked"                                        # P-053
     if spec and uses_this_turn(ps, spec["key"]) >= spec["per_turn"] and _ability_reuse_standby(game, player, slot) is None:
         return "turn"
     return False

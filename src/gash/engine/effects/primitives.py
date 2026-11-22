@@ -443,6 +443,13 @@ def choose_or_auto(game, batch, *, kind, player, options, data=None, source=None
 
 # ---------------------------------------------------------------- 互動式硬幣
 
+def coin_change_blocked(game, player) -> bool:
+    """Ex-084:player 不能使用「投げたコインをふりなおす / オモテにする / ウラにする」效果(重擲含 M-019 的令對手重擲);
+    E-011「投げなおす」不是這類效果,不受影響(card-effects design「第 5 賽季搭檔卡的解讀」)。"""
+    from ..engine import _field_cards
+    return bool(_field_cards(game, 1 - player, reg.BLOCK_OPPONENT_COIN_CHANGE))
+
+
 def _reflip_slots(game, player, coins):
     """player 場上可用的擲幣重擲魔物槽(coins:"self" 重擲自己擲的 / "opponent" 令對手重擲),依場上順序。
     重擲是「魔物の効果」:受「魔物の効果」全體限制(E-025)與個別封鎖(E-024);每回合次數與 MP 依登記
@@ -450,6 +457,8 @@ def _reflip_slots(game, player, coins):
     from ..engine import mamodo_effect_block, uses_this_turn
     ps = game.state.players[player]
     out = []
+    if coin_change_blocked(game, player):
+        return out
     for s in ps.slots:
         if reg.COIN_REFLIP.get(s.top) != coins:
             continue
@@ -532,8 +541,8 @@ def _set_heads_sources(game, player, data=None):
     from ..engine import mamodo_effect_block, partner_effects_blocked, restricted
     from ..state import NO_DISCARD_COST_EFFECTS
     out, seen = [], set()
-    if restricted(game, player, NO_DISCARD_COST_EFFECTS):   # S-144:登記的都是「このカードを捨て札にする→」
-        return out
+    if restricted(game, player, NO_DISCARD_COST_EFFECTS) or coin_change_blocked(game, player):
+        return out   # S-144:登記的都是「このカードを捨て札にする→」;Ex-084
     user = _coin_spell_user_family(game, data)
 
     def applies(number):

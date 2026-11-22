@@ -1,12 +1,14 @@
 """搭檔卡(P-xxx)的效果登記。依卡號排序,排版規則見 `cards/__init__.py`。"""
 
 from ...state import (
-    DUR_NEXT_TURN, DUR_TURN, NO_ATTACK_SPELL, NO_DEFENSE_SPELL_SLOT, NO_EVENTS, NO_MP_GAIN, NO_PARTNER_EFFECTS,
+    DUR_NEXT_TURN, DUR_TURN, NO_ATTACK_SPELL, NO_DEFENSE_SPELL_SLOT, NO_EVENTS, NO_MAMODO_EFFECTS, NO_MP_GAIN,
+    NO_PARTNER_EFFECTS,
     NO_PROTECT_SLOT, PROTECT_ONLY,
 )
 from .. import registry as reg
 from ..tree import (
-    ScheduleMj12Assault,
+    ScheduleMj12Assault, ScheduleOpponentSpellCostUp, OpponentBookDamageAllowed, TurnPagesForward,
+    opponent_mp_not_reduced_by_self, turned_by_opponent_this_turn,
     AttachablePartnerPagesInOwnBook, AttachPartnerFromBookPage, SlotsForBookPartner,
     AttackByFamily, BoundOpponentSlotOnField, RestrictOpponentSlotThisBattle, ScheduleBattleLock, ScheduleOnAttack,
     All, AllowAttrSpellsThisTurn, Bound, EffectOptions, ReduceOpponentMp, TotalPowerWhenBattlingWith, AllowProtectWithOpponentMamodo, CanNegateOpponentSpell, Choose,
@@ -149,10 +151,11 @@ reg.coin_set_heads("P-039")
 reg.activated("P-040", mode="discard", timing="battle", condition=CanNegateOpponentSpell("any"),
               effect=NegateOpponentSpell("any"))
 
-# P-041:對手實際回翻時,持有者的選擇與傷害排到對手的效果解決之後;兩者都是傷害,可以保護
+# P-041:對手實際回翻時,持有者的選擇與傷害排到對手的效果解決之後;兩者都是傷害,可以保護。
+# 對手的 P-053 在場時「魔書 1 傷害」不能選
 reg.trigger("P-041", "pages_turned", effect=DeferOnOpponentTurnBack())
 reg.deferred("P-041", effect=Choose(
-    EffectOptions((("book", "damage_book", None), ("mamodo", "damage_mamodo", OpponentMamodo()))),
+    EffectOptions((("book", "damage_book", OpponentBookDamageAllowed()), ("mamodo", "damage_mamodo", OpponentMamodo()))),
     bind="mode", prompt="pick_effect",
     then=When(
         Bound("mode", "book"),
@@ -205,9 +208,20 @@ reg.block_own_mamodo_discard("P-048")
 reg.block_turn_back("P-049")
 reg.action_discard("P-049", "partner")
 reg.activated("P-050", mode="discard", timing="nonbattle", effect=StealOpponentMp(amount=2))
+# 「すでに、自分の効果で相手のＭＰをへらしている」:實際減少過才算(E-018「へらす効果を使っている」是用過就算)
+reg.activated("P-051", mode="discard", timing="nonbattle", condition=opponent_mp_not_reduced_by_self,
+              effect=ReduceOpponentMp(amount=4))
+# 「本来より1低いコストで使うことができる」:一律減費,不詢問(使用者確認);同 M-008 本来為 0 時沒有作用
+reg.family_attr_spells("P-052", mamodo="スギナ", attr="木", cost_delta=-1)
+# 魔物效果攻擊(含賦予的)、場上卡攻擊、含傷害對手魔書的啟動效果;魔物效果防禦與只傷害魔物的效果不擋
+reg.block_opponent_book_damage("P-053")
 
 # 【スタンバイ】次の相手のターンのエンドフェイズに、自分の場にＭＪ12カードが12枚あれば、相手の魔本を12枚めくる
 reg.activated("P-054", mode="discard", timing="nonbattle", effect=ScheduleMj12Assault(count=12, leaves=12))
+reg.activated("P-055", mode="discard", timing="nonbattle",
+              effect=RestrictOpponent(flag=NO_MAMODO_EFFECTS, duration=DUR_TURN))
+# 【スタンバイ】次に相手が使う術カード1枚(攻擊、防禦、非戰鬥)費用 +3;付不起時不能使用
+reg.activated("P-056", mode="discard", timing="nonbattle", effect=ScheduleOpponentSpellCostUp(amount=3))
 
 # Ex-007 / 010 / 011 / 012:下一場戰鬥中「該魔物の術」1 張「本来のコスト」為 0(追加費用照付,Ex-011 舊規則 FAQ);
 # 攻防都有作用,不限自己的回合(同 P-007)
@@ -256,3 +270,11 @@ reg.activated("Ex-059", mode="discard", timing="nonbattle", own_turn=True,
 reg.outside_page_lock("Ex-060")
 # 「このターン中に１回、自分がこのターン中すでに使った『ダニー』の『魔物の効果』1つを、コスト0で」:用過的效果再用 1 次
 reg.activated("Ex-061", mode="discard", timing="nonbattle", effect=ScheduleReuseAbility(family="ダニー"))
+
+# 「好きなページ」含最後一頁;卡名完全相符
+reg.activated("Ex-083", mode="discard", timing="nonbattle",
+              effect=ScheduleSpellFromAnyPage(spells=("シュドルク", "ゴウ・シュドルク")))
+# 擲硬幣子階段中不提供對手的重擲(含 M-019)與改成正面;E-011「投げなおす」不擋
+reg.block_opponent_coin_change("Ex-084")
+reg.activated("Ex-085", mode="discard", timing="nonbattle", condition=turned_by_opponent_this_turn,
+              effect=TurnPagesForward(leaves=2, target="opponent"))

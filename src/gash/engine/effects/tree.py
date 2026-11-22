@@ -234,6 +234,15 @@ class HeadsAtLeast:
 
 
 @dataclass(frozen=True)
+class OpponentBookDamageAllowed:
+    """自己場上卡「傷害對手魔書」的效果沒被對手的 P-053 擋下。"""
+
+    def test(self, game, ctx) -> bool:
+        from ..engine import book_damage_effects_blocked
+        return book_damage_effects_blocked(game, ctx["player"]) is None
+
+
+@dataclass(frozen=True)
 class Always:
     """恆真條件:用於「不分支,只是需要先擲幣」的效果(如依正面數量計算數值)。"""
 
@@ -350,6 +359,11 @@ def has_own_injured_mamodo(game, player) -> bool:
 def turned_by_opponent_this_turn(game, player, slot=None) -> bool:
     """這回合自己的魔書被對手傷害以外的效果翻過(M-084)。"""
     return game.state.players[player].pages_turned_by_opponent > 0
+
+
+def opponent_mp_not_reduced_by_self(game, player, slot=None) -> bool:
+    """本回合自己的效果還沒有實際使對手 MP 減少過(P-051「すでに…へらしているときには使えない」)。"""
+    return game.state.players[1 - player].mp_reduced_by_opponent == 0
 
 
 def mp_reduced_by_opponent(game, player) -> bool:
@@ -1125,7 +1139,8 @@ class RobnosTransformMode:
 class EffectOptions:
     """「次の効果の、片方または両方を、好きな順で使う」的效果選項(E-021)。
 
-    entries 為 (value, label, requires):requires 為選項規格時,至少有一個選項該效果才可選;None 表示恆可選。
+    entries 為 (value, label, requires):requires 為選項規格時,至少有一個選項該效果才可選;為條件(有 test)時
+    條件成立才可選(P-053 擋下 P-041 的魔書傷害);None 表示恆可選。
     after 為先前選擇的綁定名稱:排除已用的效果,並加「不使用」(value None);沒有其他可用效果時不加。
     """
     entries: tuple = ()
@@ -1134,7 +1149,8 @@ class EffectOptions:
     def _available(self, game, ctx) -> list[tuple]:
         used = ctx.get(self.after) if self.after else None
         return [(value, label) for value, label, requires in self.entries
-                if value != used and (requires is None or requires.options(game, ctx))]
+                if value != used and (requires is None or (
+                    requires.test(game, ctx) if hasattr(requires, "test") else requires.options(game, ctx)))]
 
     def options(self, game, ctx) -> list[dict]:
         out = [{"value": value, "label": label} for value, label in self._available(game, ctx)]
@@ -2753,12 +2769,25 @@ class ProtectorsDiscardedThisTurn(Effect):
 
 @dataclass(frozen=True)
 class ScheduleSpellFromAnyPage(Effect):
-    """[待命] 本回合一次,可使用自己魔書任意頁上名為 spell 的戰術卡(P-015)。"""
+    """[待命] 本回合一次,可使用自己魔書任意頁上名為 spell 的戰術卡(P-015);spells 為多個名稱之一(Ex-083)。"""
     spell: str = ""
+    spells: tuple = ()
 
     def run(self, rt, ctx, path):
+        data = {"spell_names": list(self.spells)} if self.spells else {"spell_name": self.spell}
         schedule_standby(rt.game, rt.batch, kind="spell_any_page", source=ctx["source"], owner=ctx["player"],
-                         data={"spell_name": self.spell})
+                         data=data)
+        return True
+
+
+@dataclass(frozen=True)
+class ScheduleOpponentSpellCostUp(Effect):
+    """[待命] 本回合對手下一張使用的戰術卡費用 +amount(P-056);engine._spell_cost_items 計入、使用時消耗。"""
+    amount: int = 0
+
+    def run(self, rt, ctx, path):
+        schedule_standby(rt.game, rt.batch, kind="opponent_spell_cost_up", source=ctx["source"],
+                         owner=ctx["player"], data={"amount": self.amount})
         return True
 
 
