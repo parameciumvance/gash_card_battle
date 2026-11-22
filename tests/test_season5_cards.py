@@ -17,7 +17,8 @@ IMPLEMENTED: set[str] = {"S-179", "Ex-097", "E-060",                 # stone-tab
                         "S-150", "S-154", "S-149", "S-164", "S-174", "Ex-092", "S-177", "S-169", "Ex-086",
                         "S-159",                                     # season5-spells-basic
                         "S-155", "S-165", "S-166", "S-167", "S-168", "S-171", "S-172", "S-173",   # season5-spells-2
-                        "MJ-007", "MJ-008", "MJ-009", "MJ-010", "MJ-011", "MJ-012", "P-054"}   # season5-mj12
+                        "MJ-007", "MJ-008", "MJ-009", "MJ-010", "MJ-011", "MJ-012", "P-054",   # season5-mj12
+                        "P-051", "P-052", "P-053", "P-055", "P-056", "Ex-083", "Ex-084", "Ex-085"}   # season5-partners
 
 
 def _raw():

@@ -363,6 +363,24 @@ def other_pages_blocked(game: Game, player: int, number: str) -> bool:
     return uses_other_pages(number) and outside_page_locked(game, player)
 
 
+def book_damage_effects_blocked(game: Game, player: int) -> str | None:
+    """P-053:player 不能使用自己場上卡「傷害對手魔書」的效果(含攻擊);擋下的卡號,沒有時 None。"""
+    return next((number for number, _s in _field_cards(game, 1 - player, reg.BLOCK_OPPONENT_BOOK_DAMAGE)), None)
+
+
+@functools.cache
+def deals_opponent_book_damage(effect_id: str) -> bool:
+    """效果樹含傷害對手魔書的節點(P-053 擋下的啟動效果:MJ-001 等)。"""
+    from .effects import tree as T
+    kinds = (T.DamageOpponentBook, T.DamageOpponentBookOutsideBattle)
+
+    def walk(node) -> bool:
+        return isinstance(node, kinds) or any(walk(c) for c in node.children())
+
+    root = T.EFFECTS.get(effect_id)
+    return root is not None and walk(root)
+
+
 def own_mamodo_discard_blocked(game: Game, player: int) -> bool:
     """P-048:player 不能棄掉自己場上的魔物(對手場上有未被擋下的這類卡)。"""
     return bool(_field_cards(game, 1 - player, reg.BLOCK_OWN_MAMODO_DISCARD))
@@ -650,13 +668,26 @@ def _spell_bonus_standbys(game: Game, player: int, card: CardDef, slot: MamodoSl
 def _spell_cost_items(game: Game, player: int, page: int, card: CardDef, slot: MamodoSlot | None,
                       discount: bool = True) -> tuple[int, list[dict]]:
     items = _base_spell_cost_items(game, player, page, card, slot)
+    base = sum(i["amount"] for i in items)
+    lowered = False   # 「本来より1低いコスト」(M-008 / P-052):同時時仍是本来 -1
     for sb in _spell_bonus_standbys(game, player, card, slot):
         delta = sb.data.get("cost_delta", 0)
         if delta and (discount or not sb.data.get("optional")):
             items.append(_item("cost_bonus", sb.source, delta))
+            lowered = lowered or (delta < 0 and sb.data.get("optional"))
+    for number, delta in _family_attr_sources(game, player, slot, card):
+        amount = max(delta, -base)                        # 本来為 0 時沒有作用
+        if amount and not lowered:
+            items.append(_item("cost_bonus", number, amount))
+            lowered = True
     cost = sum(i["amount"] for i in items)
     if cost < 0:  # 費用不低於 0
         items.append(_item("cost_floor", None, -cost))
+        cost = 0
+    sb = _opponent_spell_cost_up(game, player)
+    if sb is not None:                                    # P-056:對手下一張戰術費用 +N
+        items.append(_item("cost_bonus", sb.source, sb.data["amount"]))
+        cost += sb.data["amount"]
     st = game.state
     named = next((m for m in st.modifiers if m.kind == "spell_cost_zero_named" and m.target_player == player
                   and m.active(st.turn_no) and card.name_ja in m.data.get("names", ())), None)
@@ -664,6 +695,28 @@ def _spell_cost_items(game: Game, player: int, page: int, card: CardDef, slot: M
         items.append(_item("cost_zero", named.source, -cost))
         cost = 0
     return max(0, cost), items
+
+
+def _family_attr_sources(game: Game, player: int, slot: MamodoSlot | None, card: CardDef) -> list[tuple[str, int]]:
+    """P-052:player 場上未被擋下、使 slot 的家族能用 card 屬性戰術的常駐效果 [(卡號, 本来のコスト增減)]。"""
+    if slot is None or slot.petrified or not card.attr_name:
+        return []
+    fam = family(game, slot)
+    return [(number, reg.FAMILY_ATTR_SPELLS[number][2])
+            for number, _s in _field_cards(game, player, reg.FAMILY_ATTR_SPELLS)
+            if reg.FAMILY_ATTR_SPELLS[number][:2] == (fam, card.attr_name)]
+
+
+def _opponent_spell_cost_up(game: Game, player: int) -> Standby | None:
+    """P-056:對手設定、使 player 下一張使用的戰術卡費用增加的待命。"""
+    return next((sb for sb in game.state.standby
+                 if sb.kind == "opponent_spell_cost_up" and sb.owner == 1 - player), None)
+
+
+def _consume_spell_cost_up(game: Game, batch: list[dict], player: int) -> None:
+    """player 使用戰術卡(付費)時消耗 P-056 的待命;之後被無效也算用過。"""
+    for sb in _consume_standby(game, "opponent_spell_cost_up", lambda s: s.owner == 1 - player):
+        game.emit(batch, "standby_resolved", card=sb.source, kind=sb.kind)
 
 
 def _spell_cost_by(game: Game, player: int, page: int, card: CardDef, slot: MamodoSlot | None,
@@ -1089,6 +1142,8 @@ _ABILITY_ERRORS = {
     "own_discard_blocked": lambda: IllegalCommand("ability.own_discard_blocked", "對手的效果使你不能棄掉自己場上的魔物"),
     "last_mamodo": lambda: IllegalCommand("ability.last_mamodo", "不能讓自己場上變成 0 體"),
     "field_locked": lambda: IllegalCommand("ability.field_locked", "這張卡的效果目前不能使用"),
+    "book_damage_blocked": lambda: IllegalCommand("ability.book_damage_blocked",
+                                                  "對手的效果使你不能使用傷害對手魔書的效果(P-053)"),
 }
 
 
@@ -1116,6 +1171,9 @@ def ability_block(game: Game, player: int, zone: str, slot: MamodoSlot | None, n
             return "own_discard_blocked"        # P-048
     if zone == "field" and field_card_locked(game, player, slot):
         return "field_locked"                   # Ex-054
+    if (zone in ("mamodo", "partner", "field") and deals_opponent_book_damage(f"{number}:activated")
+            and book_damage_effects_blocked(game, player)):
+        return "book_damage_blocked"            # P-053
     if views_opponent_book(game.db[number]) and book_hidden(game, 1 - player):
         return "book_hidden"                    # M-079
     if other_pages_blocked(game, player, number):
@@ -1334,6 +1392,7 @@ def _use_book_card(game: Game, batch: list[dict], player: int, command: dict) ->
         st.players[player].used_nonbattle_pages.add(page)
         _record_spell_attr(game, player, card)
         _lock_after_own_spell(game, batch, player, user)   # M-075
+        _consume_spell_cost_up(game, batch, player)        # P-056
         pay_mp(game, batch, player, cost, f"spell:{number}")
         game.emit(batch, "book_card_used", player=player, card=number, page=page,
                   mamodo=user.top if user else None)
@@ -1355,7 +1414,7 @@ def _spell_any_page_standby(game: Game, player: int, page, slot: MamodoSlot | No
                             use: str | None = None) -> Standby | None:
     """允許自魔書任意頁使用卡片的待命(各一次)。use:"attack" / "defense" / "nonbattle"(戰術)、"event",
     None 為畫面顯示用(不限用途)。slot 為使用戰術的魔物,未定時依場上可能的使用者判斷。
-    - spell_name:指定名稱的戰術(P-015 / P-025);
+    - spell_name:指定名稱的戰術(P-015 / P-025);spell_names:其中一個名稱(Ex-083);
     - mamodo + pages:指定頁範圍內該魔物的戰術(M-037,看對應魔物);
     - mamodo + by_name:「X の術」依名稱判定(card-effects「『〇〇の術』的判定」),exclude_last 排除最後一頁,
       events 也允許事件卡(P-037);
@@ -1376,6 +1435,8 @@ def _any_page_allows(game: Game, player: int, d: dict, card: CardDef, page: int,
                      slot: MamodoSlot | None, use: str | None) -> bool:
     if d.get("spell_name"):
         return card.type == SPELL and card.name_ja == d["spell_name"]
+    if d.get("spell_names"):
+        return card.type == SPELL and card.name_ja in d["spell_names"]   # Ex-083
     if d.get("event_page") is not None:
         return card.type == EVENT and page == d["event_page"] and use in (None, "event")
     if d.get("exclude_last") and page == BOOK_SIZE:
@@ -1598,6 +1659,8 @@ def _spell_usable_by(game: Game, player: int, slot: MamodoSlot, card: CardDef) -
         return True
     st = game.state
     fam = family(game, slot)
+    if _family_attr_sources(game, player, slot, card):
+        return True                                       # P-052
     return any(m.kind == "spell_compat_attr" and m.target_player == player and m.active(st.turn_no)
                and m.data.get("mamodo") == fam and card.attr_name == m.data.get("attr")
                for m in st.modifiers)
@@ -1943,6 +2006,8 @@ def _validate_mamodo_attack(game: Game, player: int, slot_uid) -> tuple[MamodoSl
         raise IllegalCommand(f"attack.{block}", "此魔物的效果目前不能使用")
     if not mamodo_attack_condition_ok(game, player, slot, spec):
         raise IllegalCommand("attack.condition", "不符合此效果的使用條件")   # Ex-052 / Ex-055
+    if book_damage_effects_blocked(game, player):
+        raise IllegalCommand("attack.book_damage_blocked", "對手的效果使你不能使用傷害對手魔書的效果(P-053)")
     if uses_this_turn(st.players[player], spec["key"]) >= spec["per_turn"]:
         if _ability_reuse_standby(game, player, slot) is None:
             raise IllegalCommand("attack.used", "此效果本回合已使用過")   # 「１つの効果は、１ターンに１回だけ」(M-068 為 2 次)
@@ -1978,6 +2043,8 @@ def field_attack_block(game: Game, player: int, fc) -> str | None:
         return "no_field_attack"
     if field_card_locked(game, player, fc):
         return "field_locked"                   # Ex-054
+    if book_damage_effects_blocked(game, player):
+        return "book_damage_blocked"            # P-053
     if uses_this_turn(game.state.players[player], spec["key"]) >= 1:
         return "used"
     if game.state.players[player].mp < spec["mp_cost"]:
@@ -2131,6 +2198,7 @@ def _prepare_spell_attack(game: Game, batch: list[dict], bi: dict) -> AttackStar
     extra = _affordable_extra(game, attacker, cost, bi.get("extra", 0), card)
     _record_spell_use(game, attacker, page)
     _lock_after_own_spell(game, batch, attacker, using_slot)   # M-075
+    _consume_spell_cost_up(game, batch, attacker)              # P-056
     pay_mp(game, batch, attacker, cost + extra, f"spell:{number}")
     slot = st.slot_by_uid(attacker, slot_uid)
     return AttackStart(
@@ -2510,6 +2578,7 @@ def _finish_defense_declaration(game: Game, batch: list[dict], decl: dict) -> No
     extra = _affordable_extra(game, player, cost, decl.get("extra", 0), card)
     _record_spell_use(game, player, page)
     _lock_after_own_spell(game, batch, player, slot)   # M-075
+    _consume_spell_cost_up(game, batch, player)        # P-056
     pay_mp(game, batch, player, cost + extra, f"spell:{number}")
     battle.data["defense_usage"] = _spell_usage(card, "defense", page, cost + extra)
     for k, v in _extra_cost_data("defense", number, extra).items():

@@ -204,6 +204,9 @@ OUTSIDE_PAGE_LOCK: set[str] = set()         # 對手不能使用 / 放出 / 棄�
 ATTACK_LOST_MP: dict[str, int] = {}         # 這隻魔物攻擊、魔力勝負攻擊失敗時自己 MP 增加(M-071)
 COIN_THROWN_MP: dict[str, int] = {}         # 自己每擲 1 枚硬幣 MP 增加(M-072)
 COIN_SET_HEADS_USER: dict[str, str] = {}    # 改成正面只適用於這個家族使用的戰術擲的硬幣(P-045)
+FAMILY_ATTR_SPELLS: dict[str, tuple[str, str, int]] = {}  # 自己的這個家族能用所有該屬性的戰術,本来のコスト增減(P-052)
+BLOCK_OPPONENT_BOOK_DAMAGE: set[str] = set()  # 對手不能用自己場上卡「傷害對手魔書」的效果(含攻擊)(P-053)
+BLOCK_OPPONENT_COIN_CHANGE: set[str] = set()  # 對手不能用重擲、改成正面 / 反面的效果(Ex-084)
 
 # pending choice 的解決器: key -> fn(game, batch, choice_value, data)
 CHOICE_RESOLVERS: dict[str, Callable] = {}
@@ -410,7 +413,8 @@ def spell_compat(number: str, *, check=None):
 PASSIVE_TABLES = ("START_PHASE", "END_PHASE", "STATIC_POWER", "STATIC_SPELL_POWER", "STATIC_TOTAL_POWER", "ON_DISCARD", "SPELL_COMPAT", "SPELL_USE_LIMIT", "DAMAGE_IMMUNITY",
                   "OPPONENT_EVENT_COST", "REVEAL_OPPONENT_PAGES", "BLOCK_DISCARD_RETURN", "START_PHASE_MP_CAP", "UNSELECTABLE", "LOCK_AFTER_OWN_SPELL", "LAST_PAGE_LOCK",
                   "BLOCK_DISCARDED_NAMES", "BOOK_HIDDEN", "BLOCK_OWN_MAMODO_DISCARD", "BLOCK_TURN_BACK", "BLOCK_EFFECT_PAGE_TURN", "OUTSIDE_PAGE_LOCK", "ATTACK_LOST_MP", "COIN_THROWN_MP", "PARTNER_DISCARD_GUARD", "BATTLE_PHASE_MP_LOCK",
-                  "BLOCK_OPPONENT_FAMILY", "OPPONENT_EVENT_LOCK")
+                  "BLOCK_OPPONENT_FAMILY", "OPPONENT_EVENT_LOCK", "FAMILY_ATTR_SPELLS", "BLOCK_OPPONENT_BOOK_DAMAGE",
+                  "BLOCK_OPPONENT_COIN_CHANGE")
 
 
 def has_passive(number: str | None) -> bool:
@@ -648,6 +652,21 @@ def book_hidden(number: str):
 def block_own_mamodo_discard(number: str):
     """「このカードが場にある→」相手は、相手自身の場の魔物を捨て札にできない(P-048)。"""
     BLOCK_OWN_MAMODO_DISCARD.add(number)
+
+
+def family_attr_spells(number: str, *, mamodo: str, attr: str, cost_delta: int = 0):
+    """「このカードが場にある→」自分は、「mamodo」で、「attr」属性の術すべてを、本来より1低いコストで使うことができる(P-052)。"""
+    FAMILY_ATTR_SPELLS[number] = (mamodo, attr, cost_delta)
+
+
+def block_opponent_book_damage(number: str):
+    """「このカードが場にある→」相手は、相手の場のカードの「相手の魔本にダメージをあたえる」効果(攻撃を含む)を使えない(P-053)。"""
+    BLOCK_OPPONENT_BOOK_DAMAGE.add(number)
+
+
+def block_opponent_coin_change(number: str):
+    """「このカードが場にある→」相手は、投げたコインをふりなおす / オモテにする / ウラにする効果を使えない(Ex-084)。"""
+    BLOCK_OPPONENT_COIN_CHANGE.add(number)
 
 
 def block_turn_back(number: str):
