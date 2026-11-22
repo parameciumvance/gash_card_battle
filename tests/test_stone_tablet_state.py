@@ -173,7 +173,8 @@ def test_all_petrified_is_not_no_mamodo():
 def test_no_effect_option_lists_petrified_mamodo():
     """掃描:效果樹中所有 Choose 的選項來源,只有選來棄掉的(與指定「石版状態」的)會列出石版状態的魔物。"""
     from gash.engine.effects import tree as T
-    discard_ok = {"OwnMamodo(discard=True)", "OwnMamodoToDiscardKeepingField()", "OpponentMamodoWithDiscardCostEffect()"}
+    discard_ok = {"OwnMamodo(discard=True)", "OwnMamodoToDiscardKeepingField()", "OpponentMamodoWithDiscardCostEffect()",
+                  "OrSkip(spec=OpponentNonMamodoCards(key='discard_targets'))"}   # S-167:選搭檔卡來棄掉
     g = setup()
     st = g.state
     stones = set()

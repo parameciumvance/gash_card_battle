@@ -439,11 +439,24 @@ def spell_has_untargeted_damage(card) -> bool:
     return damages_opponent_book(card) and not (rider and rider.chooses_damage_target)
 
 
-def _protect_anyway(game: Game, player: int, slot: MamodoSlot) -> bool:
-    """M-042 / E-031:「かばうことができない」時仍可以這隻魔物保護。"""
+def _protect_anyway(game: Game, player: int, slot: MamodoSlot, item: dict | None = None) -> bool:
+    """M-042 / E-031:「かばうことができない」時仍可以這隻魔物保護。限定範圍的(S-155,data["family"])
+    只對自己魔書與自己該家族魔物受到的傷害有效,保護者限該家族以外的魔物。"""
     st = game.state
+
+    def covers(m) -> bool:
+        fam = m.data.get("mamodo")
+        if fam is None:
+            return True
+        if item is None or family(game, slot) == fam:
+            return False
+        if item["kind"] == "book":
+            return True
+        target = st.slot_by_uid(item["player"], item.get("slot_uid"))
+        return target is not None and family(game, target) == fam
+
     return any(m.kind == "protect_anyway" and m.target_player == player and m.active(st.turn_no)
-               and m.target_slot in (None, slot.uid) for m in st.modifiers)
+               and m.target_slot in (None, slot.uid) and covers(m) for m in st.modifiers)
 
 
 def remove_restrictions(game: Game, batch: list[dict], player: int, categories: set, whose: str) -> list[str]:
@@ -1881,16 +1894,28 @@ def _granted_fighting(game: Game, player: int, slot: MamodoSlot):
                  and m.active(st.turn_no) and m.data.get("mamodo") == fam), None)
 
 
+def _granted_attack(game: Game, player: int, slot: MamodoSlot):
+    """S-165 / S-171 賦予、只能攻擊的「魔物の効果」:作用中的 granted_attack modifier 中,家族與這隻魔物相同的第一筆。"""
+    st = game.state
+    fam = family(game, slot)
+    return next((m for m in st.modifiers if m.kind == "granted_attack" and m.target_player == player
+                 and m.active(st.turn_no) and m.data.get("mamodo") == fam), None)
+
+
 def mamodo_attack_spec(game: Game, player: int, slot: MamodoSlot) -> dict | None:
     """這隻魔物的魔物效果攻擊規格(含使用次數的鍵 key):卡號登記的(M-027 等),或效果賦予的(S-113)。"""
     spec = reg.MAMODO_ATTACK.get(slot.top)
     if spec is not None:
         return {**spec, "key": f"mamodo_attack:{slot.top}"}
     m = _granted_fighting(game, player, slot)
+    if m is not None:
+        return {"mp_cost": 0, "power": m.data["power"], "damage": m.data["damage"], "per_turn": 1,
+                "key": f"fighting:{m.source}:{slot.uid}", "granted_by": m.source}
+    m = _granted_attack(game, player, slot)
     if m is None:
         return None
     return {"mp_cost": 0, "power": m.data["power"], "damage": m.data["damage"], "per_turn": 1,
-            "key": f"fighting:{m.source}:{slot.uid}", "granted_by": m.source}
+            "key": f"granted_attack:{m.source}:{slot.uid}", "granted_by": m.source}
 
 
 def mamodo_defense_spec(game: Game, player: int, slot: MamodoSlot) -> dict | None:
@@ -3307,7 +3332,7 @@ def _eligible_protectors(game: Game, item: dict, ctx: dict | None = None) -> lis
     def can_protect(s: MamodoSlot) -> bool:
         if s.top in reg.CANNOT_PROTECT or s.petrified:   # 石版状態の魔物で「かばう」ことはできません
             return False
-        if _protect_anyway(game, player, s):
+        if _protect_anyway(game, player, s, item):
             return True
         return not forbidden and s.uid not in banned and all(s.uid == uid for uid in only)
 
@@ -3382,12 +3407,34 @@ def _protect_outcome(game: Game, receiver: int, uid: int, seed: int) -> str | No
     return None
 
 
+def protect_mp_cost(game: Game, item: dict, ctx: dict) -> int:
+    """保護這份傷害要付的 MP:這場戰鬥的攻擊傷害,受方被 S-172(ProtectionCostsMp)要求付 MP 才能保護。"""
+    battle = game.state.battle
+    cost = battle.data.get("protect_mp_cost") if battle is not None else None
+    if not cost or ctx.get("cause") != "battle_attack" or cost["player"] != item["player"]:
+        return 0
+    return cost["amount"]
+
+
+def protect_cost_for(game: Game, item: dict, ctx: dict, slot: MamodoSlot) -> int:
+    """以 slot 保護這份傷害要付的 MP。S-172 是可付代價解除的「かばうことができない」限制:「かばうことができない」
+    ときにも保護できる魔物(E-031 / M-042 / S-155)不必付(使用者 2026-11-22)。"""
+    cost = protect_mp_cost(game, item, ctx)
+    return 0 if cost and _protect_anyway(game, item["player"], slot, item) else cost
+
+
 def _protect_choice(game: Game, batch: list[dict], item: dict, ctx: dict) -> bool:
-    """有可保護的魔物時建立保護決策並回傳 True。"""
+    """有可保護的魔物時建立保護決策並回傳 True。保護要付 MP 而受方 MP 不足時不能保護(S-172)。"""
     protectors = _eligible_protectors(game, item, ctx)
     if not protectors or item.get("no_protect"):
         return False
     receiver = item["player"]
+    mp = game.state.players[receiver].mp
+    costs = {s.uid: protect_cost_for(game, item, ctx, s) for _, s in protectors}
+    protectors = [(owner, s) for owner, s in protectors if costs[s.uid] <= mp]   # S-172:MP 不足時不能保護
+    if not protectors:
+        return False
+    cost = min(costs[s.uid] for _, s in protectors)   # 每個保護者都要付時才標在這份傷害上;個別的標在選項
     forced = _forced_protector(game, receiver, protectors)
     if forced is not None:   # Ex-047:「可能な限り」以指定的魔物保護,不詢問
         m, slot = forced
@@ -3399,8 +3446,9 @@ def _protect_choice(game: Game, batch: list[dict], item: dict, ctx: dict) -> boo
     game.state.pending = PendingChoice(
         kind="protect", player=receiver, source=ctx.get("source"),
         options=[{"value": None, "label": "no_protect"}]
-        + [slot_option(owner, s) for owner, s in protectors],
-        data={"ctx": ctx}, info={"damage": _damage_info(game, item)})
+        + [{**slot_option(owner, s), **({"mp_cost": costs[s.uid]} if costs[s.uid] else {})}
+           for owner, s in protectors],
+        data={"ctx": ctx}, info={"damage": {**_damage_info(game, item), **({"protect_mp_cost": cost} if cost else {})}})
     _mark_protect_outcomes(game, receiver, game.state.pending.options)
     game.emit(batch, "choice_required", kind="protect", player=receiver, item=dict(item))
     return True
@@ -3430,12 +3478,15 @@ def _process_damage(game: Game, batch: list[dict], ctx: dict) -> None:
                 game.emit(batch, "damage_prevented", player=it["player"],
                           slot=it["slot_uid"], reason="no_target")
             continue
-        if len(ctx["items"]) > 1:
-            # 多項傷害:受方決定順序(第一彈僅保護鏈會出現,仍保留通用機制)
+        step = ctx["items"][0].get("step", 0)
+        group = [it for it in ctx["items"] if it.get("step", 0) == step]
+        if len(group) > 1:
+            # 多項傷害:受方決定順序(第一彈僅保護鏈會出現,仍保留通用機制)。效果文指定先後的(S-168「この順で」)
+            # 以 step 分段,只在同一段內決定順序;項目依 step 排列,同一段在最前面
             receiver = ctx["items"][0]["player"]
             st.pending = PendingChoice(
                 kind="damage_order", player=receiver, source=ctx.get("source"),
-                options=[_damage_order_option(i, it) for i, it in enumerate(ctx["items"])],
+                options=[_damage_order_option(i, it) for i, it in enumerate(group)],
                 data={"ctx": ctx})
             game.emit(batch, "choice_required", kind="damage_order", player=receiver)
             return
@@ -3640,6 +3691,9 @@ def _handle_choose(game: Game, batch: list[dict], command: dict) -> None:
             raise IllegalCommand("choose.invalid", "無效的保護對象")
         st.pending = None
         ctx["items"].pop(0)
+        cost = protect_cost_for(game, item, ctx, slot)
+        if cost:   # S-172:保護的代價,不是效果讓 MP 減少(不受 P-021 影響、不計入 mp_reduced_by_opponent)
+            pay_mp(game, batch, item["player"], cost, f"protect_cost:{ctx.get('source')}")
         # 保護的魔物(P-027 時為對手的魔物)承受傷害;player 為保護的魔物的持有者
         game.emit(batch, "protected", player=owner, slot=slot.uid, card=slot.top,
                   target=item["kind"], target_slot=item.get("slot_uid"),   # 原本的傷害對象(魔書或魔物)
@@ -3657,7 +3711,8 @@ def _handle_choose(game: Game, batch: list[dict], command: dict) -> None:
         return
     if pending.kind == "damage_order":
         ctx = pending.data["ctx"]
-        if not isinstance(value, int) or not 0 <= value < len(ctx["items"]):
+        if (not isinstance(value, int) or not 0 <= value < len(ctx["items"])
+                or ctx["items"][value].get("step", 0) != ctx["items"][0].get("step", 0)):
             raise IllegalCommand("choose.invalid", "無效的順序選擇")
         st.pending = None
         item = ctx["items"].pop(value)

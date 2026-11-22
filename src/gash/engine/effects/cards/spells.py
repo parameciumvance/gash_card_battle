@@ -30,6 +30,8 @@ from ..tree import (
     RestrictInBattle, ReturnableOwnMamodo, ReturnSlotToBook, StealOpponentMp, UserPowerExceedsOpponentsBy,
     DeployableMamodoInOwnBook, DeployMamodoFromBook, FamilyNoDamage, FamilyUnselectable, GrantFamilyFighting,
     LockUserSlot, ScheduleSpellFromNextSpreads,
+    AddToBattleList, DiscardPicksRemain, DiscardRememberedOpponentCards, GrantFamilyAttack, OpponentNonMamodoCards,
+    PartnerCardsInOpponentDiscard, ProtectAnyway, ProtectionCostsMp, RepeatWhile, UnhandledOpponentMamodo,
 )
 
 # S-022 セウシル / S-024 マ・セシルド / S-028 伏せろ!:防禦獲勝時將攻擊無效 = 防方獲勝本就使攻方
@@ -522,7 +524,7 @@ reg.spell_rider("S-112", on_protected=TurnPagesForward(leaves=1, target="opponen
 reg.spell_nonbattle("S-113", effect=GrantFamilyFighting(family="ガッシュ・ベル", power=10000, damage=1,
                                                          duration=DUR_UNTIL_END_OWN_NEXT_TURN))
 
-# 「次の効果の両方を、この順で使う」:攻擊宣告時擲幣、正面時選對手 1 隻魔物;獲勝時魔書傷害 + 選定魔物的傷害
+# 「次の効果の両方を、この順で使う」:攻擊宣告時擲幣、正面時選對手 1 隻魔物;獲勝時先結算魔書傷害,再處理選定魔物的傷害
 # (魔物傷害不以魔書受到傷害為條件;S-057 只改變魔書傷害)
 reg.spell_rider("S-115", on_declare=Sequence(steps=(
     RememberInBattle(key="declared_targets", value=()),
@@ -533,7 +535,7 @@ reg.spell_rider("S-115", on_declare=Sequence(steps=(
             then=RememberDeclaredTarget(ref=Ref("slot")),
         ),
     ),
-)), on_win=DamageOpponentBookAndAllMamodo(), on_win_owns_damage=True)
+)), on_win=DamageOpponentBookAndAllMamodo(book_first=True), on_win_owns_damage=True)
 
 reg.spell_rider("S-116", on_win=RestrictOpponent(flag=NO_EFFECTS_AND_SPELLS, duration=DUR_UNTIL_END_NEXT_TURN))
 
@@ -729,6 +731,10 @@ reg.spell_rider("S-154", on_declare=Coin(
     )),
 ))
 
+# 「『かばうことができない』ときにも、自分の魔本や自分の『コルル』へのダメージを、自分の場の他の魔物で『かばう』」:
+# 這場戰鬥中、「効果の使用」的最後起(勝敗にかかわらず);保護者限コルル以外的自己魔物
+reg.spell_rider("S-155", on_effects_end=ProtectAnyway(duration=DUR_BATTLE, family="コルル"))
+
 reg.spell_rider("S-158", on_declare=When(
     SideIs("attack"),
     then=Coin(
@@ -779,12 +785,79 @@ reg.spell_rider("S-164", on_declare=When(
     ),
 )))
 
+# 「次の自分のターンのエンドフェイズまで、自分の『キッド』は、以下の『魔物の効果』を持つ」:攻擊專用,比照 S-113
+reg.spell_nonbattle("S-165", effect=GrantFamilyAttack(family="キッド", power=6000, damage=2,
+                                                      duration=DUR_UNTIL_END_OWN_NEXT_TURN))
+
+# 「相手の魔物1体を選ぶ。コインを投げてオモテなら、その魔物にダメージ。これを相手の魔物すべてについておこなう」:
+# 攻擊宣告時由攻擊方逐隻選、各擲 1 次;選不到對手魔物時不能宣告
+reg.spell_rider("S-166", on_declare=Sequence(steps=(
+    RememberInBattle(key="declared_targets", value=()),
+    RepeatWhile(
+        cond=HasOptions(UnhandledOpponentMamodo()),
+        body=Choose(
+            UnhandledOpponentMamodo(), bind="slot", prompt="pick_opponent_mamodo",
+            then=Sequence(steps=(
+                AddToBattleList(key="handled_targets"),
+                Coin(
+                    count=1, on=HeadsAtLeast(1),
+                    then=AddToBattleList(key="declared_targets"),
+                ),
+            )),
+        ),
+    ),
+)), on_win=DamageOpponentBookAndAllMamodo(), on_win_owns_damage=True, targets_opponent_mamodo=True)
+
+# 「コインを3回投げる。オモテの数×1枚まで、相手の魔物以外のカードを選び、捨て札にする」:擲幣後才選(卡頁),可少選
+reg.spell_rider("S-167", on_declare=Coin(
+    count=3, on=Always(),
+    then=RepeatWhile(
+        cond=DiscardPicksRemain(),
+        body=Choose(
+            OrSkip(OpponentNonMamodoCards()), bind="pick", prompt="pick_opponent_non_mamodo_card",
+            then=AddToBattleList(key="discard_targets", ref=Ref("pick")),
+        ),
+    ),
+), on_win=DiscardRememberedOpponentCards(), no_book_damage=True)
+
+# 「次の効果の両方を、この順で使う。●相手の魔本にダメージ。●(S-166 と同じ)」:宣告時逐隻擲幣,
+# 獲勝時先結算魔書傷害,再結算魔物傷害
+reg.spell_rider("S-168", on_declare=Sequence(steps=(
+    RememberInBattle(key="declared_targets", value=()),
+    RepeatWhile(
+        cond=HasOptions(UnhandledOpponentMamodo()),
+        body=Choose(
+            UnhandledOpponentMamodo(), bind="slot", prompt="pick_opponent_mamodo",
+            then=Sequence(steps=(
+                AddToBattleList(key="handled_targets"),
+                Coin(
+                    count=1, on=HeadsAtLeast(1),
+                    then=AddToBattleList(key="declared_targets"),
+                ),
+            )),
+        ),
+    ),
+)), on_win=DamageOpponentBookAndAllMamodo(book_first=True), on_win_owns_damage=True)
+
 reg.spell_rider("S-169", on_declare=ZeroOpponentAttrSpellPowerInBattle(attr="雷"))
 
 reg.spell_rider("S-170", on_declare=Sequence(steps=(
     RestrictInBattle(flag=NO_PARTNER_EFFECTS, who="opponent"),
     RestrictInBattle(flag=NO_EVENTS, who="opponent"),
 )))
+
+reg.spell_nonbattle("S-171", effect=GrantFamilyAttack(family="パティ", power=6000, damage=1,
+                                                      duration=DUR_UNTIL_END_OWN_NEXT_TURN))
+
+# 「相手は、相手自身のMPを3へらさなければ、このダメージを『かばう』ことができない」:可付代價解除的「かばうことができない」
+# 限制(比照 S-035 於攻擊宣告時設定);MP 3 是代價,不是效果讓 MP 減少
+reg.spell_rider("S-172", on_declare=When(
+    SideIs("attack"),
+    then=ProtectionCostsMp(amount=3),
+))
+
+# 「この術のダメージは、相手の捨て札のパートナーカードの数×1になる」
+reg.spell_rider("S-173", damage_bonus=PartnerCardsInOpponentDiscard())
 
 reg.spell_rider("S-174", damage_bonus=DamageByAttackTotalTiers(tiers=((6000, 2), (8000, 3), (10000, 4))))
 

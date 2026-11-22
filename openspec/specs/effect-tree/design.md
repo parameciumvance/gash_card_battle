@@ -24,7 +24,7 @@
   - `effect_id` 為 `"<卡號>:<掛鉤>"`;`path` 是停點節點本身的位置(子節點索引的 list)。
   - `ctx` 可 JSON 序列化,至少含 `player`、`source`。
   - `floor` 是上溯的下界:一般為 0;脫離式的待命子樹為 `len(path)+1`,觸發時不上溯到祖先。
-- 恢復後沿 `path` 由深往淺「上溯」:父節點是 `Sequence` 時執行之後的兄弟節點;上溯經過節點時呼叫其 `leave(ctx)`(`AsOpponent` 在此把 `player` 換回來)。
+- 恢復後沿 `path` 由深往淺「上溯」:父節點是 `Sequence` 時執行之後的兄弟節點;父節點是 `RepeatWhile` 時重新判斷條件、繼續迴圈(season5-spells-2,S-166 / S-168 逐隻選擇擲幣、S-167 逐張選擇;迴圈的狀態記在 `battle.data`,body 每輪必須改變條件所看的狀態);上溯經過節點時呼叫其 `leave(ctx)`(`AsOpponent` 在此把 `player` 換回來)。
 - pending 依專屬鍵分派,不只看「有沒有續體」,否則會跳過 M-012 / M-019 的確認 resolver:
   - `data["tree_choice"]`(常數 `tree.CHOICE_KEY`):由樹建立的選擇(`Choose`、`CoinWithPaidReflip` 的付費重擲詢問),引擎的 `_handle_choose` 只在 pending 含此鍵時交給 `tree.resume`,再由節點的 `resume_choice` 續行。
   - `data["tree_cont"]`(常數 `tree.CONT_KEY`):擲硬幣子階段結束、待命觸發時的 callback payload,經通用 resolver `effect_tree_resume` 交給節點的 `resume`。`CoinWithPaidReflip` 的子階段停點也用這個鍵。

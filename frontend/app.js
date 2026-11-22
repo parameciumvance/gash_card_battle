@@ -3463,10 +3463,15 @@ function pickWarning(ctx) {
   const value = pickValue(ctx);
   if (value === undefined || !S.pending) return null;
   const opt = (S.pending.options || []).find((o) => o.value === value);
-  if (!opt || !opt.leaves) return null;
-  const reason = opt.leave_reason === "injured" ? t("ui.leave_reason.injured")
-    : `${cname(opt.leave_reason)} ${opt.leave_reason}`;
-  return t("ui.protect_leaves", { reason });
+  if (!opt) return null;
+  const parts = [];
+  if (opt.mp_cost) parts.push(t("ui.protect_mp_cost", { n: opt.mp_cost }));   // S-172:以這隻保護要付 MP
+  if (opt.leaves) {
+    const reason = opt.leave_reason === "injured" ? t("ui.leave_reason.injured")
+      : `${cname(opt.leave_reason)} ${opt.leave_reason}`;
+    parts.push(t("ui.protect_leaves", { reason }));
+  }
+  return parts.length ? parts.join(t("ui.sep.list")) : null;
 }
 
 function warningEl(text, cls) {
@@ -3477,13 +3482,14 @@ function warningEl(text, cls) {
 }
 
 function protectDamageText(d) {
+  const cost = d.protect_mp_cost ? t("choice.protect_damage.mp_cost", { n: d.protect_mp_cost }) : "";   // S-172
   if (d.kind === "book") {
     const text = t("choice.protect_damage.book", { player: pname(d.player), amount: d.amount });
-    return d.lethal ? text + t("choice.protect_damage.lethal") : text;
+    return (d.lethal ? text + t("choice.protect_damage.lethal") : text) + cost;
   }
   const slot = S.players[d.player]?.slots.find((s) => s.uid === d.slot);
   const name = slot ? cname(slot.top) : "";
-  return t(d.injured ? "choice.protect_damage.slot_injured" : "choice.protect_damage.slot", { card: name });
+  return t(d.injured ? "choice.protect_damage.slot_injured" : "choice.protect_damage.slot", { card: name }) + cost;
 }
 
 // 前端場上選擇的提示:標題、來源卡、「在場上選擇」提示與「取消」
