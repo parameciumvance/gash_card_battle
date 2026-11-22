@@ -169,6 +169,48 @@ def test_nested_sequence_resumes_inner_then_outer():
     assert LOG == ["A", "B", "C", "D", "E"]
 
 
+@dataclass(frozen=True)
+class Count(tree.Effect):
+    """測試用:ctx["n"] 加 1 並記錄。"""
+
+    def run(self, rt, ctx, path):
+        ctx["n"] = ctx.get("n", 0) + 1
+        LOG.append(f"n{ctx['n']}")
+        return True
+
+
+@dataclass(frozen=True)
+class Below:
+    limit: int = 2
+
+    def test(self, game, ctx):
+        return ctx.get("n", 0) < self.limit
+
+
+def test_repeat_while_resumes_loop_after_suspension():
+    # RepeatWhile 的 body 停下後恢復:_ascend 回到迴圈再判斷條件,結束後外層的兄弟節點只執行一次
+    g, a, b = two_slot_game()
+    root = Sequence(steps=(
+        Record("A"),
+        tree.RepeatWhile(cond=Below(), body=Choose(target=OwnMamodo(), bind="s", prompt="t_pick", then=Count())),
+        Record("E"),
+    ))
+    run(g, root)
+    assert LOG == ["A"]
+    roundtrip_pending(g, CHOICE_KEY)
+    submit(g, {"type": "choose", "player": 0, "value": a.uid})
+    assert LOG == ["A", "n1"] and g.state.pending is not None
+    roundtrip_pending(g, CHOICE_KEY)
+    submit(g, {"type": "choose", "player": 0, "value": b.uid})
+    assert LOG == ["A", "n1", "n2", "E"] and g.state.pending is None
+
+
+def test_repeat_while_sync_body():
+    g = game()
+    run(g, Sequence(steps=(tree.RepeatWhile(cond=Below(3), body=Count()), Record("E"))))
+    assert LOG == ["n1", "n2", "n3", "E"]
+
+
 # ================================================================ Coin
 
 def coin_root():

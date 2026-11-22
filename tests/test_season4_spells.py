@@ -259,6 +259,23 @@ def test_s115_heads_damages_chosen_mamodo():
     assert book_damage(g, pos) == 1 and b.injured and not a.injured
 
 
+def test_s115_book_damage_before_mamodo_damage():
+    # 「次の効果の両方を、この順で使う」:先結算魔書傷害(含保護),再處理選定魔物的傷害,受方不能調換順序
+    g = setup(("M-037", "S-115"), coins=(HEADS,))
+    st = g.state
+    b = add_slot(g, 1, "M-002")
+    pos = st.players[1].pos
+    battle_in(g, 2)
+    choose(g, b.uid)
+    submit(g, {"type": "no_defense", "player": 1})
+    pass_effects(g)
+    assert st.pending.kind == "protect" and st.pending.info["damage"]["kind"] == "book"
+    choose(g, None)
+    assert book_damage(g, pos) == 1
+    finish_damage(g)
+    assert b.injured
+
+
 def test_s115_tails_book_only():
     g = setup(("M-037", "S-115"), coins=(TAILS,))
     st = g.state
