@@ -287,8 +287,9 @@ def run_on_play(game, batch, player, slot, number):
 
 
 def attach_partner_from_book(game, batch, player, page, slot):
-    """效果指示:自魔書任意頁取搭檔卡裝備到指定魔物(已有搭檔時無效果)。"""
-    if slot.partner is not None:
+    """效果指示:自魔書任意頁取搭檔卡裝備到指定魔物(已有搭檔或 E-055 選定時無效果)。"""
+    from ..engine import partner_attach_blocked
+    if slot.partner is not None or partner_attach_blocked(game, player, slot):
         return False
     number = take_from_book(game, batch, player, page)
     slot.partner = number
@@ -310,8 +311,12 @@ def discard_from_book(game, batch, owner, page, source):
 
 
 def partner_discard_guarded(game, player, slot) -> bool:
-    """player 的這隻魔物身上的搭檔不會被對手的效果棄掉(M-049;魔物的效果被禁止時不生效)。"""
+    """player 的這隻魔物身上的搭檔不會被對手的效果棄掉(M-049;魔物的效果被禁止時不生效)。
+    PR-014 選定的搭檔(partner_guard,綁在那張搭檔)也是;事件的效果,不受「使えない」影響。"""
     from ..engine import mamodo_effect_block
+    if slot.partner and any(m.kind == "partner_guard" and m.target_player == player and m.target_slot == slot.uid
+                            and m.data.get("card") == slot.partner for m in game.state.modifiers):
+        return True
     return slot.top in reg.PARTNER_DISCARD_GUARD and not mamodo_effect_block(game, player, slot)
 
 

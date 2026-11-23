@@ -2,11 +2,16 @@
 
 from ...cards import EVENT
 from ...state import (
+    DUR_GAME, MAMODO_EFFECTS_LOCKED, NO_PARTNER_ATTACH,
     DUR_TURN, DUR_UNTIL_END_NEXT_TURN, DUR_UNTIL_END_OWN_NEXT_TURN, EFFECTS_LOCKED, NO_ATTACK, NO_EFFECTS_AND_SPELLS, NO_MAMODO_EFFECTS, NO_PARTNER_EFFECTS,
     NO_SPELLS,
 )
 from .. import registry as reg
 from ..tree import (
+    AnyInjuredMamodo, DeployMamodoFromDiscard, DiscardUpperCards, GainMpPerTalliedHeads, GiveMpThenScheduleReturn,
+    GuardChosenPartnerThisGame, HealAllMamodoBothSides, LockOpponentFieldCards, MamodoDiscardedThisTurn, NoTailsYet,
+    OpponentMamodoWithoutPartner, OpponentStackedMamodo, OwnMpAmounts, ReduceOwnThenOpponentMp, RepeatWhile,
+    ReturnSlotToBook, SetPowerZeroThisTurn, SwappableOwnMamodo, TallyCoin, TalliedHeadsAtLeast, own_three_stone_tablets,
     OpponentStoneTabletMamodo, OwnPetrifiedMamodo, PetrifyChosenOpponentMamodo, UnpetrifyAllOwnMamodo, by_choice, deploy_any_number,
     GainMpPerCount, OpponentMamodoWithDiscardCostEffect, OwnDiscardMamodoCards, ScheduleEndPhaseMpHalfBattleLoss,
     DiscardChosenOpponentMamodo,
@@ -453,6 +458,37 @@ reg.event("Ex-000", when=HasOptions(EffectOptions((
     ),
 ))
 
+# E-055「このゲーム中」:綁在選定的魔物,牠離場就結束;所有裝搭檔的路徑都檢查(engine.partner_attach_blocked)
+reg.event("E-055", when=HasOptions(OpponentMamodoWithoutPartner()), effect=Choose(
+    OpponentMamodoWithoutPartner(), bind="choice", prompt="pick_opponent_mamodo",
+    then=LockChosenOpponentMamodo(flag=NO_PARTNER_ATTACH, duration=DUR_GAME),
+))
+
+# 比照 Ex-054,但為「このターン中」;魔物的封鎖綁在選定時的頂層卡,之後放出 / 裝上 / 疊上的卡不擋
+reg.event("E-056", effect=LockOpponentFieldCards(battle_phase_only=False, bind_top=True))
+
+# 「重なった」不含搭檔(搭檔留著);上層由上而下逐張分離,之後那隻魔物本回合不能用「魔物の効果」
+reg.event("E-057", when=HasOptions(OpponentStackedMamodo()), effect=Choose(
+    OpponentStackedMamodo(), bind="choice", prompt="pick_opponent_mamodo",
+    then=Sequence(steps=(
+        DiscardUpperCards(),
+        LockChosenOpponentMamodo(flag=MAMODO_EFFECTS_LOCKED),
+    )),
+))
+
+# 每一擲都經過擲硬幣子階段;正面 5 次以上翻自己魔書(「自分の魔本をめくる」效果)
+reg.event("E-058", effect=Sequence(steps=(
+    RepeatWhile(cond=NoTailsYet(), body=Coin(count=1, on=Always(), then=TallyCoin())),
+    When(
+        TalliedHeadsAtLeast(5),
+        then=TurnPagesForward(leaves=1, target="self"),
+        otherwise=GainMpPerTalliedHeads(per_head=2),
+    ),
+)))
+
+# 「そうしたなら」:自己 MP 實際減 1 且對手 MP 實際增 1;結束階段「へらした数だけ自分のMPを3ふやす」讀成 +3
+reg.event("E-059", effect=GiveMpThenScheduleReturn(give=1, take=3, leaves=1))
+
 # 「片方または両方を、好きな順で使う」(比照 E-021):●魔本の好きなページから石版魔物を何枚でも場に出す
 # ●自分の「石版状態」の魔物すべてを「健康状態」にする(不限石版魔物)
 E060_EFFECTS = (("deploy", "deploy_stone_tablets", DeployableMamodoInOwnBook(stone_tablet=True)),
@@ -573,9 +609,33 @@ reg.event("Ex-074", when=HasOptions(OpponentFieldCards(card_type="mj12")), effec
     then=DiscardChosenOpponentFieldCard(),
 ))
 
+# 「両方を、好きな順で」:使用者選順序(防範未來有差異的情況);沒有負傷魔物時省略回復(同 PR-005)
+reg.event("Ex-093", effect=UseAllInChosenOrder(entries=(
+    ("heal", "heal_all_injured_both", AnyInjuredMamodo(), HealAllMamodoBothSides()),
+    ("mp", "both_mp_plus_2", None, Sequence(steps=(GainMp(amount=2), GainMp(amount=2, target="opponent")))),
+)))
+
+# 放出規則同 E-012;M-085、Ex-053 照常
+reg.event("Ex-094", when=MamodoDiscardedThisTurn(), effect=Choose(
+    MamodoDiscardedThisTurn(), bind="card", prompt="pick_card_in_own_discard",
+    then=DeployMamodoFromDiscard(),
+))
+
+# 「石版魔物」是卡片類別,石版状態的不算;沒有可選的對手魔物時不能使用
+reg.event("Ex-095", when=All(own_three_stone_tablets, opponent_has_mamodo), effect=Choose(
+    OpponentMamodo(), bind="choice", prompt="pick_opponent_mamodo",
+    then=SetPowerZeroThisTurn(),
+))
+
 reg.event("Ex-097", when=HasOptions(OpponentStoneTabletMamodo()), effect=Choose(
     OpponentStoneTabletMamodo(), bind="choice", prompt="pick_opponent_mamodo",
     then=PetrifyChosenOpponentMamodo(),
+))
+
+# 「好きなだけ」:0〜自己 MP;0 時沒有效果
+reg.event("Ex-098", effect=Choose(
+    OwnMpAmounts(), bind="amount", prompt="pick_mp_amount", auto_single=False,
+    then=ReduceOwnThenOpponentMp(),
 ))
 
 reg.event("Ex-100", effect=Coin(
@@ -628,3 +688,17 @@ reg.event("PR-013", effect=AsOpponent(then=Sequence(steps=(
         otherwise=AwaitBookReviewEnd(),
     ),
 ))))
+
+# PR-014:綁那張搭檔,離場就結束;事件的效果,不受「パートナーの効果を使えない」影響
+reg.event("PR-014", when=HasOptions(OwnPartneredMamodo()), effect=Choose(
+    OwnPartneredMamodo(), bind="slot", prompt="pick_own_partner",
+    then=GuardChosenPartnerThisGame(),
+))
+
+# PR-016「次の効果の両方を、この順で」:整疊放回空頁(搭檔棄掉)後,從魔書放出 1 隻;放回的不能再放出(Inferred);
+# 場上只有 1 隻時,魔書中要有可放出的其他魔物才能選牠(不能自己讓場上變成 0 體)
+reg.event("PR-016", when=SwappableOwnMamodo(), effect=Sequence(steps=(
+    Choose(SwappableOwnMamodo(), bind="slot", prompt="pick_own_mamodo", then=ReturnSlotToBook()),
+    Choose(DeployableMamodoInOwnBook(exclude="returned_pages"), bind="page", prompt="pick_mamodo_in_own_book",
+           then=DeployMamodoFromBook()),
+)))

@@ -994,8 +994,8 @@
   "error.play.mamodo_petrified": "石版状態の魔物にはパートナーをつけられません",
   "choice.title.pick_field_card": "場のカードを選ぶ",
   "choice.title.stone_recovery": "石版魔物の回復",
-  "effect.restriction.partner_locked": "{target} のパートナー「{card}」の効果はなくなる(バトルフェイズ)",
-  "effect.restriction.field_locked": "{target} の「{card}」の効果はなくなる(バトルフェイズ)",
+  "effect.restriction.partner_locked": "{target} のパートナー「{card}」の効果はなくなる",
+  "effect.restriction.field_locked": "{target} の「{card}」の効果はなくなる",
   "ui.landing.tutorial": "チュートリアル",
   "ui.landing.tutorial_desc": "約5分。手順にそって3ターンを遊び、基本の流れを覚える",
   "tutorial.done_badge": "完了",
@@ -1046,5 +1046,14 @@
   "ui.stone.why_mp": "MP が足りない",
   "ui.stone.why_last": "場の魔物を0体にはできない",
   "tutorial.collapse": "たたむ",
-  "tutorial.expand": "説明を開く"
+  "tutorial.expand": "説明を開く",
+  "effect.restriction.partner_locked.battle": "{target} のパートナー「{card}」の効果はなくなる(バトルフェイズ)",
+  "effect.restriction.field_locked.battle": "{target} の「{card}」の効果はなくなる(バトルフェイズ)",
+  "effect.restriction.no_partner_attach": "{target} にはパートナーカードをつけられない",
+  "effect.modifier.partner_guard": "{target} のパートナー「{card}」は相手の効果では捨て札にならない",
+  "effect.standby.end_phase_present": "次のターンのエンドフェイズ:相手のMPが3以上なら相手のMPを3へらし自分のMPを3ふやす。そうでなければ相手の魔本を1枚めくる",
+  "choice.title.pick_mp_amount": "へらすMPを選ぶ",
+  "choice.title.pick_own_partner": "自分のパートナーを選ぶ",
+  "choice.mp_amount": "{n} へらす",
+  "choice.heal_all_injured_both": "自分と相手の負傷状態の魔物すべてを健康状態にする"
 }

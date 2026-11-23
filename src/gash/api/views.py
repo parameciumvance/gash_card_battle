@@ -99,7 +99,7 @@ def _field_card_view(game: Game, player: int, fc, viewer=None) -> dict:
     if attack is not None:
         view["attack"] = {k: attack[k] for k in ("mp_cost", "power", "damage")}
     if can_see_player(viewer, player):
-        view["ability_block"] = ability_block(game, player, "field", None, fc.card)
+        view["ability_block"] = ability_block(game, player, "field", fc, fc.card)
         if attack is not None:
             view["attack_block"] = field_attack_block(game, player, fc)
     return view
@@ -372,6 +372,7 @@ def _effects_view(game: Game) -> list[dict]:
 _PUBLIC_EFFECT_DATA = {"mamodo": str, "card": str, "power_delta": int, "cost_delta": int, "optional": bool,
                        "used": bool,   # used:E-010 借用的效果本回合是否已使用
                        "side": str,    # side:MJ-002 / MJ-005 加成的是攻擊或防禦
+                       "phase": str,   # phase:Ex-054 的封鎖只在戰鬥階段("battle");E-056 沒有
                        "attr": str,    # attr:P-029 可使用的戰術屬性(日文元素名)
                        "amount": int,  # amount:E-038 待命的 MP 增加量(持續效果另有同名欄位)
                        "page": int,    # page:S-098 選定要重用的戰術頁(本回合已使用、已公開)

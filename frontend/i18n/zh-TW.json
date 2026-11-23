@@ -994,8 +994,8 @@
   "error.play.mamodo_petrified": "石版狀態的魔物不能裝上搭檔",
   "choice.title.pick_field_card": "選擇場上的卡",
   "choice.title.stone_recovery": "石版魔物的回復",
-  "effect.restriction.partner_locked": "{target} 的搭檔「{card}」的效果失效(戰鬥階段)",
-  "effect.restriction.field_locked": "{target} 的「{card}」的效果失效(戰鬥階段)",
+  "effect.restriction.partner_locked": "{target} 的搭檔「{card}」的效果失效",
+  "effect.restriction.field_locked": "{target} 的「{card}」的效果失效",
   "ui.landing.tutorial": "教學",
   "ui.landing.tutorial_desc": "約 5 分鐘,跟著步驟打完三個回合,學會基本玩法",
   "tutorial.done_badge": "已完成",
@@ -1046,5 +1046,14 @@
   "ui.stone.why_mp": "MP 不足",
   "ui.stone.why_last": "場上至少要留 1 體魔物",
   "tutorial.collapse": "收合",
-  "tutorial.expand": "展開說明"
+  "tutorial.expand": "展開說明",
+  "effect.restriction.partner_locked.battle": "{target} 的搭檔「{card}」的效果失效(戰鬥階段)",
+  "effect.restriction.field_locked.battle": "{target} 的「{card}」的效果失效(戰鬥階段)",
+  "effect.restriction.no_partner_attach": "{target} 不能被裝上搭檔卡",
+  "effect.modifier.partner_guard": "{target} 的搭檔「{card}」不會被對手的效果棄掉",
+  "effect.standby.end_phase_present": "下一回合結束階段:對手 MP 3 以上時對手 -3、自己 +3,否則對手的魔書翻 1 頁",
+  "choice.title.pick_mp_amount": "選擇要減少的 MP",
+  "choice.title.pick_own_partner": "選擇自己的搭檔卡",
+  "choice.mp_amount": "減少 {n}",
+  "choice.heal_all_injured_both": "雙方場上的負傷魔物全部回復健康"
 }
