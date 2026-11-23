@@ -994,8 +994,8 @@
   "error.play.mamodo_petrified": "石版状态的魔物不能装上搭档",
   "choice.title.pick_field_card": "选择场上的卡",
   "choice.title.stone_recovery": "石版魔物的回复",
-  "effect.restriction.partner_locked": "{target} 的搭档「{card}」的效果失效(战斗阶段)",
-  "effect.restriction.field_locked": "{target} 的「{card}」的效果失效(战斗阶段)",
+  "effect.restriction.partner_locked": "{target} 的搭档「{card}」的效果失效",
+  "effect.restriction.field_locked": "{target} 的「{card}」的效果失效",
   "ui.landing.tutorial": "教学",
   "ui.landing.tutorial_desc": "约 5 分钟,跟着步骤打完三个回合,学会基本玩法",
   "tutorial.done_badge": "已完成",
@@ -1046,5 +1046,14 @@
   "ui.stone.why_mp": "MP 不足",
   "ui.stone.why_last": "场上至少要留 1 体魔物",
   "tutorial.collapse": "收合",
-  "tutorial.expand": "展开说明"
+  "tutorial.expand": "展开说明",
+  "effect.restriction.partner_locked.battle": "{target} 的搭档「{card}」的效果失效(战斗阶段)",
+  "effect.restriction.field_locked.battle": "{target} 的「{card}」的效果失效(战斗阶段)",
+  "effect.restriction.no_partner_attach": "{target} 不能被装上搭档卡",
+  "effect.modifier.partner_guard": "{target} 的搭档「{card}」不会被对手的效果弃掉",
+  "effect.standby.end_phase_present": "下一回合结束阶段:对手 MP 3 以上时对手 -3、自己 +3,否则对手的魔书翻 1 页",
+  "choice.title.pick_mp_amount": "选择要减少的 MP",
+  "choice.title.pick_own_partner": "选择自己的搭档卡",
+  "choice.mp_amount": "减少 {n}",
+  "choice.heal_all_injured_both": "双方场上的负伤魔物全部回复健康"
 }

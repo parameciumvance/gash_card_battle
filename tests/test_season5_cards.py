@@ -18,7 +18,9 @@ IMPLEMENTED: set[str] = {"S-179", "Ex-097", "E-060",                 # stone-tab
                         "S-159",                                     # season5-spells-basic
                         "S-155", "S-165", "S-166", "S-167", "S-168", "S-171", "S-172", "S-173",   # season5-spells-2
                         "MJ-007", "MJ-008", "MJ-009", "MJ-010", "MJ-011", "MJ-012", "P-054",   # season5-mj12
-                        "P-051", "P-052", "P-053", "P-055", "P-056", "Ex-083", "Ex-084", "Ex-085"}   # season5-partners
+                        "P-051", "P-052", "P-053", "P-055", "P-056", "Ex-083", "Ex-084", "Ex-085",   # season5-partners
+                        "E-055", "E-056", "E-057", "E-058", "E-059", "Ex-093", "Ex-094", "Ex-095", "Ex-098", "PR-014",
+                        "PR-016"}                                    # season5-events
 
 
 def _raw():
@@ -39,7 +41,7 @@ def test_new_cards_pending():
     assert not IMPLEMENTED & pending_cards()
 
 
-@pytest.mark.parametrize("number", ["M-086", "M-103", "Ex-075", "PR-014"])
+@pytest.mark.parametrize("number", ["M-086", "M-103", "Ex-075", "PR-015"])
 def test_room_with_new_card_rejected(number):
     pages = list(load_deck(DATA_DIR / "decks/level1.json", card_db()).pages)
     pages[20] = number

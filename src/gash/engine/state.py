@@ -42,6 +42,7 @@ NO_MP_GAIN = "no_mp_gain"                  # MP 不能增加(翻頁、效果都�
 MAMODO_EFFECTS_LOCKED = "mamodo_effects_locked"   # 指定魔物:只禁其「魔物の効果」(target_slot)(M-081)
 PARTNER_LOCKED = "partner_locked"          # 指定魔物身上「那一張」搭檔(data["card"])的效果(Ex-054)
 FIELD_LOCKED = "field_locked"              # 獨立卡區的那一張卡(data["field_uid"])的效果(Ex-054)
+NO_PARTNER_ATTACH = "no_partner_attach"    # 指定魔物(target_slot)不能被裝上搭檔卡(E-055;「つけられない」不是三種限制之一)
 NO_STONE_TABLET_EFFECTS = "no_stone_tablet_effects"   # 禁石版魔物的「魔物の効果」(依當下的最上層判斷)(Ex-049)
 NO_EFFECTS_AND_SPELLS = "no_effects_and_spells"  # 不能使用魔物效果與戰術(S-075,整個玩家)
 NO_ATTACK = "no_attack"                    # 不能攻擊(戰術與魔物效果攻擊,E-039;不屬於可移除的分類)

@@ -3391,6 +3391,8 @@ function choiceLabel(opt, results) {
     case "s043_split": return t("choice.s043_split");
     case "heal_injured": return t("choice.heal_injured");
     case "heal_all_injured": return t("choice.heal_all_injured");
+    case "heal_all_injured_both": return t("choice.heal_all_injured_both");   // Ex-093
+    case "mp_amount": return t("choice.mp_amount", { n: opt.amount });        // Ex-098
     case "restrict_both_effects_spells": return t("choice.restrict_both_effects_spells");
     case "coin_redirect_damage": return t("choice.coin_redirect_damage");
     case "opponent_no_defense_spell": return t("choice.opponent_no_defense_spell");
@@ -3894,6 +3896,7 @@ function effectText(e) {
   if (e.used && DICT[`${key}.used`] !== undefined) key += ".used";          // E-010 借用的效果已使用
   if (e.copy_card && DICT[`${key}.copy`] !== undefined) key += ".copy";    // M-035 魔力等於選定的魔物
   if (e.side && DICT[`${key}.${e.side}`] !== undefined) key += `.${e.side}`;   // MJ-002 / MJ-005 攻擊 / 防禦
+  if (e.phase && DICT[`${key}.${e.phase}`] !== undefined) key += `.${e.phase}`;   // Ex-054 只在戰鬥階段(E-056 整回合)
   if (DICT[key] === undefined) return (TEXT[e.source] && TEXT[e.source].effect) || e.source;
   const changes = [];
   if (e.base_zero) changes.push(t("effect.piece.base_zero"));

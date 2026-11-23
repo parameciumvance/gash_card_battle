@@ -17,7 +17,7 @@ from ..tree import (
     SetSelfPowerToChosenThisTurn,
     CanUseSpellCardNamed, CanUseSpellsOfMamodo, RestrictOpponent,
     AttachablePartnerPagesInOwnBook, LockChosenOpponentMamodo, SelfHasPartnerNamed, SlotsForBookPartner,
-    LockOpponentFieldThisBattlePhase, ScheduleBattleLock,
+    LockOpponentFieldCards, ScheduleBattleLock,
     EndThisBattlePhase, ScheduleAnyPageUse, TurnOpponentPagesTurnedByOpponent, turned_by_opponent_this_turn,
     AttachOpponentPartnerToSelf, OpponentDiscardedPartner,
     AttachPartnerFromBookPage, AwaitBookReviewEnd, Bound, CanUseSpellNamed, CanUseSpellsWithAttr,
@@ -425,8 +425,8 @@ reg.last_page_lock("Ex-051")
 reg.mamodo_attack("Ex-052", mp_cost=1, power=7000, damage=1, condition=SelfHasPartnerNamed("リィエン"))
 # 「このターン中に捨て札にしたカード」:對手本回合進棄牌區的卡,不分原因(使用者決定)
 reg.block_discarded_names("Ex-053")
-# 放出時選對手場上可被選擇的卡;只鎖當時的那些卡,只在這回合的戰鬥階段
-reg.on_play("Ex-054", effect=LockOpponentFieldThisBattlePhase())
+# 放出時選對手場上可被選擇的卡;只鎖當時的那些卡(之後疊上的新頂層卡不算,同 E-056),只在這回合的戰鬥階段
+reg.on_play("Ex-054", effect=LockOpponentFieldCards(bind_top=True))
 reg.mamodo_attack("Ex-055", mp_cost=1, power=6500, damage=2, condition=SelfHasPartnerNamed("ゴルドー"))
 
 # 石版魔物:「このカードが場にある→」戰術相容(被「魔物の効果を使えない」擋下時不能使用)

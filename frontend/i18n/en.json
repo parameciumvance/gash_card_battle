@@ -994,8 +994,8 @@
   "error.play.mamodo_petrified": "You cannot attach a PARTNER to a MAMODO in the Stone Tablet state",
   "choice.title.pick_field_card": "Choose a card in play",
   "choice.title.stone_recovery": "Stone Tablet Recovery",
-  "effect.restriction.partner_locked": "{target}'s Partner “{card}” effects are lost (Battle Phase)",
-  "effect.restriction.field_locked": "{target}'s “{card}” effects are lost (Battle Phase)",
+  "effect.restriction.partner_locked": "{target}'s Partner “{card}” effects are lost",
+  "effect.restriction.field_locked": "{target}'s “{card}” effects are lost",
   "ui.landing.tutorial": "Tutorial",
   "ui.landing.tutorial_desc": "About 5 minutes: follow the steps through three turns and learn the basics",
   "tutorial.done_badge": "Completed",
@@ -1046,5 +1046,14 @@
   "ui.stone.why_mp": "Not enough MP",
   "ui.stone.why_last": "You must keep at least 1 MAMODO in play",
   "tutorial.collapse": "Hide",
-  "tutorial.expand": "Show"
+  "tutorial.expand": "Show",
+  "effect.restriction.partner_locked.battle": "{target}'s Partner “{card}” effects are lost (Battle Phase)",
+  "effect.restriction.field_locked.battle": "{target}'s “{card}” effects are lost (Battle Phase)",
+  "effect.restriction.no_partner_attach": "Partner cards cannot be attached to {target}",
+  "effect.modifier.partner_guard": "{target}'s Partner “{card}” cannot be discarded by the opponent's effects",
+  "effect.standby.end_phase_present": "Next turn's END phase: if the opponent has 3+ MP, the opponent loses 3 MP and you gain 3; otherwise turn 1 page of the opponent's Spell Book",
+  "choice.title.pick_mp_amount": "Choose how much MP to reduce",
+  "choice.title.pick_own_partner": "Choose one of your Partners",
+  "choice.mp_amount": "Reduce {n}",
+  "choice.heal_all_injured_both": "Heal all injured MAMODO on both sides"
 }

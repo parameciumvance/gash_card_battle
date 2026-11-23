@@ -22,7 +22,7 @@ from .state import (
     BATTLE, BOOK_SIZE, active_slots, DUR_BATTLE, DUR_NEXT_TURN, DUR_TURN, DUR_UNTIL_END_NEXT_TURN,
     DUR_UNTIL_END_OWN_NEXT_TURN, GAME_OVER, MAMODO_LOCKED, MAX_FIELD_MAMODO, NO_ATTACK_SPELL, NO_DEFENSE,
     NO_ATTACK, NO_DEFENSE_SPELL_SLOT, NO_EFFECTS_AND_SPELLS, NO_EVENTS, NO_MAMODO_EFFECTS, NO_NAMED_SPELLS,
-    EFFECTS_LOCKED, FIELD_LOCKED, MAMODO_EFFECTS_LOCKED, PARTNER_LOCKED, NO_DISCARD_COST_EFFECTS, NO_MP_GAIN, NO_STONE_TABLET_EFFECTS, NO_PARTNER_EFFECTS, NO_PROTECT, NO_PROTECT_SLOT, NO_SPELLS, ONLY_MAMODO, PROTECT_ONLY, SETUP, START, STEP_DEFENSE, STEP_EFFECTS,
+    EFFECTS_LOCKED, FIELD_LOCKED, MAMODO_EFFECTS_LOCKED, NO_PARTNER_ATTACH, PARTNER_LOCKED, NO_DISCARD_COST_EFFECTS, NO_MP_GAIN, NO_STONE_TABLET_EFFECTS, NO_PARTNER_EFFECTS, NO_PROTECT, NO_PROTECT_SLOT, NO_SPELLS, ONLY_MAMODO, PROTECT_ONLY, SETUP, START, STEP_DEFENSE, STEP_EFFECTS,
     BattleState, FieldCard, Game, GameState, MamodoSlot, Modifier, PendingChoice, PlayerState, Standby,
     free_column, place_slot, slot_columns,
 )
@@ -261,7 +261,8 @@ def _mamodo_effect_blocks(game: Game, player: int, slot: MamodoSlot) -> list[tup
         if m.flag in (NO_MAMODO_EFFECTS, NO_EFFECTS_AND_SPELLS) or (
                 m.flag == NO_STONE_TABLET_EFFECTS and is_stone_tablet(game, slot)):
             out.append(("mamodo_restricted", m.source))
-        elif (m.flag in (MAMODO_LOCKED, EFFECTS_LOCKED, MAMODO_EFFECTS_LOCKED) and m.target_slot == slot.uid) or (
+        elif (m.flag in (MAMODO_LOCKED, EFFECTS_LOCKED, MAMODO_EFFECTS_LOCKED) and m.target_slot == slot.uid
+              and m.data.get("top", slot.top) == slot.top) or (   # E-056:綁在選定時的頂層卡
                 m.flag == ONLY_MAMODO and m.target_slot != slot.uid):
             out.append(("mamodo_locked", m.source))
     return out
@@ -822,6 +823,8 @@ def discard_attached_partner(game: Game, batch: list[dict] | None, player: int, 
     number = slot.partner
     owner = player if slot.partner_owner is None else slot.partner_owner
     slot.partner = slot.partner_owner = None
+    game.state.modifiers = [m for m in game.state.modifiers   # PR-014:保護綁在那張搭檔,離場就結束
+                            if not (m.kind == "partner_guard" and m.target_slot == slot.uid)]
     to_discard(game.state.players[owner], number)
     if batch is not None:
         game.emit(batch, "card_discarded", player=player, card=number, zone="partner", reason=reason,
@@ -1041,9 +1044,15 @@ PLAY_BLOCK_MESSAGES = {
 
 
 def partner_targets(game: Game, player: int, card) -> list[MamodoSlot]:
-    """搭檔卡可裝備的魔物:對應(家族依視為的名稱,M-047)且尚未裝搭檔。"""
+    """搭檔卡可裝備的魔物:對應(家族依視為的名稱,M-047)且尚未裝搭檔;E-055 選定的魔物不能裝。"""
     return [s for s in game.state.players[player].slots
-            if family(game, s) == card.related_mamodo and s.partner is None and not s.petrified]
+            if family(game, s) == card.related_mamodo and s.partner is None and not s.petrified
+            and not partner_attach_blocked(game, player, s)]
+
+
+def partner_attach_blocked(game: Game, player: int, slot: MamodoSlot) -> bool:
+    """E-055:player 不能為這隻魔物裝上搭檔卡(這場遊戲中,綁在那隻魔物上)。"""
+    return any(m.flag == NO_PARTNER_ATTACH and m.target_slot == slot.uid for m in _restrictions(game, player))
 
 
 def play_block(game: Game, player: int, number: str) -> str | None:
@@ -1070,6 +1079,8 @@ def play_block(game: Game, player: int, number: str) -> str | None:
             free = [s for s in ps.slots if family(game, s) == card.related_mamodo and s.partner is None]
             if free and all(s.petrified for s in free):
                 return "mamodo_petrified"           # 石版状態の魔物に、新たにパートナーをつけることはできません
+            if free and all(s.petrified or partner_attach_blocked(game, player, s) for s in free):
+                return "partner_blocked"            # E-055
             return "partner_exists"
         if same_name_in_play(game, player, card):
             return "same_name"
@@ -1253,7 +1264,7 @@ def _use_field_card_ability(game: Game, batch: list[dict], player: int, command:
     spec = reg.ACTIVATED.get(number)
     if spec is None:
         raise IllegalCommand("ability.none", f"{number} 沒有可啟動的效果")
-    _raise_ability_block(ability_block(game, player, "field", None, number, in_battle=in_battle))
+    _raise_ability_block(ability_block(game, player, "field", fc, number, in_battle=in_battle))   # fc:Ex-054 / E-056
     st.players[player].used_abilities.add(f"field:{number}")
     if spec.per_game:
         st.players[player].used_per_game.add(number)
@@ -3845,7 +3856,7 @@ def _end_phase_effects(game: Game) -> list:
             and sb.created_turn == st.turn_no]
     # 指定回合的結束階段待命(P-054「次の相手のターンのエンドフェイズに」):依 data["end_turn"],不看建立回合
     out += [(sb.kind, sb.source, sb) for sb in st.standby
-            if sb.kind == "end_phase_mj12_assault" and sb.data.get("end_turn") == st.turn_no]
+            if sb.kind in ("end_phase_mj12_assault", "end_phase_present") and sb.data.get("end_turn") == st.turn_no]
     # PR-011:回合玩家場上的結束階段常駐效果,條件成立且本次結束階段尚未解決者
     ps = st.players[st.turn_player]
     for number, slot in _field_cards(game, st.turn_player, reg.END_PHASE):
@@ -3925,6 +3936,14 @@ def _resolve_end_phase_effect(game: Game, batch: list[dict], effect) -> None:
         mj12 = sum(1 for f in st.players[obj.owner].field_cards if game.db[f.card].type == MJ12)
         if mj12 >= obj.data.get("count", 12):
             turn_pages(game, batch, 1 - obj.owner, obj.data.get("leaves", 12), source, by=obj.owner)
+    elif kind == "end_phase_present":       # E-059:對手 MP 3 以上且能被減少時 -3 / 自己 +3,否則翻對手魔書
+        from .effects.primitives import mp_guarded, reduce_opponent_mp
+        take, opp = obj.data.get("take", 3), 1 - obj.owner
+        if st.players[opp].mp >= take and not mp_guarded(game, opp):
+            actual = reduce_opponent_mp(game, batch, obj.owner, take, source)
+            gain_mp(game, batch, obj.owner, actual, source, by=obj.owner)
+        else:
+            turn_pages(game, batch, opp, obj.data.get("leaves", 1), source, by=obj.owner)
     elif kind == "end_phase_discard":       # E-042 / Ex-021:使用時選定的魔物(之後已離場的跳過)
         for player, uid in obj.data.get("slots", []):
             slot = st.slot_by_uid(player, uid)
