@@ -1059,5 +1059,7 @@
   "error.ability.turn_back_blocked": "バトルフェイズ中は魔本をもどす効果を使えない",
   "error.event.turn_back_blocked": "バトルフェイズ中は魔本をもどす効果を使えない",
   "error.attack.limit": "このターンはもう攻撃できない",
-  "effect.restriction.attack_once": "{target} はこのターン1回までしか攻撃できない"
+  "effect.restriction.attack_once": "{target} はこのターン1回までしか攻撃できない",
+  "effect.modifier.power_all": "{target} の魔物すべて 魔力 {amount}",
+  "breakdown.all_mamodo": "魔物すべての魔力「{card}」"
 }

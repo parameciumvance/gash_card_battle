@@ -9,6 +9,8 @@ from .. import registry as reg
 from ..tree import (
     OwnAttackOngoing, OwnBookDamageAtLeast, RefundAttackCost, own_mp_reduced_by_opponent, DeferOnOpponentTurnBack,
     DamageOpponentBook, RestrictBothPlayers,
+    AddPowerToOpponentSide, DamageOpponentMamodoWithPowerZero, OpponentDiscardableFieldCards,
+    OpponentFieldCardsAtLeast, DiscardChosenFieldCard,
     DeployableAfterDiscard, DeployableMamodoInOwnBook, DiscardChosenMamodo, OpponentBookAtLastPage,
     OwnMamodoToDiscardKeepingField, PlayMamodoFromBook, can_discard_or_deploy,
     AdjustDefenseDamage, AttackWithOwnBookDamageSpell, EffectOptions, HealSlot, InjureChosenOpponentMamodo,
@@ -386,6 +388,12 @@ reg.block_discard_return("M-085")
 # M-086「魔本をもどす効果を使えない」:整個效果不能使用(與 P-049「もどすことができない」不同),E-005 也算;雙方
 reg.block_turn_back_effects("M-086")
 
+# M-087「相手の場のカード」:疊放的卡一張一張數、搭檔與 MJ12 各 1 張、石版状態的魔物不數(搭檔照數);
+# 選魔物時整疊連同搭檔棄掉,石版状態的魔物本身不能選(日本玩家回覆 + 使用者,2026-11-24)
+reg.activated("M-087", mode="mp", mp_cost=2, timing="nonbattle", condition=OpponentFieldCardsAtLeast(6),
+              effect=Choose(OpponentDiscardableFieldCards(), bind="choice", prompt="pick_field_card",
+                            then=DiscardChosenFieldCard()))
+
 # M-090:「ゾフィス」としてあつかう;ジャマー,擲幣正面才無效
 reg.treated_as("M-090", "ゾフィス")
 reg.jammer("M-090", mp_cost=2, on="event", coin=True)
@@ -473,6 +481,12 @@ reg.activated("Ex-075", mode="mp", mp_cost=1, timing="battle", condition=Opponen
 # 「自分が合計3以上のダメージを受けて」:只算自己魔書實際受到的傷害
 reg.activated("Ex-076", mode="declare", timing="nonbattle", condition=OwnBookDamageAtLeast(3),
               effect=DamageOpponentBook(amount=2))
+# 《見はり》「次の効果の両方を、この順で」:-1000 不指定特定魔物(之後放出的也算);傷害在使用時就解決(日本玩家回覆)
+WATCH = Sequence(steps=(AddPowerToOpponentSide(amount=-1000), DamageOpponentMamodoWithPowerZero()))
+reg.activated("Ex-078", mode="mp", mp_cost=1, timing="nonbattle", effect=WATCH)
+reg.activated("Ex-079", mode="mp", mp_cost=1, timing="nonbattle", effect=WATCH)
+reg.activated("Ex-080", mode="mp", mp_cost=1, timing="nonbattle", effect=WATCH)
+
 reg.activated("Ex-081", mode="mp", mp_cost=3, timing="nonbattle",
               effect=RestrictBothPlayers(flag=NO_EVENTS, duration=DUR_TURN))
 

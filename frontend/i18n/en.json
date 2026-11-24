@@ -1059,5 +1059,7 @@
   "error.ability.turn_back_blocked": "Effects that turn your Spell Book back cannot be used during the Battle Phase",
   "error.event.turn_back_blocked": "Effects that turn your Spell Book back cannot be used during the Battle Phase",
   "error.attack.limit": "You cannot attack again this turn",
-  "effect.restriction.attack_once": "{target} can attack only once this turn"
+  "effect.restriction.attack_once": "{target} can attack only once this turn",
+  "effect.modifier.power_all": "All of {target}'s MAMODO: power {amount}",
+  "breakdown.all_mamodo": "All MAMODO power “{card}”"
 }

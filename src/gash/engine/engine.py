@@ -110,6 +110,9 @@ def power_breakdown(game: Game, player: int, slot: MamodoSlot, _visited: frozens
         # E-048:所有魔物 +N × 當下自己場上的魔物數(每次查詢重算)
         if m.kind == "power_per_own_mamodo" and m.active(st.turn_no) and m.target_player == player:
             items.append(_item("per_mamodo", m.source, m.amount * len(active_slots(st.players[player].slots))))
+        # 《見はり》(Ex-078〜080):對手全部魔物 ±N(target_slot 為 None,之後放出的也算)
+        if m.kind == "power_all" and m.active(st.turn_no) and m.target_player == player:
+            items.append(_item("all_mamodo", m.source, m.amount))
         # Ex-069:自己的石版魔物 +N(之後放出的也加,比照 E-048)
         if (m.kind == "power_stone_tablet" and m.active(st.turn_no) and m.target_player == player
                 and is_stone_tablet(game, slot)):
@@ -524,6 +527,7 @@ POWER_UP_MODIFIERS = {
     "power_partnered": lambda m: m.amount > 0,                 # E-023
     "power_per_own_mamodo": lambda m: m.amount > 0,            # E-048
     "power_stone_tablet": lambda m: m.amount > 0,              # Ex-069
+    "power_all": lambda m: m.amount > 0,                       # Ex-078〜080(減值,不算)
     "attr_power": lambda m: m.amount > 0,                      # S-062
     "spell_named": lambda m: m.data.get("power", 0) > 0,       # PR-010
     "side_power": lambda m: m.amount > 0,                      # MJ-002 / MJ-005

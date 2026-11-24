@@ -1059,5 +1059,7 @@
   "error.ability.turn_back_blocked": "戰鬥階段中不能使用回翻魔書的效果",
   "error.event.turn_back_blocked": "戰鬥階段中不能使用回翻魔書的效果",
   "error.attack.limit": "本回合不能再攻擊",
-  "effect.restriction.attack_once": "{target} 本回合最多攻擊 1 次"
+  "effect.restriction.attack_once": "{target} 本回合最多攻擊 1 次",
+  "effect.modifier.power_all": "{target} 的全部魔物 魔力 {amount}",
+  "breakdown.all_mamodo": "全體魔力增減「{card}」"
 }
