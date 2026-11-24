@@ -15,7 +15,7 @@ from .cards import EVENT, MAMODO, MJ12, PARTNER, SPELL, CardDef, card_db
 from .effects import registry as reg
 from .effects.primitives import (
     add_spell_power, can_stack_on, discard_from_book, empties_own_field, family, mamodo_name, page_option, run_on_play, selectable_opponent_slots, slot_option,
-    spell_names,
+    spell_names, unselectable_by,
     stack_base,
 )
 from .state import (
@@ -110,9 +110,10 @@ def power_breakdown(game: Game, player: int, slot: MamodoSlot, _visited: frozens
         # E-048:所有魔物 +N × 當下自己場上的魔物數(每次查詢重算)
         if m.kind == "power_per_own_mamodo" and m.active(st.turn_no) and m.target_player == player:
             items.append(_item("per_mamodo", m.source, m.amount * len(active_slots(st.players[player].slots))))
-        # 《見はり》(Ex-078〜080):對手全部魔物 ±N(target_slot 為 None,之後放出的也算)
-        if m.kind == "power_all" and m.active(st.turn_no) and m.target_player == player:
-            items.append(_item("all_mamodo", m.source, m.amount))
+        # 《見はり》(Ex-078〜080)/ S-033:對手全部魔物 ±N(target_slot 為 None,之後放出的也算)
+        if (m.kind == "power_all" and m.active(st.turn_no) and m.target_player == player
+                and not (m.data.get("selects") and (slot.petrified or unselectable_by(game, m.owner, player, slot)))):
+            items.append(_item("all_mamodo", m.source, m.amount))   # S-033「選び」:選不到的不算
         # Ex-069:自己的石版魔物 +N(之後放出的也加,比照 E-048)
         if (m.kind == "power_stone_tablet" and m.active(st.turn_no) and m.target_player == player
                 and is_stone_tablet(game, slot)):

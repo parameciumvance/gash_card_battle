@@ -1829,17 +1829,16 @@ class DiscardChosenPartner(Effect):
 
 @dataclass(frozen=True)
 class AddPowerToAllOpponentMamodo(Effect):
-    """對手場上每一隻魔物各加一筆魔力 modifier(S-033:-2000)。"""
+    """S-033「相手の魔物すべてを選び、その魔物の魔力を-2000」:「魔物すべて」不指定特定的魔物卡,之後放出的也算
+    (日本玩家回覆的原則,card-effects design「第 5 賽季魔物 C1 的解讀」);對手玩家層級一筆 power_all。
+    寫了「選び」:計算時排除當下選不到的魔物(S-121、M-075、Ex-099,石版状態)。"""
     amount: int = 0
     duration: str = ""
 
     def run(self, rt, ctx, path):
-        player = ctx["player"]
-        opp = 1 - player
-        for s in selectable_opponent_slots(rt.game, player):                     # S-033「すべてを選び」
-            add_modifier(rt.game, rt.batch, kind="power", source=ctx["source"], owner=player,
-                         duration=self.duration, target_player=opp, target_slot=s.uid,
-                         amount=self.amount)
+        add_modifier(rt.game, rt.batch, kind="power_all", source=ctx["source"], owner=ctx["player"],
+                     duration=self.duration, target_player=1 - ctx["player"], amount=self.amount,
+                     data={"selects": True})
         return True
 
 

@@ -686,16 +686,16 @@ def test_mark_injured_mamodo_discarded_sets_flag_without_event():
     assert g.state.battle.data["injure_to_discard"] is True
 
 
-def test_add_power_to_all_opponent_mamodo_one_modifier_per_slot():
+def test_add_power_to_all_opponent_mamodo_is_one_side_modifier():
+    # S-033「相手の魔物すべて」:對手玩家層級一筆持續效果,記下「選ぶ」(計算時排除選不到的魔物)
     from gash.engine.state import DUR_UNTIL_END_NEXT_TURN
     g = game()
-    extra = give(g, 1, "M-002")
+    give(g, 1, "M-002")
     batch = run(g, tree.AddPowerToAllOpponentMamodo(amount=-2000, duration=DUR_UNTIL_END_NEXT_TURN))
-    assert [e["type"] for e in batch] == ["modifier_added", "modifier_added"]
-    mods = g.state.modifiers
-    assert sorted(m.target_slot for m in mods) == sorted([slot0(g, 1).uid, extra.uid])
-    assert all((m.kind, m.owner, m.target_player, m.amount, m.source)
-               == ("power", 0, 1, -2000, "T-000") for m in mods)
+    assert [e["type"] for e in batch] == ["modifier_added"]
+    (m,) = g.state.modifiers
+    assert (m.kind, m.owner, m.target_player, m.target_slot, m.amount, m.source, m.data.get("selects")) \
+        == ("power_all", 0, 1, None, -2000, "T-000", True)
 
 
 def test_opponent_partnered_mamodo_options_and_validate():
