@@ -26,7 +26,7 @@ from .primitives import (
     add_modifier, add_power, add_restriction, add_spell_power, attach_partner_from_book, coin_info,
     discard_from_book, discard_option, discard_partner, flip_coins,
     family, heal_slot, mamodo_name, mark_opp_mp_reduced, mp_guarded, partner_discard_guarded, own_book_turn_effect, page_option, play_mamodo_from_book, reduce_mp,
-    mp_counter_after_reduction, reduce_opponent_mp, return_to_book, run_on_play, selectable_opponent_slots,
+    mp_counter_after_reduction, mp_zero_bonus, reduce_opponent_mp, return_to_book, run_on_play, selectable_opponent_slots,
     selectable_own_slots,
     card_name_key,
     schedule_standby, slot_option, stack_base, take_from_book,
@@ -1986,6 +1986,7 @@ class ZeroBothPlayersMp(Effect):
     def run(self, rt, ctx, path):
         if rt.game.state.players[1 - ctx["player"]].mp >= 1:   # 效果文註記:MP≥1 時視為「減少 MP」
             mark_opp_mp_reduced(rt.game, ctx["player"])
+        zeroed = 0
         for p in (0, 1):
             ps = rt.game.state.players[p]
             if ps.mp and p != ctx["player"] and mp_guarded(rt.game, p):   # P-021:對手的效果不能使 MP 減少
@@ -2000,6 +2001,9 @@ class ZeroBothPlayersMp(Effect):
                 ps.mp = 0
                 if p != ctx["player"]:
                     mp_counter_after_reduction(rt.game, rt.batch, p, reduced)   # MJ-006
+                    zeroed = reduced
+        if zeroed:   # M-094:雙方都歸 0 之後才增加
+            mp_zero_bonus(rt.game, rt.batch, ctx["player"], zeroed)
         return True
 
 
@@ -4169,14 +4173,16 @@ class OpponentUsedAttrLastTurn:
 
 @dataclass(frozen=True)
 class OpponentIsAttacking:
-    """目前的戰鬥中對手是攻方且攻擊沒有被無效;spell_only 時限以戰術攻擊(M-057 / Ex-031)。
+    """目前的戰鬥中對手是攻方且攻擊沒有被無效;spell_only 時限以戰術攻擊(M-057 / Ex-031),non_spell 時限戰術以外。
     不要求使用效果的魔物在戰鬥中(同 M-043)。簽名同 activated 的 condition。"""
     spell_only: bool = False
+    non_spell: bool = False   # 只限戰術以外的攻擊(Ex-075「術以外による攻撃」:魔物效果攻擊、場上卡的攻擊)
 
     def __call__(self, game, player, slot=None) -> bool:
         b = game.state.battle
         return (b is not None and b.attacker == 1 - player and not b.attack_negated
-                and (not self.spell_only or b.attack_spell is not None))
+                and (not self.spell_only or b.attack_spell is not None)
+                and (not self.non_spell or b.attack_spell is None))
 
 
 def battle_phase_first(game, player) -> bool:
@@ -5407,3 +5413,48 @@ class SwappableOwnMamodo(ReturnableOwnMamodo):
 
     def __call__(self, game, player, slot=None) -> bool:
         return bool(self.options(game, {"player": player}))
+
+
+# ================================================================ 第 5 賽季魔物 C1(season5-mamodo-c1)
+
+@dataclass(frozen=True)
+class OwnAttackOngoing:
+    """目前的戰鬥是自己攻擊、且攻擊沒有被無效(M-096「このバトルの、自分の攻撃を無効にする」)。"""
+
+    def __call__(self, game, player, slot=None) -> bool:
+        b = game.state.battle
+        return b is not None and b.attacker == player and not b.attack_negated
+
+
+@dataclass(frozen=True)
+class RefundAttackCost(Effect):
+    """M-096「攻撃のコストとしてへらしていた自分のMPはもどってくる」:退回這場戰鬥攻擊時支付的 MP(含追加費用)。
+    比照 E-052 的退費:不是 MP 增加(不受 P-044 擋、不算效果使 MP 增加)。"""
+
+    def run(self, rt, ctx, path):
+        from ..engine import REFUND_REASON
+        b = rt.game.state.battle
+        if b is None or b.attacker != ctx["player"] or not b.attack_negated:
+            return True
+        usage = b.data.get("attack_usage") or {}
+        mp = usage.get("mp", 0)
+        if mp:
+            ps = rt.game.state.players[ctx["player"]]
+            ps.mp += mp
+            usage["mp"] = 0
+            rt.game.emit(rt.batch, "mp_changed", player=ctx["player"], delta=mp, mp=ps.mp, reason=REFUND_REASON)
+        return True
+
+
+def own_mp_reduced_by_opponent(game, player, slot=None) -> bool:
+    """本回合自己的 MP 被對手的效果實際減少過(M-100「相手の効果で自分のMPがへらされていれば」)。"""
+    return game.state.players[player].mp_reduced_by_opponent > 0
+
+
+@dataclass(frozen=True)
+class OwnBookDamageAtLeast:
+    """本回合自己魔書實際受到的傷害合計 amount 以上(Ex-076)。"""
+    amount: int = 3
+
+    def __call__(self, game, player, slot=None) -> bool:
+        return game.state.players[player].book_damage_this_turn >= self.amount

@@ -1055,5 +1055,9 @@
   "choice.title.pick_mp_amount": "Choose how much MP to reduce",
   "choice.title.pick_own_partner": "Choose one of your Partners",
   "choice.mp_amount": "Reduce {n}",
-  "choice.heal_all_injured_both": "Heal all injured MAMODO on both sides"
+  "choice.heal_all_injured_both": "Heal all injured MAMODO on both sides",
+  "error.ability.turn_back_blocked": "Effects that turn your Spell Book back cannot be used during the Battle Phase",
+  "error.event.turn_back_blocked": "Effects that turn your Spell Book back cannot be used during the Battle Phase",
+  "error.attack.limit": "You cannot attack again this turn",
+  "effect.restriction.attack_once": "{target} can attack only once this turn"
 }

@@ -1055,5 +1055,9 @@
   "choice.title.pick_mp_amount": "へらすMPを選ぶ",
   "choice.title.pick_own_partner": "自分のパートナーを選ぶ",
   "choice.mp_amount": "{n} へらす",
-  "choice.heal_all_injured_both": "自分と相手の負傷状態の魔物すべてを健康状態にする"
+  "choice.heal_all_injured_both": "自分と相手の負傷状態の魔物すべてを健康状態にする",
+  "error.ability.turn_back_blocked": "バトルフェイズ中は魔本をもどす効果を使えない",
+  "error.event.turn_back_blocked": "バトルフェイズ中は魔本をもどす効果を使えない",
+  "error.attack.limit": "このターンはもう攻撃できない",
+  "effect.restriction.attack_once": "{target} はこのターン1回までしか攻撃できない"
 }

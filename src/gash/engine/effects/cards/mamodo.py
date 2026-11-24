@@ -1,11 +1,14 @@
 """魔物卡(M-xxx)的效果登記。依卡號排序,排版規則見 `cards/__init__.py`。"""
 
 from ...state import (
+    ATTACK_ONCE, NO_EVENTS,
     DUR_BATTLE, DUR_GAME, DUR_TURN, MAMODO_EFFECTS_LOCKED, NO_MAMODO_EFFECTS, NO_PARTNER_EFFECTS, NO_PROTECT_SLOT,
     NO_SPELLS, NO_STONE_TABLET_EFFECTS,
 )
 from .. import registry as reg
 from ..tree import (
+    OwnAttackOngoing, OwnBookDamageAtLeast, RefundAttackCost, own_mp_reduced_by_opponent, DeferOnOpponentTurnBack,
+    DamageOpponentBook, RestrictBothPlayers,
     DeployableAfterDiscard, DeployableMamodoInOwnBook, DiscardChosenMamodo, OpponentBookAtLastPage,
     OwnMamodoToDiscardKeepingField, PlayMamodoFromBook, can_discard_or_deploy,
     AdjustDefenseDamage, AttackWithOwnBookDamageSpell, EffectOptions, HealSlot, InjureChosenOpponentMamodo,
@@ -380,6 +383,36 @@ reg.activated("M-084", mode="declare", timing="nonbattle", condition=turned_by_o
 # 「相手は、捨て札のカードを、場や魔本にもどすことができない」:不論是誰的棄牌區(game-engine「不能放回棄牌區的卡」)
 reg.block_discard_return("M-085")
 
+# M-086「魔本をもどす効果を使えない」:整個效果不能使用(與 P-049「もどすことができない」不同),E-005 也算;雙方
+reg.block_turn_back_effects("M-086")
+
+# M-090:「ゾフィス」としてあつかう;ジャマー,擲幣正面才無效
+reg.treated_as("M-090", "ゾフィス")
+reg.jammer("M-090", mp_cost=2, on="event", coin=True)
+
+# M-093:以實際開始的戰鬥計次,使用前已攻擊的也算;「攻撃」不是 E-045 的三種限制
+reg.activated("M-093", mode="mp", mp_cost=1, timing="nonbattle",
+              effect=RestrictOpponent(flag=ATTACK_ONCE, duration=DUR_TURN))
+# 自己的效果使對手 MP 從 1 以上變 0(E-004 的歸 0、MJ-006 的鏡像減少也算)
+reg.mp_zero_bonus("M-094", 2)
+# 「攻撃のコストとしてへらしていた自分のMPはもどってくる」:退費(同 E-052),含追加費用
+reg.activated("M-096", mode="mp", mp_cost=1, timing="battle", condition=OwnAttackOngoing(),
+              effect=Sequence(steps=(NegateAttack(), RefundAttackCost())))
+reg.opponent_free_event_cost("M-098", 2)
+# 「相手が相手の魔本をもどしたとき」:對手實際回翻對手自己的魔書時,排到對手的效果解決之後(同 P-041)
+reg.trigger("M-099", "pages_turned", effect=DeferOnOpponentTurnBack())
+reg.deferred("M-099", effect=Coin(count=1, then=TurnPagesForward(leaves=3, target="opponent")))
+# 同 P-051:要實際減少過;擲幣正面後才選對手魔物
+reg.activated("M-100", mode="declare", timing="nonbattle", condition=own_mp_reduced_by_opponent, effect=Coin(
+    count=1,
+    then=Choose(OpponentMamodo(), bind="choice", prompt="pick_opponent_mamodo", then=DiscardChosenOpponentMamodo()),
+))
+# 「自分のMPが0のとき」:費用 1 以下(含其他調整後)的事件卡費用 0;MP 0 本來就付不起,不提供「不用」
+reg.free_events_at_zero_mp("M-101", 1)
+# 「自分のバトルフェイズに」:自己的回合、不在戰鬥中;魔書在最後一頁;傷害可保護,受 P-053 擋
+reg.activated("M-106", mode="mp", mp_cost=1, timing="nonbattle", own_turn=True, condition=OwnBookAtLastPage(),
+              effect=DamageOpponentBook(amount=5))
+
 reg.activated("Ex-002", mode="mp", mp_cost=2, timing="nonbattle", condition=HasOptions(OpponentMamodo()),
               effect=Choose(
     OpponentMamodo(), bind="slot", prompt="pick_opponent_mamodo",
@@ -434,6 +467,15 @@ reg.spell_compat("Ex-056", check=CanUseSpellsOfMamodo("マルス"))
 reg.spell_compat("Ex-057", check=CanUseSpellsOfMamodo("エシュロス"))
 reg.spell_compat("Ex-058", check=CanUseSpellCardNamed("ビライツ"))
 
+# Ex-075「術以外による攻撃」:魔物效果攻擊(含賦予的)與場上卡的攻擊
+reg.activated("Ex-075", mode="mp", mp_cost=1, timing="battle", condition=OpponentIsAttacking(non_spell=True),
+              effect=NegateAttack())
+# 「自分が合計3以上のダメージを受けて」:只算自己魔書實際受到的傷害
+reg.activated("Ex-076", mode="declare", timing="nonbattle", condition=OwnBookDamageAtLeast(3),
+              effect=DamageOpponentBook(amount=2))
+reg.activated("Ex-081", mode="mp", mp_cost=3, timing="nonbattle",
+              effect=RestrictBothPlayers(flag=NO_EVENTS, duration=DUR_TURN))
+
 # 「この効果は、自分の場にこの魔物以外の魔物がいないとき使える」:雙方都不能選(含「すべてを選ぶ」,FAQ A1 / A2)
 reg.unselectable("Ex-099", alone=True)
 
@@ -456,3 +498,6 @@ reg.activated("PR-008", mode="mp", mp_cost=1, timing="nonbattle", condition=HasO
 reg.end_phase("PR-011", when=OwnMpAtMost(1), effect=GainMp(amount=2))
 # 「バトルフェイズに、ダメージ以外の効果で、魔本をめくることはできない」(FAQ:舊「メインフェイズ」讀作バトルフェイズ)
 reg.block_effect_page_turn("PR-012")
+
+# PR-018:ジャマー;不付費,擲幣正面才無效;「このカードが場にある→」不是對象(同 M-026)
+reg.jammer("PR-018", on="mamodo_effect", coin=True)

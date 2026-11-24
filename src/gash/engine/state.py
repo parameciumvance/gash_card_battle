@@ -42,6 +42,7 @@ NO_MP_GAIN = "no_mp_gain"                  # MP 不能增加(翻頁、效果都�
 MAMODO_EFFECTS_LOCKED = "mamodo_effects_locked"   # 指定魔物:只禁其「魔物の効果」(target_slot)(M-081)
 PARTNER_LOCKED = "partner_locked"          # 指定魔物身上「那一張」搭檔(data["card"])的效果(Ex-054)
 FIELD_LOCKED = "field_locked"              # 獨立卡區的那一張卡(data["field_uid"])的效果(Ex-054)
+ATTACK_ONCE = "attack_once"                # 本回合最多攻擊 1 次(M-093;「攻撃」不是 E-045 的三種限制)
 NO_PARTNER_ATTACH = "no_partner_attach"    # 指定魔物(target_slot)不能被裝上搭檔卡(E-055;「つけられない」不是三種限制之一)
 NO_STONE_TABLET_EFFECTS = "no_stone_tablet_effects"   # 禁石版魔物的「魔物の効果」(依當下的最上層判斷)(Ex-049)
 NO_EFFECTS_AND_SPELLS = "no_effects_and_spells"  # 不能使用魔物效果與戰術(S-075,整個玩家)
@@ -168,6 +169,8 @@ class PlayerState:
     opp_mp_reduced_turns: set[int] = field(default_factory=set)
     # 本回合被對手的效果實際減少的 MP 總量(E-028 / E-035)、本回合開始階段增加的 MP(P-035);回合結束歸零
     mp_reduced_by_opponent: int = 0
+    attacks_this_turn: int = 0             # 本回合開始過的自己攻擊的戰鬥數(M-093)
+    book_damage_this_turn: int = 0         # 本回合自己魔書實際受到的傷害合計(Ex-076)
     pages_turned_by_opponent: int = 0   # 本回合被對手傷害以外的效果實際翻過的張數(M-084)
     start_phase_mp_total: int = 0   # 本回合開始階段增加的 MP 合計(翻頁與效果;M-076、P-035)
     # 本回合自己對對手魔書或對手魔物實際造成過傷害(E-041);回合結束歸零
