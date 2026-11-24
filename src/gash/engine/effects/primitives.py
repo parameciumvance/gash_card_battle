@@ -122,7 +122,7 @@ def turn_back_pages(game, batch, player, leaves, source) -> int:
     """效果造成的回翻,最多回到第 1 頁(pos 0:左邊是封面內側、右邊第 1 頁;1 張 = 2 頁,第 2、3 頁回翻 1 張即到
     第 1 頁);回傳實際回翻的張數,沒有回翻時不發事件(P-019 依實際張數計)。
     P-049 在對手場上時,戰鬥階段中不回翻(回翻自己魔書的效果)。"""
-    lock = _page_lock(game, reg.BLOCK_TURN_BACK, (1 - player,))
+    lock = _page_lock(game, reg.BLOCK_TURN_BACK, (1 - player,)) or _page_lock(game, reg.BLOCK_TURN_BACK_EFFECTS, (0, 1))
     if lock:
         game.emit(batch, "page_turn_restricted", player=player, count=-leaves, source=lock)
         return 0
@@ -180,10 +180,21 @@ def reduce_opponent_mp(game, batch, player, amount, source, _counter_level=0) ->
     if amount > 0 and mp_guarded(game, 1 - player):
         game.emit(batch, "mp_reduction_prevented", player=1 - player, source=source)
         return 0
+    before = game.state.players[1 - player].mp
     actual = reduce_mp(game, batch, 1 - player, amount, source)
     game.state.players[1 - player].mp_reduced_by_opponent += actual   # E-028 / E-035
+    mp_zero_bonus(game, batch, player, before)
     mp_counter_after_reduction(game, batch, 1 - player, actual, _counter_level)
     return actual
+
+
+def mp_zero_bonus(game, batch, player, opponent_mp_before) -> None:
+    """M-094:player 的效果使對手 MP 從 1 以上變成 0 時,player 場上未被擋下的這類卡使 player 的 MP 增加。"""
+    from ..engine import _field_cards, gain_mp
+    if opponent_mp_before < 1 or game.state.players[1 - player].mp != 0:
+        return
+    for number, _s in _field_cards(game, player, reg.MP_ZERO_BONUS):
+        gain_mp(game, batch, player, reg.MP_ZERO_BONUS[number], number, by=player)
 
 
 def mp_counter_after_reduction(game, batch, victim, amount, level=0) -> None:

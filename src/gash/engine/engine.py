@@ -22,7 +22,7 @@ from .state import (
     BATTLE, BOOK_SIZE, active_slots, DUR_BATTLE, DUR_NEXT_TURN, DUR_TURN, DUR_UNTIL_END_NEXT_TURN,
     DUR_UNTIL_END_OWN_NEXT_TURN, GAME_OVER, MAMODO_LOCKED, MAX_FIELD_MAMODO, NO_ATTACK_SPELL, NO_DEFENSE,
     NO_ATTACK, NO_DEFENSE_SPELL_SLOT, NO_EFFECTS_AND_SPELLS, NO_EVENTS, NO_MAMODO_EFFECTS, NO_NAMED_SPELLS,
-    EFFECTS_LOCKED, FIELD_LOCKED, MAMODO_EFFECTS_LOCKED, NO_PARTNER_ATTACH, PARTNER_LOCKED, NO_DISCARD_COST_EFFECTS, NO_MP_GAIN, NO_STONE_TABLET_EFFECTS, NO_PARTNER_EFFECTS, NO_PROTECT, NO_PROTECT_SLOT, NO_SPELLS, ONLY_MAMODO, PROTECT_ONLY, SETUP, START, STEP_DEFENSE, STEP_EFFECTS,
+    ATTACK_ONCE, EFFECTS_LOCKED, FIELD_LOCKED, MAMODO_EFFECTS_LOCKED, NO_PARTNER_ATTACH, PARTNER_LOCKED, NO_DISCARD_COST_EFFECTS, NO_MP_GAIN, NO_STONE_TABLET_EFFECTS, NO_PARTNER_EFFECTS, NO_PROTECT, NO_PROTECT_SLOT, NO_SPELLS, ONLY_MAMODO, PROTECT_ONLY, SETUP, START, STEP_DEFENSE, STEP_EFFECTS,
     BattleState, FieldCard, Game, GameState, MamodoSlot, Modifier, PendingChoice, PlayerState, Standby,
     free_column, place_slot, slot_columns,
 )
@@ -382,6 +382,26 @@ def deals_opponent_book_damage(effect_id: str) -> bool:
     return root is not None and walk(root)
 
 
+@functools.cache
+def turns_book_back(effect_id: str) -> bool:
+    """效果樹含回翻魔書的節點(M-086「魔本をもどす効果」:E-005、P-018、PR-007)。"""
+    from .effects import tree as T
+    kinds = (T.TurnPagesBack, T.TurnOwnPagesBackOncePerTurn)
+
+    def walk(node) -> bool:
+        return isinstance(node, kinds) or any(walk(c) for c in node.children())
+
+    root = T.EFFECTS.get(effect_id)
+    return root is not None and walk(root)
+
+
+def turn_back_effects_blocked(game: Game) -> str | None:
+    """M-086:戰鬥階段中,雙方場上有未被擋下的這類卡時,雙方都不能使用回翻魔書的效果;擋下的卡號。"""
+    if game.state.phase != BATTLE:
+        return None
+    return next((number for p in (0, 1) for number, _s in _field_cards(game, p, reg.BLOCK_TURN_BACK_EFFECTS)), None)
+
+
 def own_mamodo_discard_blocked(game: Game, player: int) -> bool:
     """P-048:player 不能棄掉自己場上的魔物(對手場上有未被擋下的這類卡)。"""
     return bool(_field_cards(game, 1 - player, reg.BLOCK_OWN_MAMODO_DISCARD))
@@ -551,19 +571,35 @@ def event_limit(game: Game, player: int) -> int:
                       if m.kind == "event_limit" and m.target_player == player and m.active(st.turn_no)])
 
 
-def event_cost_breakdown(game: Game, player: int, card: CardDef) -> tuple[int, list[dict]]:
-    """事件卡的費用與逐項明細:卡面費用 + 對手場上 M-040 等的加成(效果被禁的不算)。"""
+def event_cost_breakdown(game: Game, player: int, card: CardDef, any_page_delta: int = 0,
+                         any_page_source: str | None = None) -> tuple[int, list[dict]]:
+    """事件卡的費用與逐項明細:卡面費用 + 對手場上 M-040 等的加成(效果被禁的不算)+ 從其他頁使用的增減(Ex-037);
+    之後自己 MP 0 時 M-101 使費用 1 以下的變 0,最後對手的 M-098 使費用 0 的變 2(card-effects「事件卡的費用調整」)。"""
     items = [_item("card", card.number, card.cost or 0)]
     for s in game.state.players[1 - player].slots:
         amount = reg.OPPONENT_EVENT_COST.get(s.top, 0)
         if amount and not card_effect_blocked(game, 1 - player, s, s.top):
             items.append(_item("opponent_event", s.top, amount))
-    return sum(i["amount"] for i in items), items
+    if any_page_delta:
+        items.append(_item("any_page_cost", any_page_source, any_page_delta))
+    cost = sum(i["amount"] for i in items)
+    if cost > 0 and game.state.players[player].mp == 0:
+        free = next((n for n, _s in _field_cards(game, player, reg.FREE_EVENTS_AT_ZERO_MP)
+                     if cost <= reg.FREE_EVENTS_AT_ZERO_MP[n]), None)
+        if free is not None:                              # M-101
+            items.append(_item("cost_zero", free, -cost))
+            cost = 0
+    if cost == 0:
+        up = next((n for n, _s in _field_cards(game, 1 - player, reg.OPPONENT_FREE_EVENT_COST)), None)
+        if up is not None:                                # M-098
+            items.append(_item("opponent_event", up, reg.OPPONENT_FREE_EVENT_COST[up]))
+            cost = reg.OPPONENT_FREE_EVENT_COST[up]
+    return cost, items
 
 
-def event_cost(game: Game, player: int, card: CardDef) -> int:
-    """事件卡的費用:卡面費用 + 對手場上 M-040 等的加成。"""
-    return event_cost_breakdown(game, player, card)[0]
+def event_cost(game: Game, player: int, card: CardDef, any_page_delta: int = 0) -> int:
+    """事件卡的費用(見 event_cost_breakdown)。"""
+    return event_cost_breakdown(game, player, card, any_page_delta)[0]
 
 
 def reveals_open_pages(game: Game, viewer, player: int) -> bool:
@@ -1153,6 +1189,8 @@ _ABILITY_ERRORS = {
     "own_discard_blocked": lambda: IllegalCommand("ability.own_discard_blocked", "對手的效果使你不能棄掉自己場上的魔物"),
     "last_mamodo": lambda: IllegalCommand("ability.last_mamodo", "不能讓自己場上變成 0 體"),
     "field_locked": lambda: IllegalCommand("ability.field_locked", "這張卡的效果目前不能使用"),
+    "turn_back_blocked": lambda: IllegalCommand("ability.turn_back_blocked",
+                                                "戰鬥階段中不能使用回翻魔書的效果(M-086)"),
     "book_damage_blocked": lambda: IllegalCommand("ability.book_damage_blocked",
                                                   "對手的效果使你不能使用傷害對手魔書的效果(P-053)"),
 }
@@ -1185,6 +1223,8 @@ def ability_block(game: Game, player: int, zone: str, slot: MamodoSlot | None, n
     if (zone in ("mamodo", "partner", "field") and deals_opponent_book_damage(f"{number}:activated")
             and book_damage_effects_blocked(game, player)):
         return "book_damage_blocked"            # P-053
+    if turns_book_back(f"{number}:activated") and turn_back_effects_blocked(game):
+        return "turn_back_blocked"              # M-086
     if views_opponent_book(game.db[number]) and book_hidden(game, 1 - player):
         return "book_hidden"                    # M-079
     if other_pages_blocked(game, player, number):
@@ -1343,10 +1383,12 @@ def _use_book_card(game: Game, batch: list[dict], player: int, command: dict) ->
         handler = reg.EVENT.get(number)
         if handler is None:
             raise IllegalCommand("event.not_implemented", f"{number} 尚未實作")
+        if turns_book_back(f"{number}:event") and turn_back_effects_blocked(game):
+            raise IllegalCommand("event.turn_back_blocked", "戰鬥階段中不能使用回翻魔書的效果(M-086)")
         condition = reg.EVENT_CONDITION.get(number)
         if condition and not condition(game, player):
             raise IllegalCommand("event.condition", "不符合此事件卡的使用條件")
-        cost = event_cost(game, player, card) + (any_page.data.get("cost_delta", 0) if any_page else 0)
+        cost = event_cost(game, player, card, any_page.data.get("cost_delta", 0) if any_page else 0)
         if st.players[player].mp < cost:
             raise IllegalCommand("event.mp", "MP 不足")
         if any_page:
@@ -2086,6 +2128,8 @@ def _declare_attack(game: Game, batch: list[dict], player: int, command: dict) -
         raise IllegalCommand("attack.not_turn_player", "只有回合玩家能攻擊")
     if restricted(game, player, NO_ATTACK):
         raise IllegalCommand("attack.restricted", "本回合不能攻擊")
+    if restricted(game, player, ATTACK_ONCE) and st.players[player].attacks_this_turn >= 1:
+        raise IllegalCommand("attack.limit", "本回合不能再攻擊(M-093)")
     if command.get("mode") == "mamodo":
         slot, _spec = _validate_mamodo_attack(game, player, command.get("slot_uid"))
         st.interrupted_attack = None
@@ -2364,6 +2408,7 @@ def _begin_battle(game: Game, batch: list[dict], bi: dict, a: AttackStart) -> No
     battle.data.update(a.data)
     st.battle = battle
     _arm_next_battle_standbys(game)
+    st.players[attacker].attacks_this_turn += 1          # M-093
     game.emit(batch, "battle_started", attacker=attacker, **a.started)
     for kind, applies, apply in BATTLE_START_STANDBYS:
         for sb in _consume_standby(game, kind, lambda s, applies=applies: s.owner == attacker and applies(s, a)):
@@ -3280,7 +3325,11 @@ def _special_jammer_use(game: Game, batch: list[dict], offer: dict, number: str,
     # M-065:擲硬幣;快照放在 game.jammer_coin,擲硬幣子階段的消耗記在 journal,還原後補回
     from .effects.primitives import flip_coins
     game.jammer_coin = offer
-    flip_coins(game, batch, player, 1, number, "jammer_coin", data={"journal": []})
+    # 正面時會還原到對手行動之前:干擾自己付的 MP 與使用次數記在 journal,還原後補回(M-090 要付 MP 2)
+    journal = [["mp", player, -spec["mp_cost"]]] if spec["mp_cost"] else []
+    if spec["per_turn"] is not None:
+        journal.append(["used", player, jammer_key(number, zone)])
+    flip_coins(game, batch, player, 1, number, "jammer_coin", data={"journal": journal})
 
 
 def _jammer_coin_resolver(game: Game, batch: list[dict], results, data) -> None:
@@ -3594,6 +3643,7 @@ def _apply_damage_item(game: Game, batch: list[dict], item: dict, ctx: dict) -> 
     if item["kind"] == "book":
         ps = st.players[player]
         ps.pos += 2 * item["amount"]
+        ps.book_damage_this_turn += item["amount"]        # Ex-076
         ctx["dealt"] = True
         _note_damage_dealt(game, ctx, player)
         game.emit(batch, "damage_dealt", target="book", player=player,
@@ -4078,6 +4128,8 @@ def _continue_end_phase(game: Game, batch: list[dict], stage: int) -> None:
         p.negated_this_turn.clear()
         p.dealt_damage_this_turn = False
         p.mp_reduced_by_opponent = 0
+        p.attacks_this_turn = 0
+        p.book_damage_this_turn = 0
         p.pages_turned_by_opponent = 0
         p.start_phase_mp_total = 0
         p.discarded_this_turn.clear()

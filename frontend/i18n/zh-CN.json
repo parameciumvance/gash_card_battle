@@ -1055,5 +1055,9 @@
   "choice.title.pick_mp_amount": "选择要减少的 MP",
   "choice.title.pick_own_partner": "选择自己的搭档卡",
   "choice.mp_amount": "减少 {n}",
-  "choice.heal_all_injured_both": "双方场上的负伤魔物全部回复健康"
+  "choice.heal_all_injured_both": "双方场上的负伤魔物全部回复健康",
+  "error.ability.turn_back_blocked": "战斗阶段中不能使用回翻魔书的效果",
+  "error.event.turn_back_blocked": "战斗阶段中不能使用回翻魔书的效果",
+  "error.attack.limit": "本回合不能再攻击",
+  "effect.restriction.attack_once": "{target} 本回合最多攻击 1 次"
 }

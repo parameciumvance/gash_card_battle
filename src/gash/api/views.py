@@ -193,11 +193,8 @@ def _any_page_spells(game: Game, p: int) -> list[dict]:
         card = game.db[ps.card_at(page)]
         entry = {"page": page, "card": card.number}
         if card.type == "event":
-            cost, items = event_cost_breakdown(game, p, card)
-            delta = sb.data.get("cost_delta", 0)
-            if delta:
-                items = items + [{"kind": "any_page_cost", "source": sb.source, "amount": delta}]
-            entry.update(cost=cost + delta, cost_breakdown=items, condition_ok=_condition_ok(game, p, card))
+            cost, items = event_cost_breakdown(game, p, card, sb.data.get("cost_delta", 0), sb.source)
+            entry.update(cost=cost, cost_breakdown=items, condition_ok=_condition_ok(game, p, card))
         else:
             entry["cost"], entry["cost_breakdown"] = spell_cost_breakdown(game, p, page, card)
             entry["users"] = _spell_users(game, p, page, card)

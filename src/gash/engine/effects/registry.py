@@ -207,6 +207,10 @@ COIN_SET_HEADS_USER: dict[str, str] = {}    # 改成正面只適用於這個家�
 FAMILY_ATTR_SPELLS: dict[str, tuple[str, str, int]] = {}  # 自己的這個家族能用所有該屬性的戰術,本来のコスト增減(P-052)
 BLOCK_OPPONENT_BOOK_DAMAGE: set[str] = set()  # 對手不能用自己場上卡「傷害對手魔書」的效果(含攻擊)(P-053)
 BLOCK_OPPONENT_COIN_CHANGE: set[str] = set()  # 對手不能用重擲、改成正面 / 反面的效果(Ex-084)
+BLOCK_TURN_BACK_EFFECTS: set[str] = set()   # 戰鬥階段中雙方不能使用回翻魔書的效果(M-086)
+MP_ZERO_BONUS: dict[str, int] = {}          # 自己的效果使對手 MP 從 1 以上變 0 時,自己 MP 增加(M-094)
+OPPONENT_FREE_EVENT_COST: dict[str, int] = {}  # 對手以費用 0 使用的事件卡費用變成此值(M-098)
+FREE_EVENTS_AT_ZERO_MP: dict[str, int] = {}    # 自己 MP 0 時,費用此值以下的事件卡費用 0(M-101)
 
 # pending choice 的解決器: key -> fn(game, batch, choice_value, data)
 CHOICE_RESOLVERS: dict[str, Callable] = {}
@@ -414,7 +418,8 @@ PASSIVE_TABLES = ("START_PHASE", "END_PHASE", "STATIC_POWER", "STATIC_SPELL_POWE
                   "OPPONENT_EVENT_COST", "REVEAL_OPPONENT_PAGES", "BLOCK_DISCARD_RETURN", "START_PHASE_MP_CAP", "UNSELECTABLE", "LOCK_AFTER_OWN_SPELL", "LAST_PAGE_LOCK",
                   "BLOCK_DISCARDED_NAMES", "BOOK_HIDDEN", "BLOCK_OWN_MAMODO_DISCARD", "BLOCK_TURN_BACK", "BLOCK_EFFECT_PAGE_TURN", "OUTSIDE_PAGE_LOCK", "ATTACK_LOST_MP", "COIN_THROWN_MP", "PARTNER_DISCARD_GUARD", "BATTLE_PHASE_MP_LOCK",
                   "BLOCK_OPPONENT_FAMILY", "OPPONENT_EVENT_LOCK", "FAMILY_ATTR_SPELLS", "BLOCK_OPPONENT_BOOK_DAMAGE",
-                  "BLOCK_OPPONENT_COIN_CHANGE")
+                  "BLOCK_OPPONENT_COIN_CHANGE", "BLOCK_TURN_BACK_EFFECTS", "MP_ZERO_BONUS", "OPPONENT_FREE_EVENT_COST",
+                  "FREE_EVENTS_AT_ZERO_MP")
 
 
 def has_passive(number: str | None) -> bool:
@@ -667,6 +672,26 @@ def block_opponent_book_damage(number: str):
 def block_opponent_coin_change(number: str):
     """「このカードが場にある→」相手は、投げたコインをふりなおす / オモテにする / ウラにする効果を使えない(Ex-084)。"""
     BLOCK_OPPONENT_COIN_CHANGE.add(number)
+
+
+def block_turn_back_effects(number: str):
+    """「このカードが場にある→」バトルフェイズ中、自分も相手も、魔本をもどす効果を使えない(M-086)。"""
+    BLOCK_TURN_BACK_EFFECTS.add(number)
+
+
+def mp_zero_bonus(number: str, amount: int):
+    """「このカードが場にある→」自分が使ったカードの効果で、相手のMPが1以上から0になったとき、自分のMPをふやす(M-094)。"""
+    MP_ZERO_BONUS[number] = amount
+
+
+def opponent_free_event_cost(number: str, cost: int):
+    """「このカードが場にある→」相手がコスト0で使うイベントカードのコストは cost になる(M-098)。"""
+    OPPONENT_FREE_EVENT_COST[number] = cost
+
+
+def free_events_at_zero_mp(number: str, max_cost: int):
+    """「このカードが場にある→」自分のMPが0のとき、コスト max_cost までのイベントカードをコスト0で使える(M-101)。"""
+    FREE_EVENTS_AT_ZERO_MP[number] = max_cost
 
 
 def block_turn_back(number: str):
