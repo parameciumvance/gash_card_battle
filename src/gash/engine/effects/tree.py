@@ -3802,15 +3802,19 @@ class FieldPassiveNonMamodoCards:
 
 @dataclass(frozen=True)
 class DiscardChosenFieldCard(Effect):
-    """把 target 綁定的場上卡("{玩家}:{zone}:{uid}",搭檔或獨立卡區)棄掉(P-047)。"""
+    """把 target 綁定的場上卡("{玩家}:{zone}:{uid}",魔物 / 搭檔 / 獨立卡區)棄掉(P-047、M-087)。"""
     target: Ref = Ref("choice")
 
     def run(self, rt, ctx, path):
-        from ..engine import discard_attached_partner, discard_field_card
+        from ..engine import _discard_slot, discard_attached_partner, discard_field_card
         game = rt.game
         p, zone, uid = ctx[self.target.name].split(":")
         p, uid = int(p), int(uid)
-        if zone == "partner":
+        if zone == "mamodo":                       # M-087:整疊連同搭檔棄掉
+            slot = game.state.slot_by_uid(p, uid)
+            if slot is not None:
+                _discard_slot(game, rt.batch, p, slot, reason=ctx["source"])
+        elif zone == "partner":
             slot = game.state.slot_by_uid(p, uid)
             if slot is not None and slot.partner:
                 discard_attached_partner(game, rt.batch, p, slot, reason=ctx["source"])
@@ -5458,3 +5462,79 @@ class OwnBookDamageAtLeast:
 
     def __call__(self, game, player, slot=None) -> bool:
         return game.state.players[player].book_damage_this_turn >= self.amount
+
+
+# ================================================================ 第 5 賽季魔物 C1 後半(season5-mamodo-c1b)
+
+def opponent_field_card_count(game, player) -> int:
+    """對手場上的卡的張數(M-087「相手の場のカード」):疊放的卡一張一張數,搭檔與獨立卡區的卡各 1 張;
+    石版状態的魔物不數(規則書「魔物の数を数えるときは、石版状態の魔物の数は数えません」),牠的搭檔照數。"""
+    ps = game.state.players[1 - player]
+    return (sum((0 if s.petrified else len(s.stack)) + (1 if s.partner else 0) for s in ps.slots)
+            + len(ps.field_cards))
+
+
+@dataclass(frozen=True)
+class OpponentFieldCardsAtLeast:
+    count: int = 6
+
+    def __call__(self, game, player, slot=None) -> bool:
+        return opponent_field_card_count(game, player) >= self.count
+
+
+@dataclass(frozen=True)
+class OpponentDiscardableFieldCards:
+    """M-087 可選來棄掉的對手場上的卡:可被選的魔物(石版状態的除外)、搭檔(受「相手の効果では捨て札にならない」
+    保護的除外)、獨立卡區的卡。選項值為 "{玩家}:{zone}:{uid}",附位置供前端在盤面點選。"""
+
+    def options(self, game, ctx) -> list[dict]:
+        player = ctx["player"]
+        opp = 1 - player
+        ps = game.state.players[opp]
+        selectable = {s.uid for s in selectable_opponent_slots(game, player, discard=True)}
+        out = []
+        for s in ps.slots:
+            if s.uid in selectable and not s.petrified:
+                out.append({"value": f"{opp}:mamodo:{s.uid}", "card": s.top, "zone": "slot", "player": opp,
+                            "slot": s.uid})
+            if s.partner and not partner_discard_guarded(game, opp, s):
+                out.append({"value": f"{opp}:partner:{s.uid}", "card": s.partner, "zone": "slot", "player": opp,
+                            "slot": s.uid})
+        for fc in ps.field_cards:
+            out.append({"value": f"{opp}:field:{fc.uid}", "card": fc.card, "zone": "field", "player": opp,
+                        "uid": fc.uid})
+        return out
+
+    def validate(self, game, ctx, value) -> None:
+        from ..engine import IllegalCommand
+        if value not in {o["value"] for o in self.options(game, ctx)}:
+            raise IllegalCommand("choose.invalid", "須選擇對手場上可棄掉的卡")
+
+
+@dataclass(frozen=True)
+class AddPowerToOpponentSide(Effect):
+    """對手全部魔物魔力 +amount(負值為減),之後放出的也算(power_all;《見はり》)。
+    與 AddPowerToAllOpponentMamodo(S-033,只給使用當時在場的魔物)不同。"""
+    amount: int = 0
+    duration: str = DUR_TURN
+
+    def run(self, rt, ctx, path):
+        add_modifier(rt.game, rt.batch, kind="power_all", source=ctx["source"], owner=ctx["player"],
+                     duration=self.duration, target_player=1 - ctx["player"], amount=self.amount)
+        return True
+
+
+@dataclass(frozen=True)
+class DamageOpponentMamodoWithPowerZero(Effect):
+    """《見はり》「相手の、魔力0の魔物すべてを選び、その魔物にダメージをあたえる」:使用當下魔力 0、可被選的對手魔物
+    各受 1 次傷害(可保護,多項時受方決定順序)。"""
+
+    def run(self, rt, ctx, path):
+        from ..engine import _start_damage, slot_power
+        game, player = rt.game, ctx["player"]
+        items = [{"kind": "slot", "player": 1 - player, "slot_uid": s.uid, "amount": 1}
+                 for s in selectable_opponent_slots(game, player) if slot_power(game, 1 - player, s) == 0]
+        if items:
+            _start_damage(game, rt.batch, items, {"cause": "effect", "source": ctx["source"], "source_player": player,
+                                                  "amount": 1})
+        return True
