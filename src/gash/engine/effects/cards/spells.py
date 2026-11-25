@@ -631,7 +631,7 @@ reg.spell_rider("S-134", on_declare=When(
     ),
 ), fixed_total={"attack": 7000, "defense": 7000})
 
-# 比照 S-086:「自分の魔本の好きなページから」重疊在(非疊放型的)ウマゴン上
+# 比照 S-086:「自分の魔本の好きなページから」重疊在ウマゴン上(頂層是其他型態也可以)
 reg.spell_nonbattle("S-135", when=CanStackFromBook("M-074"), effect=Choose(
     OwnBookCopiesOf("M-074"), bind="page", prompt="pick_mamodo_in_own_book",
     then=StackFromBookOnto(),
@@ -860,6 +860,12 @@ reg.spell_rider("S-172", on_declare=When(
 reg.spell_rider("S-173", damage_bonus=PartnerCardsInOpponentDiscard())
 
 reg.spell_rider("S-174", damage_bonus=DamageByAttackTotalTiers(tiers=((6000, 2), (8000, 3), (10000, 4))))
+
+# 比照 S-086:「自分の魔本の好きなページから」重疊在自己的グリサ上
+reg.spell_nonbattle("S-175", when=CanStackFromBook("M-102"), effect=Choose(
+    OwnBookCopiesOf("M-102"), bind="page", prompt="pick_mamodo_in_own_book",
+    then=StackFromBookOnto(),
+))
 
 reg.spell_rider("S-176", on_declare=When(
     SideIs("attack"),

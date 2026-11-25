@@ -13,6 +13,8 @@ ON_PLAY: dict[str, Callable] = {}
 
 # fn(game, batch, player, slot) — 該卡被棄掉時(M-009)
 ON_DISCARD: dict[str, Callable] = {}
+# 「このカードが捨て札になるとき、下の…を場に残す」的常駐效果(M-097):留下下層後執行的效果
+KEEP_UNDER_ON_DISCARD: dict[str, Callable] = {}
 
 # fn(game, player, slot) -> int — 常在魔力加成(此卡在場上)
 STATIC_POWER: dict[str, Callable] = {}
@@ -192,6 +194,7 @@ OPPONENT_EVENT_COST: dict[str, int] = {}
 REVEAL_OPPONENT_PAGES: set[str] = set()
 BLOCK_DISCARD_RETURN: set[str] = set()      # 對手不能把棄牌區的卡放回場上或魔書(M-085)
 START_PHASE_MP_CAP: dict[str, int] = {}     # 對手在對手的開始階段增加的 MP 合計上限(M-076)
+MP_CAP: dict[str, int] = {}                 # 雙方的 MP 不會超過的上限(M-102)
 UNSELECTABLE: dict[str, dict] = {}          # 雙方都不能選這隻魔物(M-075;Ex-099 alone)
 LOCK_AFTER_OWN_SPELL: set[str] = set()      # 使用這隻魔物的戰術後,下一回合它的魔物效果不能用(M-075)
 LAST_PAGE_LOCK: set[str] = set()            # 持有者魔書在最後一頁時,對手不能用事件卡與搭檔效果(Ex-051)
@@ -237,6 +240,12 @@ def on_play(number: str, *, effect=None):
 
 def on_discard(number: str, *, effect=None):
     return _slot_hook(ON_DISCARD, number, "on_discard", effect)
+
+
+def keep_under_on_discard(number: str, *, effect):
+    """「このカードが場にある→このカードが捨て札になるとき、下の…を場に残す。そうしたなら…」(M-097):
+    疊放頂層的 number 被棄掉時只棄它、留下下層,再執行 effect;被「使えない」擋下時照一般規則整疊棄掉。"""
+    return _slot_hook(KEEP_UNDER_ON_DISCARD, number, "keep_under_on_discard", effect)
 
 
 def start_phase(number: str, *, effect=None):
@@ -419,7 +428,7 @@ PASSIVE_TABLES = ("START_PHASE", "END_PHASE", "STATIC_POWER", "STATIC_SPELL_POWE
                   "BLOCK_DISCARDED_NAMES", "BOOK_HIDDEN", "BLOCK_OWN_MAMODO_DISCARD", "BLOCK_TURN_BACK", "BLOCK_EFFECT_PAGE_TURN", "OUTSIDE_PAGE_LOCK", "ATTACK_LOST_MP", "COIN_THROWN_MP", "PARTNER_DISCARD_GUARD", "BATTLE_PHASE_MP_LOCK",
                   "BLOCK_OPPONENT_FAMILY", "OPPONENT_EVENT_LOCK", "FAMILY_ATTR_SPELLS", "BLOCK_OPPONENT_BOOK_DAMAGE",
                   "BLOCK_OPPONENT_COIN_CHANGE", "BLOCK_TURN_BACK_EFFECTS", "MP_ZERO_BONUS", "OPPONENT_FREE_EVENT_COST",
-                  "FREE_EVENTS_AT_ZERO_MP")
+                  "FREE_EVENTS_AT_ZERO_MP", "KEEP_UNDER_ON_DISCARD", "MP_CAP")
 
 
 def has_passive(number: str | None) -> bool:
@@ -708,6 +717,11 @@ def outside_page_lock(number: str):
     """「このカードが場にある→」相手は、相手自身の魔本の今のページ以外のページのカードを使う効果を使えず、
     相手自身の魔本の今のページ以外のページのカードを場に出したり、捨て札にしたり、ページを移動させることができない(Ex-060)。"""
     OUTSIDE_PAGE_LOCK.add(number)
+
+
+def mp_cap(number: str, cap: int):
+    """「このカードが場にある→自分も相手も、MPが cap より上にならない」(M-102)。"""
+    MP_CAP[number] = cap
 
 
 def start_phase_mp_cap(number: str, cap: int):

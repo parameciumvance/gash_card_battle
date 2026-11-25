@@ -7,6 +7,7 @@ from ...state import (
 )
 from .. import registry as reg
 from ..tree import (
+    SetBothMp, TurnPagesBack,
     OwnAttackOngoing, OwnBookDamageAtLeast, RefundAttackCost, own_mp_reduced_by_opponent, DeferOnOpponentTurnBack,
     DamageOpponentBook, RestrictBothPlayers,
     AddPowerToOpponentSide, DamageOpponentMamodoWithPowerZero, OpponentDiscardableFieldCards,
@@ -57,14 +58,14 @@ reg.activated("M-005", mode="mp", mp_cost=2, timing="battle",
 
 reg.on_play("M-006", effect=RestrictOpponent(flag=NO_SPELLS, duration=DUR_TURN))
 reg.on_play("M-007", effect=TurnPagesForward(leaves=1, target="opponent"))
-reg.stack_on("M-007", base=("M-006",))
+reg.stack_on("M-007", family="ゴフレ")   # 「自分の『ゴフレ』に重ねる」:依名稱
 
 reg.activated("M-008", mode="declare", timing="nonbattle",
               effect=ScheduleNextSpellBonus(mamodo="スギナ", power_delta=-1000, cost_delta=-1, optional=True))
 
 reg.on_discard("M-009", effect=GainMp(amount=4))
 
-reg.stack_on("M-010", base=("M-009",))
+reg.stack_on("M-010", family="コルル")   # 「自分の『コルル』に重ねる」:依名稱(M-064、M-096 也可以)
 reg.activated("M-010", mode="mp", mp_cost=1, timing="battle", condition=OwnSideInBattle("defense"),
               effect=AddPower(amount=1000, duration=DUR_BATTLE, target=Ref("self_slot")))
 
@@ -406,6 +407,10 @@ reg.mp_zero_bonus("M-094", 2)
 # 「攻撃のコストとしてへらしていた自分のMPはもどってくる」:退費(同 E-052),含追加費用
 reg.activated("M-096", mode="mp", mp_cost=1, timing="battle", condition=OwnAttackOngoing(),
               effect=Sequence(steps=(NegateAttack(), RefundAttackCost())))
+reg.stack_on("M-097", family="コルル")
+# 被棄掉時只棄這張、留下下層コルル(狀態與搭檔不變),再回翻自己魔書 1 張;回翻被擋時コルル照樣留下
+reg.keep_under_on_discard("M-097", effect=TurnPagesBack(leaves=1))
+
 reg.opponent_free_event_cost("M-098", 2)
 # 「相手が相手の魔本をもどしたとき」:對手實際回翻對手自己的魔書時,排到對手的效果解決之後(同 P-041)
 reg.trigger("M-099", "pages_turned", effect=DeferOnOpponentTurnBack())
@@ -417,6 +422,12 @@ reg.activated("M-100", mode="declare", timing="nonbattle", condition=own_mp_redu
 ))
 # 「自分のMPが0のとき」:費用 1 以下(含其他調整後)的事件卡費用 0;MP 0 本來就付不起,不提供「不用」
 reg.free_events_at_zero_mp("M-101", 1)
+
+reg.stack_on("M-102", family="グリサ", spell_only=True)
+# 雙方 MP 6 以上降為 5(對手的部分算「MPをへらす」,比照 Ex-048);在場時雙方 MP 不會因增加或退費超過 5,
+# 已超過 5 時維持原值
+reg.on_play("M-102", effect=SetBothMp(value=5, lower_only=True))
+reg.mp_cap("M-102", 5)
 # 「自分のバトルフェイズに」:自己的回合、不在戰鬥中;魔書在最後一頁;傷害可保護,受 P-053 擋
 reg.activated("M-106", mode="mp", mp_cost=1, timing="nonbattle", own_turn=True, condition=OwnBookAtLastPage(),
               effect=DamageOpponentBook(amount=5))

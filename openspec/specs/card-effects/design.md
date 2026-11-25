@@ -151,7 +151,7 @@ E-013 / S-057 仍以「擁有者攻擊時消耗」實作:兩張只能在自己�
 ### 第 4 批的機制
 
 - 家族與名稱:`primitives.family` / `mamodo_name` 取代 `game.db[slot.top].related_mamodo` / `name_ja` 的魔物身分判斷;`reg.TREATED_AS`(M-047「『ガッシュ・ベル』としてあつかう」)讓戰術使用者、搭檔對應、同名限制、家族限定效果都把它當ガッシュ・ベル。
-- 疊放:`reg.stack_on(..., family=)` 依家族疊放(疊在該家族的魔物上,頂層是其他型態也可以;頂層卡名完全相同時不能疊,stack-by-name);`can_stack_on` / `stack_base` 是唯一的判斷。`_detach_top` 只棄上層,M-027 的任何離場、M-046 的 1 行動、M-047 的定時離場共用。M-047 的 `scheduled_detach` 持續效果(`data["turn"]`)在該回合結束階段一開始處理,不經「不會被棄掉」的檢查。
+- 疊放:`reg.stack_on(..., family=)` 依家族疊放(疊在該家族的魔物上,頂層是其他型態也可以;頂層卡名完全相同時不能疊,stack-by-name;M-007、M-010 也依名稱,season5-mamodo-forms);`can_stack_on` / `stack_base` 是唯一的判斷。`_detach_top` 只棄上層,M-027 的任何離場、M-046 的 1 行動、M-047 的定時離場共用。M-047 的 `scheduled_detach` 持續效果(`data["turn"]`)在該回合結束階段一開始處理,不經「不會被棄掉」的檢查。
 - ジャマー:`reg.jammer(on="mamodo_effect" | "event", discard_self=)`。事件卡使用前存快照,解決後 `_queue_jammer(on="event")`;無效化本身是魔物的效果,連鎖只看 `mamodo_effect` 的ジャマー(對手的 M-026)。`discard_self` 的費用在還原之後支付,不會被還原回場上。
 - 擲硬幣子階段中擲幣者的選項:`_flipper_options` 合併 M-012 的 `reflip` 與 M-034 的 `set_heads`(值 `"heads:i"`,欄位 `coin`;不用 `index`,因為 NPC 與逾時代打以 `index` 當選項值)。
 - MP:`mp_guarded` 加入戰鬥階段的 P-020;`gain_mp(by=)` 標出造成增加的效果擁有者,`by == player` 且 P-020 生效時不增加(`mp_gain_prevented`)。
@@ -672,6 +672,29 @@ E-013 / S-057 仍以「擁有者攻擊時消耗」實作:兩張只能在自己�
 
 **依據:**
 - atwiki pages/132「変身する魔物」Q2、Q3、Q5;pages/2078「同名のカード」
+- 使用者確認(2026-11-25)
+
+**確認狀態:** `Confirmed`
+
+### 第 5 賽季變身魔物的解讀(season5-mamodo-forms)
+
+**相關規格:** `card-effects` › 需求「第 5 賽季的變身魔物」「依家族疊放只看名字」;`game-engine` › 需求「MP 增加的限制」
+
+**決定:**
+- M-097:被棄掉時不論原因都觸發,包括傷害、對手的效果,以及 E-057 這類只棄上層的效果。下層コルル以原狀態留下,再回翻 1 張;回翻被 M-086 等擋下時,コルル照樣留下。被「使えない」擋下時整疊棄掉。
+- M-102 出場時的「5にする」比照 Ex-048:減少的一方算「MPをへらす」。
+- M-102 的上限也適用於退回的費用;已超過 5 時維持原值,只是不能再增加。
+- M-007、M-010 依效果文的名稱疊放(M-010 可疊在 M-064、M-096 上),取代原本依卡號的實作。
+- 實作備註:`reg.keep_under_on_discard`(`_discard_slot` / `_detach_top`)、`reg.mp_cap`(`engine.mp_cap`,`_allowed_mp_gain` 與 `refund_mp` 共用)、`StackFromBookOnto` 補上 `run_on_play`。
+
+**理由:**
+- M-097 是「このカードが場にある→」的效果(官方規則書第 42 頁),與 M-027 框內的規則不同。
+- 「そうしたなら」承接的是「コルル留下」,回翻失敗不影響前半。
+- M-102 的上限寫「5より上にならない」,看的是結果;只有出場時寫「5にする」,所以不往下調。
+- M-007 / M-010 的效果文寫「自分の『ゴフレ』/『コルル』に重ねる」。
+
+**依據:**
+- M-097、M-102、S-175、M-007、M-010 日文效果文;atwiki 卡頁 pages/1521、1516、1542(解說:M-097 沒有每回合 1 次的限制,可以配合 E-061 反覆使用)
 - 使用者確認(2026-11-25)
 
 **確認狀態:** `Confirmed`

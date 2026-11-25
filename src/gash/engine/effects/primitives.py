@@ -415,11 +415,14 @@ def selectable_opponent_slots(game, chooser, *, discard: bool = False) -> list:
 
 def empties_own_field(game, player, slot) -> bool:
     """棄掉 slot 會讓 player 自己場上變成 0 體(game-engine「不能自己讓場上變成 0 體」):它是唯一的魔物槽
-    (石版状態也算在場上),且不是棄掉時留下下層卡的疊放頂層(M-027)。"""
+    (石版状態也算在場上),且不是棄掉時留下下層卡的疊放頂層(M-027;M-097 的效果沒被擋下時)。"""
+    from ..engine import card_effect_blocked
     slots = game.state.players[player].slots
     if len(slots) != 1 or slots[0] is not slot:
         return False
-    return not (len(slot.stack) > 1 and slot.top in reg.DETACH_KEEP_UNDER)
+    keeps = slot.top in reg.DETACH_KEEP_UNDER or (
+        slot.top in reg.KEEP_UNDER_ON_DISCARD and not card_effect_blocked(game, player, slot, slot.top))
+    return not (len(slot.stack) > 1 and keeps)
 
 
 def selectable_own_slots(game, player, *, discard: bool = False) -> list:
