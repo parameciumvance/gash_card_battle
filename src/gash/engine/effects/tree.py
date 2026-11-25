@@ -1000,7 +1000,7 @@ class DeployableMamodoInOwnBook:
         if self.pair:
             if len(game.state.players[ctx["player"]].slots) + 2 > MAX_FIELD_MAMODO:
                 return []
-            names = {t["value"]: game.db[t["card"]].name_ja for t in targets}
+            names = {t["value"]: game.db[t["card"]].related_mamodo for t in targets}   # ( ) 內不同也算同名
             targets = [t for t in targets
                        if any(o["value"] != t["value"] and names[o["value"]] != names[t["value"]] for o in targets)]
         return targets

@@ -445,7 +445,7 @@ def rule_spell_compat(number: str, *, check):
 
 def stack_on(number: str, *, base=(), family: str | None = None, spell_only: bool = False,
              detach_keep_under: bool = False):
-    """number 為疊放魔物,可疊在 base(卡號組)或 family(家族名,非疊放型的該家族魔物)上;
+    """number 為疊放魔物,可疊在 base(卡號組)或 family(家族名;頂層是其他型態也可以,卡名完全相同除外)上;
     spell_only=只能經卡片效果疊放;detach_keep_under=單獨入墓時下層保留(發出 stack_detached)。"""
     if number in STACK_ON:
         raise ValueError(f"{number} 的 stack_on 已登記")

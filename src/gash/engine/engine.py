@@ -831,10 +831,15 @@ def mamodo_in_play_count(game: Game, player: int) -> int:
 
 
 def same_name_copies(game: Game, player: int, card: CardDef) -> int:
-    """場上與 card 同名的魔物(視為另一魔物的卡依其視為的名稱,M-047)或搭檔數。"""
+    """場上與 card 同名的魔物(視為另一魔物的卡依其視為的名稱,M-047)或搭檔數。魔物以去掉 ( ) 的名稱(家族)比對,
+    ( ) 內不同也算同名(game-engine「場上卡片的放出與上限」);場上有 ( ) 內不同的同名魔物時,同名上限的例外
+    (M-024)不適用,回傳值至少為 card 的上限。"""
     slots = game.state.players[player].slots
     if card.type == MAMODO:
-        return sum(1 for s in slots if mamodo_name(game, s) == card.name_ja)
+        same = [s for s in slots if family(game, s) == card.related_mamodo]
+        if any(mamodo_name(game, s) != card.name_ja for s in same):
+            return max(len(same), reg.MAX_COPIES.get(card.number, 1))
+        return len(same)
     return sum(1 for s in slots if s.partner and game.db[s.partner].name_ja == card.name_ja)
 
 
