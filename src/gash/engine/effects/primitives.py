@@ -32,11 +32,14 @@ def mamodo_name(game, slot) -> str:
 
 
 def can_stack_on(game, number, slot) -> bool:
-    """疊放魔物 number 可疊在 slot 上:卡號相符,或家族相符且 slot 頂層不是疊放型魔物(M-047)。"""
+    """疊放魔物 number 可疊在 slot 上:卡號相符,或家族相符(頂層是其他型態也可以);
+    頂層與 number 卡名完全相同時不能疊(card-effects「依家族疊放只看名字」)。"""
+    if game.db[slot.top].name_ja == game.db[number].name_ja:
+        return False
     if slot.top in reg.STACK_ON.get(number, ()):
         return True
     fam = reg.STACK_ON_FAMILY.get(number)
-    return fam is not None and slot.top not in reg.STACK_ON and family(game, slot) == fam
+    return fam is not None and family(game, slot) == fam
 
 
 def stack_base(game, player, number):
