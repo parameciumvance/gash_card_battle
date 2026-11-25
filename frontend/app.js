@@ -4396,7 +4396,11 @@ function logLine(ev) {
         ? t("log.restrictions_removed", { ...P, cards: ev.sources.map((n) => t("ui.quoted_card", { card: cname(n) })).join(t("ui.sep.list")) })
         : t("log.restrictions_removed_none", P);
     case "mp_reduction_prevented": return t("log.mp_reduction_prevented", { ...P, source: cname(ev.source) || ev.source });
-    case "mp_gain_prevented": return t("log.mp_gain_prevented", { ...P, source: cname(ev.source) || ev.source });
+    case "mp_gain_prevented": {
+      // why:no_gain(P-044)/ start_cap(M-076)/ cap(M-102);沒有 why 的是 P-020(source 為想增加 MP 的效果)
+      const key = { no_gain: "log.mp_gain_blocked", start_cap: "log.mp_gain_start_capped", cap: "log.mp_gain_capped" }[ev.why];
+      return t(key || "log.mp_gain_prevented", { ...P, source: cname(ev.source) || ev.source, cap: ev.cap });
+    }
     case "opp_mp_reduction_restricted": return t("log.opp_mp_reduction_restricted", { ...P, source: cname(ev.source) || ev.source });
     case "mp_changed":
       return ev.delta >= 0 ? t("log.mp_changed_gain", { ...P, delta: ev.delta, mp: ev.mp })

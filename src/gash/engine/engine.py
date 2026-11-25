@@ -797,6 +797,25 @@ def gain_mp(game: Game, batch: list[dict], player: int, amount: int, reason: str
     game.emit(batch, "mp_changed", player=player, delta=amount, mp=ps.mp, reason=reason)
 
 
+def mp_cap(game: Game) -> tuple[int, str] | None:
+    """雙方場上生效中的 MP 上限(M-102)中最小的 (上限, 來源卡);沒有時 None。"""
+    caps = [(cap, s.top) for p in (0, 1) for s in game.state.players[p].slots
+            if (cap := reg.MP_CAP.get(s.top)) is not None and not card_effect_blocked(game, p, s, s.top)]
+    return min(caps) if caps else None
+
+
+def refund_mp(game: Game, batch: list[dict], player: int, amount: int) -> None:
+    """退回費用(E-052、M-096 等):不是效果使 MP 增加(P-044 擋不住、不計紀錄),但不超過 M-102 的上限。"""
+    ps = game.state.players[player]
+    cap = mp_cap(game)
+    if cap is not None:
+        amount = min(amount, max(0, cap[0] - ps.mp))
+    if amount <= 0:
+        return
+    ps.mp += amount
+    game.emit(batch, "mp_changed", player=player, delta=amount, mp=ps.mp, reason=REFUND_REASON)
+
+
 def _allowed_mp_gain(game: Game, batch: list[dict], player: int, amount: int) -> int:
     """game-engine「MP 增加的限制」:P-044「MPをふやせない」擋下全部;M-076 使對手開始階段增加的合計不超過上限。
     回傳實際可增加的量(擋下的部分發 mp_gain_prevented),並累計開始階段增加的 MP。"""
@@ -806,15 +825,22 @@ def _allowed_mp_gain(game: Game, batch: list[dict], player: int, amount: int) ->
     ps = st.players[player]
     blocker = next((m.source for m in _restrictions(game, player) if m.flag == NO_MP_GAIN), None)
     allowed = 0 if blocker else amount
+    why, cap_value = "no_gain", None   # 紀錄文字依擋下的原因(P-044 / M-076 / M-102)
     if allowed and st.phase == START and player == st.turn_player:
         caps = [(cap, s.top) for s in st.players[1 - player].slots
                 if (cap := reg.START_PHASE_MP_CAP.get(s.top)) is not None
                 and not card_effect_blocked(game, 1 - player, s, s.top)]
         if caps:
-            cap, blocker = min(caps)
-            allowed = min(allowed, max(0, cap - ps.start_phase_mp_total))
+            cap, start_blocker = min(caps)
+            limited = min(allowed, max(0, cap - ps.start_phase_mp_total))
+            if limited < allowed:
+                allowed, blocker, why, cap_value = limited, start_blocker, "start_cap", cap
+    if allowed and (limit := mp_cap(game)) is not None and ps.mp + allowed > limit[0]:
+        allowed = max(0, limit[0] - ps.mp)
+        (cap_value, blocker), why = limit, "cap"
     if allowed < amount:
-        game.emit(batch, "mp_gain_prevented", player=player, source=blocker)
+        game.emit(batch, "mp_gain_prevented", player=player, source=blocker, why=why,
+                  **({"cap": cap_value} if cap_value is not None else {}))
     if st.phase == START and player == st.turn_player:
         ps.start_phase_mp_total += allowed
     return allowed
@@ -1611,8 +1637,7 @@ def undo_negated_effect(game: Game, batch: list[dict], player: int, rec_id) -> N
         return
     ps.negated_this_turn.remove(rec)
     if rec["mp"]:
-        ps.mp += rec["mp"]
-        game.emit(batch, "mp_changed", player=player, delta=rec["mp"], mp=ps.mp, reason=REFUND_REASON)
+        refund_mp(game, batch, player, rec["mp"])
     returned = [card for r in rec["returns"] for card in _return_cost_card(game, player, r)]
     undo = rec["undo"]
     if undo.get("events"):
@@ -3717,8 +3742,9 @@ def _discard_slot(game: Game, batch: list[dict], player: int, slot: MamodoSlot, 
     ps = st.players[player]
     if slot not in ps.slots:
         return
-    # 疊放頂層單獨入墓、下層保留(M-027 裝甲)
-    if len(slot.stack) > 1 and slot.top in reg.DETACH_KEEP_UNDER:
+    # 疊放頂層單獨入墓、下層保留(M-027 裝甲的規則;M-097 的常駐效果,被「使えない」擋下時整疊棄掉)
+    if len(slot.stack) > 1 and (slot.top in reg.DETACH_KEEP_UNDER or (
+            slot.top in reg.KEEP_UNDER_ON_DISCARD and not card_effect_blocked(game, player, slot, slot.top))):
         _detach_top(game, batch, player, slot, reason)
         return
     ps.slots.remove(slot)
@@ -3745,6 +3771,8 @@ def _detach_top(game: Game, batch: list[dict], player: int, slot: MamodoSlot, re
               detached=top, remaining=slot.top)
     if top in reg.ON_DISCARD and not note_effect_blocked(game, batch, player, slot, top, "discard"):
         reg.ON_DISCARD[top](game, batch, player, slot)
+    if top in reg.KEEP_UNDER_ON_DISCARD and not note_effect_blocked(game, batch, player, slot, top, "discard"):
+        reg.KEEP_UNDER_ON_DISCARD[top](game, batch, player, slot)   # M-097:下層留下了,執行「そうしたなら」
 
 
 def _finish_damage(game: Game, batch: list[dict], ctx: dict) -> None:

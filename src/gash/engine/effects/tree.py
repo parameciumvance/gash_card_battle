@@ -2188,6 +2188,7 @@ class StackFromBookOnto(Effect):
         slot.stack.append(number)   # 疊放繼承前身的負傷狀態
         game.emit(rt.batch, "card_played", player=player, card=number, slot=slot.uid,
                   zone="mamodo", stacked=True, from_book=True)
+        run_on_play(game, rt.batch, player, slot, number)   # 「このカードが場に出たとき」(M-102)
         return True
 
 
@@ -4318,15 +4319,16 @@ class UseAllInChosenOrder(Effect):
 class SetBothMp(Effect):
     """雙方 MP 都設為 value(Ex-048)。依玩家 0、1 分別判斷:高於 value 的一方是「MPをへらす」效果
     (對手的部分適用 MP 保護與「減少對手 MP」的紀錄),低於 value 的一方是「MPをふやす」效果
-    (使用者自己的部分在戰鬥階段中適用 P-020)。"""
+    (使用者自己的部分在戰鬥階段中適用 P-020)。lower_only:只把高於 value 的一方降到 value(M-102)。"""
     value: int = 0
+    lower_only: bool = False
 
     def run(self, rt, ctx, path):
         from ..engine import gain_mp
         game, user = rt.game, ctx["player"]
         for p in (0, 1):
             diff = self.value - game.state.players[p].mp
-            if diff > 0:
+            if diff > 0 and not self.lower_only:
                 gain_mp(game, rt.batch, p, diff, ctx["source"], by=user)
             elif diff < 0 and p == user:
                 reduce_mp(game, rt.batch, p, -diff, ctx["source"])
@@ -5435,17 +5437,15 @@ class RefundAttackCost(Effect):
     比照 E-052 的退費:不是 MP 增加(不受 P-044 擋、不算效果使 MP 增加)。"""
 
     def run(self, rt, ctx, path):
-        from ..engine import REFUND_REASON
+        from ..engine import refund_mp
         b = rt.game.state.battle
         if b is None or b.attacker != ctx["player"] or not b.attack_negated:
             return True
         usage = b.data.get("attack_usage") or {}
         mp = usage.get("mp", 0)
         if mp:
-            ps = rt.game.state.players[ctx["player"]]
-            ps.mp += mp
             usage["mp"] = 0
-            rt.game.emit(rt.batch, "mp_changed", player=ctx["player"], delta=mp, mp=ps.mp, reason=REFUND_REASON)
+            refund_mp(rt.game, rt.batch, ctx["player"], mp)
         return True
 
 

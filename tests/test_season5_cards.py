@@ -23,7 +23,8 @@ IMPLEMENTED: set[str] = {"S-179", "Ex-097", "E-060",                 # stone-tab
                         "PR-016",                                    # season5-events
                         "M-086", "M-090", "PR-018", "M-093", "M-094", "M-096", "M-098", "M-099", "M-100", "M-101",
                         "M-106", "Ex-075", "Ex-076", "Ex-081",       # season5-mamodo-c1
-                        "M-087", "Ex-078", "Ex-079", "Ex-080"}       # season5-mamodo-c1b
+                        "M-087", "Ex-078", "Ex-079", "Ex-080",       # season5-mamodo-c1b
+                        "M-097", "M-102", "S-175"}                   # season5-mamodo-forms
 
 
 def _raw():
