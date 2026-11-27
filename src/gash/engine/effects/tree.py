@@ -16,7 +16,7 @@ from typing import Any, ClassVar
 from ..cards import EVENT, PARTNER
 from ..state import (
     active_slots,
-    DUR_TURN, DUR_UNTIL_END_NEXT_TURN, MAMODO_LOCKED, NO_ATTACK, NO_ATTACK_SPELL, NO_DEFENSE_SPELL_SLOT,
+    DUR_BATTLE, DUR_TURN, DUR_UNTIL_END_NEXT_TURN, MAMODO_LOCKED, NO_ATTACK, NO_ATTACK_SPELL, NO_DEFENSE_SPELL_SLOT,
     NO_EFFECTS_AND_SPELLS, NO_MAMODO_EFFECTS, NO_NAMED_SPELLS, NO_PROTECT, NO_PROTECT_SLOT, NO_SPELLS,
     MAMODO_EFFECTS_LOCKED, NO_STONE_TABLET_EFFECTS, ONLY_MAMODO, PROTECT_ONLY, PendingChoice,
 )
@@ -24,7 +24,7 @@ from . import registry as reg
 from .primitives import (
     empties_own_field,
     add_modifier, add_power, add_restriction, add_spell_power, attach_partner_from_book, coin_info,
-    discard_from_book, discard_option, discard_partner, flip_coins,
+    discard_from_book, discard_option, discard_partner, flip_coins, partner_discard_prevented,
     family, heal_slot, mamodo_name, mark_opp_mp_reduced, mp_guarded, partner_discard_guarded, own_book_turn_effect, page_option, play_mamodo_from_book, reduce_mp,
     mp_counter_after_reduction, mp_zero_bonus, reduce_opponent_mp, return_to_book, run_on_play, selectable_opponent_slots,
     selectable_own_slots,
@@ -288,6 +288,35 @@ class OwnMpAtMost:
 
     def test(self, game, ctx) -> bool:
         return game.state.players[ctx["player"]].mp <= self.n
+
+
+@dataclass(frozen=True)
+class SelfAttackedInPreviousOwnTurn:
+    """「直前の自分のターンに、自分がこの魔物で攻撃をしていれば」(M-088):目前回合之前最近一次自己的回合,
+    這隻魔物(槽 UID)開始過攻擊的戰鬥。戰術攻擊與魔物效果攻擊都算。"""
+
+    def __call__(self, game, player, slot) -> bool:
+        st = game.state
+        previous = st.turn_no - (2 if st.turn_player == player else 1)
+        return slot.uid in st.players[player].attacked_slots_by_turn.get(previous, ())
+
+
+@dataclass(frozen=True)
+class UsedNonCommandSpellThisTurn:
+    """「このターン中に、自分の魔物がコマンド以外の術を使っていれば」(Ex-082):宣告時記錄,之後被無效也算。"""
+
+    def test(self, game, ctx) -> bool:
+        return game.state.turn_no in game.state.players[ctx["player"]].noncommand_spell_turns
+
+
+@dataclass(frozen=True)
+class AttackIsMamodoEffect:
+    """目前戰鬥的攻擊是「魔物の効果」的攻擊(S-157;場上卡 MJ-007 的攻擊不算)。"""
+
+    def test(self, game, ctx) -> bool:
+        from ..engine import is_mamodo_effect_attack
+        battle = game.state.battle
+        return battle is not None and is_mamodo_effect_attack(battle)
 
 
 @dataclass(frozen=True)
@@ -2035,6 +2064,45 @@ class ScheduleNoProtectNextBattle(Effect):
 
 
 @dataclass(frozen=True)
+class ScheduleNoProtectOwnSpellNextBattle(Effect):
+    """[待命] 本回合下一場戰鬥,以「この魔物の術」(使用時這隻魔物的名稱)攻擊時,對手不能保護攻擊的傷害(M-091)。"""
+    restricts: ClassVar[tuple[str, ...]] = ("protect",)
+
+    def run(self, rt, ctx, path):
+        slot = rt.game.state.slot_by_uid(ctx["player"], ctx["self_slot"])
+        schedule_standby(rt.game, rt.batch, kind="no_protect_spell", source=ctx["source"], owner=ctx["player"],
+                         data={"mamodo": family(rt.game, slot), "expires": "next_battle"})
+        return True
+
+
+@dataclass(frozen=True)
+class AdjustAttrSpellDamageThisBattle(Effect):
+    """【ステイ】本場戰鬥中,ctx[side_bind]("own" / "opponent")那一方使用的 attr 屬性戰術,傷害依
+    ctx[delta_bind]("up" / "down")改變 1(M-095;結果不低於 0,沒有傷害的戰術不變)。"""
+    attr: str = ""
+    side_bind: str = "side"
+    delta_bind: str = "delta"
+
+    def run(self, rt, ctx, path):
+        player = ctx["player"]
+        target = player if ctx[self.side_bind] == "own" else 1 - player
+        add_modifier(rt.game, rt.batch, kind="attr_damage_delta", source=ctx["source"], owner=player,
+                     duration=DUR_BATTLE, target_player=target, amount=1 if ctx[self.delta_bind] == "up" else -1,
+                     data={"attr": self.attr})
+        return True
+
+
+@dataclass(frozen=True)
+class ProtectorsOfSelfDiscardedThisTurn(Effect):
+    """本回合「かばった」這隻魔物(槽 UID)的攻擊傷害的魔物入墓,保護的魔物沒有受到傷害也一樣(PR-017)。"""
+
+    def run(self, rt, ctx, path):
+        add_modifier(rt.game, rt.batch, kind="protect_discard_self", source=ctx["source"], owner=ctx["player"],
+                     duration=DUR_TURN, target_player=ctx["player"], target_slot=ctx["self_slot"])
+        return True
+
+
+@dataclass(frozen=True)
 class PeekOpponentOpenPages(Effect):
     """檢視對手目前翻開的頁面(只對使用者揭露)(E-014 / M-018)。"""
 
@@ -2849,14 +2917,19 @@ class ScheduleEventFromChosenPage(Effect):
 
 @dataclass(frozen=True)
 class ScheduleFreeSpell(Effect):
-    """[待命] 本回合一次,「この魔物」的戰術中實際費用 max_cost 以下的可以費用 0 使用(PR-001)。
+    """[待命] 本回合一次,「この魔物」的戰術中實際費用 max_cost 以下的可以費用 0 使用(PR-001;None 為不限)。
+    side 指定時只在那個用途適用(M-088「防御で使うこの魔物の術」為 "defense")。
     名稱在使用時記下,依「『〇〇の術』的判定」;宣告符合條件的戰術時詢問(engine._ask_spell_free)。"""
-    max_cost: int = 0
+    max_cost: int | None = 0
+    side: str | None = None
 
     def run(self, rt, ctx, path):
         slot = rt.game.state.slot_by_uid(ctx["player"], ctx["self_slot"])
+        data = {"mamodo": family(rt.game, slot), "max_cost": self.max_cost}
+        if self.side is not None:
+            data["side"] = self.side
         schedule_standby(rt.game, rt.batch, kind="spell_free", source=ctx["source"], owner=ctx["player"],
-                         data={"mamodo": family(rt.game, slot), "max_cost": self.max_cost})
+                         data=data)
         return True
 
 
@@ -3116,6 +3189,16 @@ class CounterBookDamage(Effect):
     def run(self, rt, ctx, path):
         from ..engine import counter_book_damage
         counter_book_damage(rt.game, rt.batch)
+        return True
+
+
+@dataclass(frozen=True)
+class CounterDamageAttackingMamodo(Effect):
+    """【反擊】的結算:以此戰術的傷害對攻擊用的魔物造成傷害(須搭配 on_counter;S-157)。"""
+
+    def run(self, rt, ctx, path):
+        from ..engine import counter_damage_attacking_mamodo
+        counter_damage_attacking_mamodo(rt.game, rt.batch)
         return True
 
 
@@ -3816,7 +3899,8 @@ class DiscardChosenFieldCard(Effect):
                 _discard_slot(game, rt.batch, p, slot, reason=ctx["source"])
         elif zone == "partner":
             slot = game.state.slot_by_uid(p, uid)
-            if slot is not None and slot.partner:
+            if slot is not None and slot.partner and not partner_discard_prevented(game, rt.batch, p, slot,
+                                                                                   ctx["source"]):
                 discard_attached_partner(game, rt.batch, p, slot, reason=ctx["source"])
         else:
             fc = game.state.field_card_by_uid(p, uid)
@@ -3827,7 +3911,7 @@ class DiscardChosenFieldCard(Effect):
 
 @dataclass(frozen=True)
 class SelfHasPartnerNamed:
-    """這隻魔物裝著名稱為 name 的搭檔(Ex-052「リィエン」、Ex-055「ゴルドー」;完全相符)。"""
+    """這隻魔物裝著名稱為 name 的搭檔(Ex-052「リィエン」、Ex-055「ゴルドー」、PR-017「シェリー」;完全相符)。"""
     name: str
 
     def __call__(self, game, player, slot) -> bool:

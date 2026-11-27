@@ -110,4 +110,4 @@ def test_unaffected_attack_spells_are_target_specified():
         and not spell_has_untargeted_damage(c) and not c.is_command_spell
         and not (reg.SPELL_RIDERS.get(n) and reg.SPELL_RIDERS[n].no_book_damage)
         and ("あたえる" in c.effect_ja or "相手の魔本にダメージ" in c.effect_ja))
-    assert unaffected == ["S-036", "S-058", "S-064", "S-070", "S-101", "S-166"]
+    assert unaffected == ["S-036", "S-058", "S-064", "S-070", "S-101", "S-157", "S-166"]   # S-157:反擊,攻擊的魔物

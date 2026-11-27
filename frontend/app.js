@@ -3397,6 +3397,10 @@ function choiceLabel(opt, results) {
     case "coin_redirect_damage": return t("choice.coin_redirect_damage");
     case "opponent_no_defense_spell": return t("choice.opponent_no_defense_spell");
     case "opponent_no_protect": return t("choice.opponent_no_protect");
+    case "wood_damage_own": return t("choice.wood_damage_own");             // M-095
+    case "wood_damage_opponent": return t("choice.wood_damage_opponent");
+    case "damage_plus_one": return t("choice.damage_plus_one");
+    case "damage_minus_one": return t("choice.damage_minus_one");
     case "gain_mp_2": return t("choice.gain_mp_2");
     case "gain_mp_3": return t("choice.gain_mp_3");
     case "reduce_opponent_mp_3": return t("choice.reduce_opponent_mp_3");
@@ -4475,6 +4479,8 @@ function logLine(ev) {
     case "mamodo_petrified": return t("log.mamodo_petrified", { ...P, card: cname(ev.card) });
     case "mamodo_unpetrified": return t("log.mamodo_unpetrified", { ...P, card: cname(ev.card) });
     case "card_discarded": return t("log.card_discarded", { ...P, card: cname(ev.card) });
+    case "partner_discard_prevented":   // M-107:搭檔不會被棄掉
+      return t("log.partner_discard_prevented", { ...P, card: cname(ev.card), source: cname(ev.source) });
     case "field_card_effect": return t("log.field_card_effect", { ...P, card: cname(ev.card), n: ev.amount });
     case "first_player_set":
       return t(ev.reason === "tutorial" ? "log.first_player_set_tutorial" : "log.first_player_set", { player: pname(ev.player) });

@@ -54,6 +54,7 @@ NO_DEFENSE_SPELL_SLOT = "no_defense_spell_slot"  # 不能使用選定魔物名�
 NO_PROTECT_SLOT = "no_protect_slot"        # 選定魔物(target_slot)不能保護(P-043)
 NO_NAMED_SPELLS = "no_named_spells"        # 不能使用「data["mamodo"]」の術(PR-009)
 NO_DISCARD_COST_EFFECTS = "no_discard_cost_effects"  # 不能使用「このカードを捨て札にする→」的效果(S-144)
+PARTNER_NO_DISCARD = "partner_no_discard"  # 場上的搭檔不會被棄掉、也不能棄掉搭檔(M-107;魔物入墓時照樣一起棄)
 
 # --- modifier 時效 ---
 DUR_BATTLE = "battle"                    # 本場戰鬥中
@@ -170,6 +171,10 @@ class PlayerState:
     # 本回合被對手的效果實際減少的 MP 總量(E-028 / E-035)、本回合開始階段增加的 MP(P-035);回合結束歸零
     mp_reduced_by_opponent: int = 0
     attacks_this_turn: int = 0             # 本回合開始過的自己攻擊的戰鬥數(M-093)
+    # 各回合開始過攻擊的自己魔物槽 UID(M-088「直前の自分のターンに…この魔物で攻撃」);只保留近三回合
+    attacked_slots_by_turn: dict[int, list[int]] = field(default_factory=dict)
+    # 自己的魔物宣告過指令以外戰術的回合(Ex-082;之後被無效也算);只保留本回合與前一回合
+    noncommand_spell_turns: set[int] = field(default_factory=set)
     book_damage_this_turn: int = 0         # 本回合自己魔書實際受到的傷害合計(Ex-076)
     pages_turned_by_opponent: int = 0   # 本回合被對手傷害以外的效果實際翻過的張數(M-084)
     start_phase_mp_total: int = 0   # 本回合開始階段增加的 MP 合計(翻頁與效果;M-076、P-035)

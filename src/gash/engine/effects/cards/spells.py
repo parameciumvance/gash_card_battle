@@ -6,6 +6,7 @@ from ...state import (
 )
 from .. import registry as reg
 from ..tree import (
+    AttackIsMamodoEffect, CounterDamageAttackingMamodo,
     PetrifyRememberedOpponentMamodo, DamageByAttackTotalTiers, NamedSpellsCostZeroThisTurn, NegateOpponentAttacksUpTo,
     Recall, ReduceOwnMp, ZeroOpponentAttrSpellPowerInBattle,
     GuardBookAndNamedMamodo, LockOpponentMamodoPerHeads, OpponentMamodoCount, OpponentUsedAttrLastTurn,
@@ -734,6 +735,14 @@ reg.spell_rider("S-154", on_declare=Coin(
 # 「『かばうことができない』ときにも、自分の魔本や自分の『コルル』へのダメージを、自分の場の他の魔物で『かばう』」:
 # 這場戰鬥中、「効果の使用」的最後起(勝敗にかかわらず);保護者限コルル以外的自己魔物
 reg.spell_rider("S-155", on_effects_end=ProtectAnyway(duration=DUR_BATTLE, family="コルル"))
+
+# 【カウンター】「相手が『魔物の効果』で攻撃していれば、相手が攻撃で使った魔物にダメージ」:取代魔書的反擊傷害;
+# 戰術或場上卡(MJ-007)的攻擊時沒有反擊傷害。傷害照一般流程,可以被保護
+reg.spell_rider("S-157", counter=True, on_counter=When(
+    AttackIsMamodoEffect(),
+    then=CounterDamageAttackingMamodo(),
+    otherwise=EndBattleWithoutCounter(),
+))
 
 reg.spell_rider("S-158", on_declare=When(
     SideIs("attack"),
