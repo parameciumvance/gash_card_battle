@@ -110,7 +110,8 @@ negated                                                                ← 無�
 - 事件卡上限:`events_used_this_turn` 與 `event_limit`(持續效果 `event_limit` 可提高)。
 - 不能攻擊:限制旗標 `no_attack`,`_declare_attack` 對戰術與魔物效果攻擊都檢查(`attack.restricted`);不在可移除的分類中。
 - E-038 的 MP 增加(`end_phase_mp` 待命)也在結束階段效果中解決(強制翻頁之前),與其他效果一起由回合玩家排序。
-- 場上卡的結束階段效果(PR-011):`reg.end_phase(number, effect=, when=)`;回合玩家場上的這類卡在 `when` 成立時列為 `end_phase_field`,同一張卡每次結束階段只解決一次(`used_abilities` 鍵 `"end_phase:{卡號}:{slot uid}"`),一樣在強制翻頁之前。
+- 場上卡的結束階段效果(PR-011):`reg.end_phase(number, effect=, when=)`;回合玩家場上的這類卡在 `when` 成立時列為 `end_phase_field`(物件為 `(持有者, 魔物槽)`),同一張卡每次結束階段只解決一次(持有者的 `used_abilities` 鍵 `"end_phase:{卡號}:{slot uid}:{回合}"`),一樣在強制翻頁之前。
+- `both_turns=True`(Ex-082,`reg.END_PHASE_BOTH_TURNS`):效果文的時點是「このターンのエンドフェイズ」、沒有限定自己的回合,非回合玩家場上的這類卡也列入,一樣由回合玩家排序(season5-mamodo-c2a)。PR-011 寫「自分のエンドフェイズ」,維持只在持有者的回合。
 - 「このターンのエンドフェイズに」的待命(E-038 / E-041 / E-042 / Ex-021 / M-061)依建立的回合收集(`created_turn == turn_no`),不看擁有者是否為回合玩家:M-061 在對手的回合也能使用。M-061 的 `end_phase_discard_partners` 棄掉雙方全部的搭檔,對手受 M-049 / M-066 保護的除外。
 - 擁有者的下一個開始階段(M-067):待命 data `own_start` 只在擁有者的開始階段解決,回合結束時的待命清理也不移除它(其他 `start_phase` 待命在下一個開始階段解決,且最多保留到下一回合結束)。
 

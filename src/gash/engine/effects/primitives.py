@@ -326,8 +326,11 @@ def discard_from_book(game, batch, owner, page, source):
 
 def partner_discard_guarded(game, player, slot) -> bool:
     """player 的這隻魔物身上的搭檔不會被對手的效果棄掉(M-049;魔物的效果被禁止時不生效)。
-    PR-014 選定的搭檔(partner_guard,綁在那張搭檔)也是;事件的效果,不受「使えない」影響。"""
-    from ..engine import mamodo_effect_block
+    PR-014 選定的搭檔(partner_guard,綁在那張搭檔)也是;事件的效果,不受「使えない」影響。
+    M-107 作用中時 player 場上的搭檔都不會被棄掉(不論誰的效果;【ステイ】,不受「使えない」影響)。"""
+    from ..engine import mamodo_effect_block, partner_discard_blocked
+    if slot.partner and partner_discard_blocked(game, player):
+        return True
     if slot.partner and any(m.kind == "partner_guard" and m.target_player == player and m.target_slot == slot.uid
                             and m.data.get("card") == slot.partner for m in game.state.modifiers):
         return True
@@ -335,11 +338,24 @@ def partner_discard_guarded(game, player, slot) -> bool:
 
 
 def discard_partner(game, batch, player, slot, source):
-    """把場上魔物所裝的搭檔卡棄掉。"""
+    """把場上魔物所裝的搭檔卡棄掉。M-107 作用中(player 場上的搭檔不會被棄掉)時不棄,回傳 None。"""
     from ..engine import discard_attached_partner
     if not slot.partner:
         return None
+    if partner_discard_prevented(game, batch, player, slot, source):
+        return None
     return discard_attached_partner(game, batch, player, slot, reason=source)
+
+
+def partner_discard_prevented(game, batch, player, slot, source) -> bool:
+    """M-107:player 場上的搭檔不會被棄掉;擋下時發 partner_discard_prevented 並回傳 True。"""
+    from ..engine import partner_discard_blocked
+    if not partner_discard_blocked(game, player):
+        return False
+    if batch is not None:
+        game.emit(batch, "partner_discard_prevented", player=player, slot=slot.uid, card=slot.partner,
+                  source=source)
+    return True
 
 
 # ---------------------------------------------------------------- 「自分の魔本をめくる/もどす」効果(P-010/P-018 條款)
@@ -560,7 +576,7 @@ def _set_heads_sources(game, player, data=None):
     """player 場上可用的「把自己擲的硬幣改成正面」來源 (卡號, 魔物槽, zone):魔物卡(M-034,「魔物の効果」)
     與搭檔卡(P-039,「パートナーの効果」),各自受對應的「使えない」限制。同一張卡只列一次。
     限定戰術使用者的來源(P-045)只在這次擲幣是該家族使用的戰術時列出。"""
-    from ..engine import mamodo_effect_block, partner_effects_blocked, restricted
+    from ..engine import mamodo_effect_block, partner_discard_blocked, partner_effects_blocked, restricted
     from ..state import NO_DISCARD_COST_EFFECTS
     out, seen = [], set()
     if restricted(game, player, NO_DISCARD_COST_EFFECTS) or coin_change_blocked(game, player):
@@ -580,7 +596,8 @@ def _set_heads_sources(game, player, data=None):
             out.append((s.top, s, "mamodo"))
             seen.add(s.top)
         if (s.partner in reg.COIN_SET_HEADS and s.partner not in seen and applies(s.partner)
-                and not partner_effects_blocked(game, player, s)):
+                and not partner_effects_blocked(game, player, s)
+                and not partner_discard_blocked(game, player)):          # M-107:不能棄掉搭檔(P-039)
             out.append((s.partner, s, "partner"))
             seen.add(s.partner)
     return out

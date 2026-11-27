@@ -3,10 +3,12 @@
 from ...state import (
     ATTACK_ONCE, NO_EVENTS,
     DUR_BATTLE, DUR_GAME, DUR_TURN, MAMODO_EFFECTS_LOCKED, NO_MAMODO_EFFECTS, NO_PARTNER_EFFECTS, NO_PROTECT_SLOT,
-    NO_SPELLS, NO_STONE_TABLET_EFFECTS,
+    NO_SPELLS, NO_STONE_TABLET_EFFECTS, PARTNER_NO_DISCARD,
 )
 from .. import registry as reg
 from ..tree import (
+    AdjustAttrSpellDamageThisBattle, ProtectorsOfSelfDiscardedThisTurn, ScheduleNoProtectOwnSpellNextBattle,
+    SelfAttackedInPreviousOwnTurn, UsedNonCommandSpellThisTurn,
     SetBothMp, TurnPagesBack,
     OwnAttackOngoing, OwnBookDamageAtLeast, RefundAttackCost, own_mp_reduced_by_opponent, DeferOnOpponentTurnBack,
     DamageOpponentBook, RestrictBothPlayers,
@@ -395,15 +397,34 @@ reg.activated("M-087", mode="mp", mp_cost=2, timing="nonbattle", condition=Oppon
               effect=Choose(OpponentDiscardableFieldCards(), bind="choice", prompt="pick_field_card",
                             then=DiscardChosenFieldCard()))
 
+# 「直前の自分のターンに、自分がこの魔物で攻撃をしていれば」:這隻(槽)開始過攻擊的戰鬥,戰術與魔物效果攻擊都算;
+# 「防御で使うこの魔物の術」依名稱(同 PR-001),不限費用;「できる」→ 宣告防禦戰術時詢問
+reg.activated("M-088", mode="declare", timing="nonbattle", condition=SelfAttackedInPreviousOwnTurn(),
+              effect=ScheduleFreeSpell(max_cost=None, side="defense"))
+
 # M-090:「ゾフィス」としてあつかう;ジャマー,擲幣正面才無效
 reg.treated_as("M-090", "ゾフィス")
 reg.jammer("M-090", mp_cost=2, on="event", coin=True)
+
+# 「この魔物の術」照名稱判定(使用者確認):ゼオン的ザケル不算;防禦方的保護在那場戰鬥中禁止(同 S-060)
+reg.rule_spell_compat("M-091", check=CanUseSpellNamed(mamodo="ゼオン", name="ザケル"))
+reg.activated("M-091", mode="mp", mp_cost=2, timing="nonbattle", effect=ScheduleNoProtectOwnSpellNextBattle())
 
 # M-093:以實際開始的戰鬥計次,使用前已攻擊的也算;「攻撃」不是 E-045 的三種限制
 reg.activated("M-093", mode="mp", mp_cost=1, timing="nonbattle",
               effect=RestrictOpponent(flag=ATTACK_ONCE, duration=DUR_TURN))
 # 自己的效果使對手 MP 從 1 以上變 0(E-004 的歸 0、MJ-006 的鏡像減少也算)
 reg.mp_zero_bonus("M-094", 2)
+# 「次の効果の1つを使う」→ 再選「1ふやすか1へらす」;所選一方本場戰鬥的木屬性戰術(攻擊或反擊的傷害),不低於 0
+reg.activated("M-095", mode="mp", mp_cost=1, timing="battle", effect=Choose(
+    EffectOptions((("own", "wood_damage_own", None), ("opponent", "wood_damage_opponent", None))),
+    bind="side", prompt="pick_effect",
+    then=Choose(
+        EffectOptions((("up", "damage_plus_one", None), ("down", "damage_minus_one", None))),
+        bind="delta", prompt="pick_effect",
+        then=AdjustAttrSpellDamageThisBattle(attr="木"),
+    ),
+))
 # 「攻撃のコストとしてへらしていた自分のMPはもどってくる」:退費(同 E-052),含追加費用
 reg.activated("M-096", mode="mp", mp_cost=1, timing="battle", condition=OwnAttackOngoing(),
               effect=Sequence(steps=(NegateAttack(), RefundAttackCost())))
@@ -431,6 +452,9 @@ reg.mp_cap("M-102", 5)
 # 「自分のバトルフェイズに」:自己的回合、不在戰鬥中;魔書在最後一頁;傷害可保護,受 P-053 擋
 reg.activated("M-106", mode="mp", mp_cost=1, timing="nonbattle", own_turn=True, condition=OwnBookAtLastPage(),
               effect=DamageOpponentBook(amount=5))
+# 雙方場上的搭檔不會被棄掉、雙方不能棄掉搭檔(含以棄掉搭檔為代價的效果);魔物入墓時搭檔照樣一起棄
+reg.activated("M-107", mode="mp", mp_cost=1, timing="nonbattle",
+              effect=RestrictBothPlayers(flag=PARTNER_NO_DISCARD, duration=DUR_TURN))
 
 reg.activated("Ex-002", mode="mp", mp_cost=2, timing="nonbattle", condition=HasOptions(OpponentMamodo()),
               effect=Choose(
@@ -501,6 +525,9 @@ reg.activated("Ex-080", mode="mp", mp_cost=1, timing="nonbattle", effect=WATCH)
 reg.activated("Ex-081", mode="mp", mp_cost=3, timing="nonbattle",
               effect=RestrictBothPlayers(flag=NO_EVENTS, duration=DUR_TURN))
 
+# 「このターンのエンドフェイズに」:雙方的回合都適用;宣告過指令以外的戰術(之後被無效也算)
+reg.end_phase("Ex-082", when=UsedNonCommandSpellThisTurn(), effect=GainMp(amount=2), both_turns=True)
+
 # 「この効果は、自分の場にこの魔物以外の魔物がいないとき使える」:雙方都不能選(含「すべてを選ぶ」,FAQ A1 / A2)
 reg.unselectable("Ex-099", alone=True)
 
@@ -523,6 +550,10 @@ reg.activated("PR-008", mode="mp", mp_cost=1, timing="nonbattle", condition=HasO
 reg.end_phase("PR-011", when=OwnMpAtMost(1), effect=GainMp(amount=2))
 # 「バトルフェイズに、ダメージ以外の効果で、魔本をめくることはできない」(FAQ:舊「メインフェイズ」讀作バトルフェイズ)
 reg.block_effect_page_turn("PR-012")
+
+# 期間沒寫,依卡頁解說為這回合(Inferred);保護的魔物沒有受到傷害(S-079)也入墓
+reg.activated("PR-017", mode="mp", mp_cost=2, timing="nonbattle", condition=SelfHasPartnerNamed("シェリー"),
+              effect=ProtectorsOfSelfDiscardedThisTurn())
 
 # PR-018:ジャマー;不付費,擲幣正面才無效;「このカードが場にある→」不是對象(同 M-026)
 reg.jammer("PR-018", on="mamodo_effect", coin=True)

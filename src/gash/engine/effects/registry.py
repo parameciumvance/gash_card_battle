@@ -26,6 +26,8 @@ START_PHASE: dict[str, Callable] = {}
 # END_PHASE_WHEN:觸發條件(條件型,test(game, ctx));不成立時不列入結束階段的效果
 END_PHASE: dict[str, Callable] = {}
 END_PHASE_WHEN: dict[str, Any] = {}
+# END_PHASE_BOTH_TURNS:「このターンのエンドフェイズに」也在對手回合適用的卡(Ex-082);其餘只在持有者的回合
+END_PHASE_BOTH_TURNS: set[str] = set()
 
 # 常駐的戰術魔力加成(PR-004):fn(game, player, spell_card) -> int
 STATIC_SPELL_POWER: dict[str, Callable] = {}
@@ -266,10 +268,12 @@ def _value_hook(table: dict, number: str, hook: str, value):
     return deco
 
 
-def end_phase(number: str, *, effect, when=None):
-    """自己的結束階段觸發的常駐效果(PR-011);when 為觸發條件。"""
+def end_phase(number: str, *, effect, when=None, both_turns: bool = False):
+    """自己的結束階段觸發的常駐效果(PR-011);when 為觸發條件。both_turns 時對手回合的結束階段也觸發(Ex-082)。"""
     if when is not None:
         END_PHASE_WHEN[number] = when
+    if both_turns:
+        END_PHASE_BOTH_TURNS.add(number)
     return _slot_hook(END_PHASE, number, "end_phase", effect)
 
 

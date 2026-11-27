@@ -22,7 +22,7 @@ from .state import (
     BATTLE, BOOK_SIZE, active_slots, DUR_BATTLE, DUR_NEXT_TURN, DUR_TURN, DUR_UNTIL_END_NEXT_TURN,
     DUR_UNTIL_END_OWN_NEXT_TURN, GAME_OVER, MAMODO_LOCKED, MAX_FIELD_MAMODO, NO_ATTACK_SPELL, NO_DEFENSE,
     NO_ATTACK, NO_DEFENSE_SPELL_SLOT, NO_EFFECTS_AND_SPELLS, NO_EVENTS, NO_MAMODO_EFFECTS, NO_NAMED_SPELLS,
-    ATTACK_ONCE, EFFECTS_LOCKED, FIELD_LOCKED, MAMODO_EFFECTS_LOCKED, NO_PARTNER_ATTACH, PARTNER_LOCKED, NO_DISCARD_COST_EFFECTS, NO_MP_GAIN, NO_STONE_TABLET_EFFECTS, NO_PARTNER_EFFECTS, NO_PROTECT, NO_PROTECT_SLOT, NO_SPELLS, ONLY_MAMODO, PROTECT_ONLY, SETUP, START, STEP_DEFENSE, STEP_EFFECTS,
+    ATTACK_ONCE, EFFECTS_LOCKED, FIELD_LOCKED, MAMODO_EFFECTS_LOCKED, NO_PARTNER_ATTACH, PARTNER_LOCKED, NO_DISCARD_COST_EFFECTS, NO_MP_GAIN, PARTNER_NO_DISCARD, NO_STONE_TABLET_EFFECTS, NO_PARTNER_EFFECTS, NO_PROTECT, NO_PROTECT_SLOT, NO_SPELLS, ONLY_MAMODO, PROTECT_ONLY, SETUP, START, STEP_DEFENSE, STEP_EFFECTS,
     BattleState, FieldCard, Game, GameState, MamodoSlot, Modifier, PendingChoice, PlayerState, Standby,
     free_column, place_slot, slot_columns,
 )
@@ -166,6 +166,11 @@ def restriction_live(game: Game, m) -> bool:
     return battle is not None and not (battle.attack_negated if side == "attack" else battle.defense_negated)
 
 
+def partner_discard_blocked(game: Game, player: int) -> bool:
+    """M-107:player 場上的搭檔不會被棄掉、player 也不能棄掉搭檔(魔物入墓時搭檔照樣一起棄,不經這裡)。"""
+    return restricted(game, player, PARTNER_NO_DISCARD)
+
+
 def restricted(game: Game, player: int, flag: str) -> bool:
     return any(
         m.kind == "restriction" and m.flag == flag and m.target_player == player
@@ -201,7 +206,7 @@ RESTRICTION_CATEGORIES = {
     NO_PROTECT_SLOT: {"protect"},
 }
 # 待命種類 → 分類(作用於待命擁有者的對手);待命也可在 data["restricts"] 自帶分類(S-074)
-STANDBY_CATEGORIES = {"no_protect": {"protect"}}
+STANDBY_CATEGORIES = {"no_protect": {"protect"}, "no_protect_spell": {"protect"}}
 
 
 def _restrictions(game: Game, player: int):
@@ -1088,6 +1093,8 @@ def _use_action_effect(game: Game, batch: list[dict], player: int, command: dict
         raise IllegalCommand("action_effect.none", "這張卡沒有以 1 個行動使用的效果")
     if what == "top" and own_mamodo_discard_blocked(game, player):
         raise IllegalCommand("action_effect.own_discard_blocked", "對手的效果使你不能棄掉自己場上的魔物")   # P-048
+    if what == "partner" and partner_discard_blocked(game, player):
+        _raise_ability_block("partner_no_discard")                                                  # M-107
     game.emit(batch, "action_effect_used", player=player, card=number, slot=slot.uid, zone=zone)
     if what == "top":
         _detach_top(game, batch, player, slot, reason="action")
@@ -1229,6 +1236,7 @@ _ABILITY_ERRORS = {
                                                 "戰鬥階段中不能使用回翻魔書的效果(M-086)"),
     "book_damage_blocked": lambda: IllegalCommand("ability.book_damage_blocked",
                                                   "對手的效果使你不能使用傷害對手魔書的效果(P-053)"),
+    "partner_no_discard": lambda: IllegalCommand("ability.partner_no_discard", "這回合不能棄掉搭檔(M-107)"),
 }
 
 
@@ -1248,6 +1256,8 @@ def ability_block(game: Game, player: int, zone: str, slot: MamodoSlot | None, n
         return "partner_restricted"
     if spec.mode == "discard" and restricted(game, player, NO_DISCARD_COST_EFFECTS):
         return "discard_cost_restricted"        # S-144:「このカードを捨て札にする→」(魔物、搭檔、MJ12、借用)
+    if zone == "partner" and spec.mode == "discard" and partner_discard_blocked(game, player):
+        return "partner_no_discard"             # M-107:不能棄掉搭檔
     if zone == "mamodo":
         block = mamodo_effect_block(game, player, slot)
         if block:
@@ -1463,7 +1473,7 @@ def _use_book_card(game: Game, batch: list[dict], player: int, command: dict) ->
         if condition and not condition(game, player):
             raise IllegalCommand("spell.condition", "不符合此戰術的使用條件(沒有可選的對象)")
         cost = 0 if reuse else spell_cost(game, player, page, card, slot=user)
-        free = None if reuse else _free_spell_standby(game, player, card, user, cost)
+        free = None if reuse else _free_spell_standby(game, player, card, user, cost, "nonbattle")
         if st.players[player].mp < cost and free is None:
             raise IllegalCommand("spell.mp", "MP 不足")
         if free is not None and command.get("free") is None:
@@ -1472,7 +1482,7 @@ def _use_book_card(game: Game, batch: list[dict], player: int, command: dict) ->
                 return
             command = {**command, "free": True}
         if command.get("free") and free is not None:
-            _consume_free_spell(game, batch, player, card, user, cost)
+            _consume_free_spell(game, batch, player, card, user, cost, "nonbattle")
             cost = 0
         if reuse:
             _consume_reuse(game, batch, player, page)   # S-098:費用 0 再用一次
@@ -1731,6 +1741,8 @@ def _record_spell_attr(game: Game, player: int, card: CardDef) -> None:
         ps.spell_attrs_by_turn.setdefault(st.turn_no, []).append(card.attr_name)
     ps.spell_names_by_turn = {t: n for t, n in ps.spell_names_by_turn.items() if t >= st.turn_no - 1}
     ps.spell_names_by_turn.setdefault(st.turn_no, []).append(card.name_ja)
+    if not card.is_command_spell:   # Ex-082「コマンド以外の術」
+        ps.noncommand_spell_turns = {t for t in ps.noncommand_spell_turns if t >= st.turn_no - 1} | {st.turn_no}
 
 
 def _spell_usable_by(game: Game, player: int, slot: MamodoSlot, card: CardDef) -> bool:
@@ -1839,7 +1851,8 @@ def _validate_spell_declaration(game: Game, player: int, page, slot_uid, *, atta
     if block:
         raise IllegalCommand(block, "目前不能使用此戰術")
     cost = spell_cost(game, player, page, card, slot=slot, discount=discount)
-    if st.players[player].mp < cost and _free_spell_standby(game, player, card, slot, cost) is None:
+    if (st.players[player].mp < cost
+            and _free_spell_standby(game, player, card, slot, cost, "attack" if attack else "defense") is None):
         raise IllegalCommand("spell.mp", "MP 不足")
     return number, slot
 
@@ -1881,19 +1894,24 @@ def _ask_spell_discount(game: Game, batch: list[dict], side: str, decl: dict) ->
     return True
 
 
-def _free_spell_standby(game: Game, player: int, card: CardDef, slot: MamodoSlot | None, cost: int):
+def _free_spell_standby(game: Game, player: int, card: CardDef, slot: MamodoSlot | None, cost: int,
+                        side: str):
     """PR-001「この魔物のコスト3までの術1つを、コスト0で使える」的待命:戰術是「名稱 の術」(依名稱判定,
-    card-effects「『〇〇の術』的判定」),實際費用(不含追加費用)在上限以下。沒有時 None。"""
+    card-effects「『〇〇の術』的判定」),實際費用(不含追加費用)在上限以下(max_cost 為 None 時不限)。
+    data["side"] 指定時只在那個用途適用(M-088「防御で使う」)。side 為 "attack" / "defense" / "nonbattle"。
+    沒有時 None。"""
     if slot is None:
         return None
     names = spell_names(game, card, slot)
     return next((sb for sb in game.state.standby
                  if sb.kind == "spell_free" and sb.owner == player and sb.data["mamodo"] in names
-                 and cost <= sb.data["max_cost"]), None)
+                 and sb.data.get("side", side) == side
+                 and (sb.data["max_cost"] is None or cost <= sb.data["max_cost"])), None)
 
 
-def _consume_free_spell(game: Game, batch: list[dict], player: int, card: CardDef, slot, cost: int) -> bool:
-    sb = _free_spell_standby(game, player, card, slot, cost)
+def _consume_free_spell(game: Game, batch: list[dict], player: int, card: CardDef, slot, cost: int,
+                        side: str) -> bool:
+    sb = _free_spell_standby(game, player, card, slot, cost, side)
     if sb is None:
         return False
     game.state.standby.remove(sb)
@@ -1906,7 +1924,7 @@ def _ask_spell_free(game: Game, batch: list[dict], side: str, decl: dict) -> boo
     player, card = decl["player"], game.db[decl["spell"]]
     slot = game.state.slot_by_uid(player, decl["slot"])
     cost = spell_cost(game, player, decl["page"], card, slot=slot, discount=decl.get("discount", False))
-    sb = _free_spell_standby(game, player, card, slot, cost)
+    sb = _free_spell_standby(game, player, card, slot, cost, side)
     if sb is None:
         decl["free"] = False
         return False
@@ -2283,7 +2301,7 @@ def _prepare_spell_attack(game: Game, batch: list[dict], bi: dict) -> AttackStar
         cost = 0                                         # S-098:已用過的戰術費用 0 再用一次
     if page not in st.players[attacker].open_pages():  # 經 P-015 類待命自任意頁使用
         _consume_any_page(game, batch, attacker, page, using_slot, "attack")
-    if bi.get("free") and _consume_free_spell(game, batch, attacker, card, using_slot, cost):
+    if bi.get("free") and _consume_free_spell(game, batch, attacker, card, using_slot, cost, "attack"):
         cost = 0                                         # PR-001:費用 0(追加費用照付)
     extra = _affordable_extra(game, attacker, cost, bi.get("extra", 0), card)
     _record_spell_use(game, attacker, page)
@@ -2370,6 +2388,8 @@ BATTLE_START_STANDBYS = (
     ("attack_spell_boost", lambda sb, a: a.is_spell, _apply_attack_spell_boost),
     # E-013:本場戰鬥中,使用者的對手不能保護(魔書與魔物的傷害)
     ("no_protect", lambda sb, a: True, _apply_no_protect),
+    # M-091:以「この魔物の術」(使用時的名稱)攻擊時,對手不能保護攻擊的傷害(同 S-060 的做法)
+    ("no_protect_spell", lambda sb, a: a.spell_of(sb.data["mamodo"]), _apply_no_protect),
     # S-057:下一場戰鬥的攻擊戰術,沒有指定對象的傷害改為傷害對手 1 隻魔物(已指定對象與沒有傷害的不改變)
     ("injure_instead", lambda sb, a: a.untargeted_damage, _apply_injure_instead),
     # P-022:以「指定魔物の術」攻擊時,傷害改給指定的對手魔物
@@ -2443,7 +2463,10 @@ def _begin_battle(game: Game, batch: list[dict], bi: dict, a: AttackStart) -> No
     battle.data.update(a.data)
     st.battle = battle
     _arm_next_battle_standbys(game)
-    st.players[attacker].attacks_this_turn += 1          # M-093
+    ps = st.players[attacker]
+    ps.attacks_this_turn += 1          # M-093
+    ps.attacked_slots_by_turn = {t: u for t, u in ps.attacked_slots_by_turn.items() if t >= st.turn_no - 2}
+    ps.attacked_slots_by_turn.setdefault(st.turn_no, []).append(battle.attack_slot)   # M-088
     game.emit(batch, "battle_started", attacker=attacker, **a.started)
     for kind, applies, apply in BATTLE_START_STANDBYS:
         for sb in _consume_standby(game, kind, lambda s, applies=applies: s.owner == attacker and applies(s, a)):
@@ -2664,8 +2687,8 @@ def _finish_defense_declaration(game: Game, batch: list[dict], decl: dict) -> No
         cost = 0                                         # S-098
     if page not in st.players[player].open_pages():
         _consume_any_page(game, batch, player, page, slot, "defense")
-    if decl.get("free") and _consume_free_spell(game, batch, player, card, slot, cost):
-        cost = 0                                         # PR-001
+    if decl.get("free") and _consume_free_spell(game, batch, player, card, slot, cost, "defense"):
+        cost = 0                                         # PR-001 / M-088
     extra = _affordable_extra(game, player, cost, decl.get("extra", 0), card)
     _record_spell_use(game, player, page)
     _lock_after_own_spell(game, batch, player, slot)   # M-075
@@ -2905,6 +2928,7 @@ def _attack_damage_amount(game: Game, battle: BattleState) -> int:
     if doubled:
         total *= 2
     total += own_damage_bonus(game, battle.attacker)        # M-033:自己使用的魔物效果與戰術
+    total += attr_damage_delta(game, battle.attacker, battle.attack_spell)   # M-095
     total += battle.data.get("defense_damage_delta", 0)  # S-027 減傷
     rider = reg.SPELL_RIDERS.get(battle.attack_spell) if battle.attack_spell else None
     if rider and rider.damage_bonus is not None:  # 依合計魔力調整傷害(S-042)
@@ -2999,8 +3023,7 @@ def counter_book_damage(game: Game, batch: list[dict]) -> None:
     amount = game.db[battle.defense_spell].damage or 0
     if d_rider and d_rider.counter_damage_from_attack:   # S-061:等於對手攻擊的傷害
         amount = _attack_damage_amount(game, battle)
-    if amount > 0:
-        amount += own_damage_bonus(game, battle.defender) + _counter_damage_delta(game, battle)
+    amount = counter_damage_amount(game, battle, amount)
     if amount > 0:
         _start_damage(game, batch,
                       [{"kind": "book", "player": battle.attacker, "amount": amount}],
@@ -3008,6 +3031,40 @@ def counter_book_damage(game: Game, batch: list[dict]) -> None:
                        "source_player": battle.defender})
         return
     _end_battle(game, batch)
+
+
+def counter_damage_attacking_mamodo(game: Game, batch: list[dict]) -> None:
+    """S-157:防方以魔力勝負獲勝時,以防禦戰術的傷害對攻擊用的魔物造成反擊傷害(可保護);
+    那隻魔物已離場或傷害為 0 時直接結束戰鬥。"""
+    battle = game.state.battle
+    slot = game.state.slot_by_uid(battle.attacker, battle.attack_slot)
+    amount = counter_damage_amount(game, battle, game.db[battle.defense_spell].damage or 0)
+    if slot is None or amount <= 0:
+        _end_battle(game, batch)
+        return
+    _start_damage(game, batch,
+                  [{"kind": "slot", "player": battle.attacker, "slot_uid": slot.uid, "amount": amount}],
+                  {"cause": "battle_counter", "source": battle.defense_spell, "source_player": battle.defender})
+
+
+def counter_damage_amount(game: Game, battle: BattleState, amount: int) -> int:
+    """反擊傷害的合計:戰術的傷害(或 S-061 的攻擊傷害)有傷害時,加上 M-033 與這隻魔物の術的加值;
+    再加減 M-095 的木屬性增減(不低於 0)。S-157 的反擊傷害也用。"""
+    if amount > 0:
+        amount += own_damage_bonus(game, battle.defender) + _counter_damage_delta(game, battle)
+        amount += attr_damage_delta(game, battle.defender, battle.defense_spell)
+    return max(0, amount)
+
+
+def attr_damage_delta(game: Game, player: int, spell: str | None) -> int:
+    """M-095:本場戰鬥中 player 使用的指定屬性戰術的傷害增減(modifier attr_damage_delta,target_player 為那一方)。"""
+    if spell is None or not game.db[spell].damage:   # 沒有傷害的戰術不因 +1 產生傷害
+        return 0
+    st = game.state
+    attr = game.db[spell].attr_name
+    return sum(m.amount for m in st.modifiers
+               if m.kind == "attr_damage_delta" and m.target_player == player and m.active(st.turn_no)
+               and m.data.get("attr") == attr)
 
 
 def _counter_damage_delta(game: Game, battle: BattleState) -> int:
@@ -3118,6 +3175,8 @@ def _jammer_holders(game: Game, player: int, on: str):
                 continue
             if spec["discard_self"] and restricted(game, player, NO_DISCARD_COST_EFFECTS):
                 continue                              # S-144(M-032 / Ex-034)
+            if spec["discard_self"] and zone == "partner" and partner_discard_blocked(game, player):
+                continue                              # M-107:不能棄掉搭檔(P-046)
             if spec["discard_self"] and zone == "mamodo" and own_mamodo_discard_blocked(game, player):
                 continue                              # P-048:不能棄掉自己場上的魔物
             if spec["discard_self"] and zone == "mamodo" and empties_own_field(game, player, slot):
@@ -3822,8 +3881,11 @@ def _guard_immune(game: Game, player: int, slot: MamodoSlot, ctx: dict) -> str |
 
 
 def _maybe_discard_protector(game: Game, batch: list[dict], player: int,
-                             slot: MamodoSlot, ctx: dict) -> None:
-    """P-012 雪莉:對自己布拉葛攻擊傷害進行保護的魔物,承受後直接入墓。"""
+                             slot: MamodoSlot, ctx: dict, damaged: bool = True) -> None:
+    """保護攻擊傷害的魔物入墓:P-012 雪莉「自分の『ブラゴ』によるダメージを『かばって』、ダメージを受けた魔物」
+    (protect_discard,依家族,承受傷害後);PR-017「この魔物による攻撃のダメージを『かばった』魔物」
+    (protect_discard_self,target_slot 為那隻魔物,沒有受到傷害也入墓;damaged=False 時只看這類)。
+    反擊的傷害不是攻擊,不適用。"""
     st = game.state
     battle = st.battle
     if battle is None or ctx.get("cause") != "battle_attack":
@@ -3831,8 +3893,15 @@ def _maybe_discard_protector(game: Game, batch: list[dict], player: int,
     atk_slot = st.slot_by_uid(battle.attacker, battle.attack_slot)
     atk_name = family(game, atk_slot) if atk_slot else None
     for m in st.modifiers:
-        if (m.kind == "protect_discard" and m.owner == battle.attacker
-                and m.active(st.turn_no) and m.data.get("mamodo") == atk_name):
+        if m.owner != battle.attacker or not m.active(st.turn_no):
+            continue
+        if m.kind == "protect_discard_self":      # PR-017:這隻魔物(target_slot)的攻擊,受不受傷害都入墓
+            hit = m.target_slot == battle.attack_slot
+        elif m.kind == "protect_discard":         # P-012:依家族,承受傷害後
+            hit = damaged and m.data.get("mamodo") == atk_name
+        else:
+            continue
+        if hit:
             if slot in st.players[player].slots:
                 _discard_slot(game, batch, player, slot, reason="protect_discard", source=m.source)
             return
@@ -3870,6 +3939,7 @@ def _handle_choose(game: Game, batch: list[dict], command: dict) -> None:
         guard = _guard_immune(game, owner, slot, ctx)
         if guard:     # S-079:以ウォンレイ保護對手攻擊的傷害時不受傷害
             game.emit(batch, "damage_prevented", player=owner, slot=slot.uid, reason="guard", source=guard)
+            _maybe_discard_protector(game, batch, owner, slot, ctx, damaged=False)   # PR-017:「かばった」魔物
         else:
             _apply_damage_item(game, batch,
                                {"kind": "slot", "player": owner,
@@ -3945,13 +4015,18 @@ def _end_phase_effects(game: Game) -> list:
     # 指定回合的結束階段待命(P-054「次の相手のターンのエンドフェイズに」):依 data["end_turn"],不看建立回合
     out += [(sb.kind, sb.source, sb) for sb in st.standby
             if sb.kind in ("end_phase_mj12_assault", "end_phase_present") and sb.data.get("end_turn") == st.turn_no]
-    # PR-011:回合玩家場上的結束階段常駐效果,條件成立且本次結束階段尚未解決者
+    # PR-011:回合玩家場上的結束階段常駐效果,條件成立且本次結束階段尚未解決者;
+    # Ex-082(END_PHASE_BOTH_TURNS)在對手回合的結束階段也列入(game-engine「非回合玩家場上的結束階段效果」)
+    for player in (st.turn_player, 1 - st.turn_player):
+        owner = st.players[player]
+        for number, slot in _field_cards(game, player, reg.END_PHASE):
+            if player != st.turn_player and number not in reg.END_PHASE_BOTH_TURNS:
+                continue
+            when = reg.END_PHASE_WHEN.get(number)
+            if (f"end_phase:{number}:{slot.uid}:{st.turn_no}" not in owner.used_abilities
+                    and (when is None or when.test(game, {"player": player}))):
+                out.append(("end_phase_field", number, (player, slot)))
     ps = st.players[st.turn_player]
-    for number, slot in _field_cards(game, st.turn_player, reg.END_PHASE):
-        when = reg.END_PHASE_WHEN.get(number)
-        if (f"end_phase:{number}:{slot.uid}" not in ps.used_abilities
-                and (when is None or when.test(game, {"player": st.turn_player}))):
-            out.append(("end_phase_field", number, slot))
     # 石版魔物の回復(規則書第 31、33 頁):回合玩家場上有石版状態的魔物,本次結束階段尚未處理
     if any(s.petrified for s in ps.slots) and f"stone_recovery:{st.turn_no}" not in ps.used_abilities:
         out.append(("stone_recovery", None, None))
@@ -4007,9 +4082,10 @@ def _resolve_end_phase_effect(game: Game, batch: list[dict], effect) -> None:
     if kind == "stone_recovery":
         _ask_stone_recovery(game, batch)
         return
-    if kind == "end_phase_field":           # PR-011:場上卡的結束階段效果
-        st.players[st.turn_player].used_abilities.add(f"end_phase:{source}:{obj.uid}")
-        reg.END_PHASE[source](game, batch, st.turn_player, obj)
+    if kind == "end_phase_field":           # PR-011 / Ex-082:場上卡的結束階段效果(obj 為 (持有者, 魔物槽))
+        player, slot = obj
+        st.players[player].used_abilities.add(f"end_phase:{source}:{slot.uid}:{st.turn_no}")
+        reg.END_PHASE[source](game, batch, player, slot)
         return
     st.standby.remove(obj)
     game.emit(batch, "standby_resolved", card=source, kind=kind)
@@ -4150,7 +4226,11 @@ def _continue_end_phase(game: Game, batch: list[dict], stage: int) -> None:
     for m in [m for m in st.modifiers if m.kind == "discard_partner_at_turn_end"]:
         slot = st.slot_by_uid(m.target_player, m.target_slot)
         if slot is not None and slot.partner == m.data.get("card"):
-            discard_attached_partner(game, batch, m.target_player, slot, reason="turn_end")
+            if partner_discard_blocked(game, m.target_player):   # M-107:回合結束時仍在「このターン中」
+                game.emit(batch, "partner_discard_prevented", player=m.target_player, slot=slot.uid,
+                          card=slot.partner, source=m.source)
+            else:
+                discard_attached_partner(game, batch, m.target_player, slot, reason="turn_end")
     # 時效到期與回合收尾
     st.modifiers = [m for m in st.modifiers if not _expires_now(m, st.turn_no)]
     st.standby = [s for s in st.standby
