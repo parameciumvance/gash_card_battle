@@ -282,7 +282,7 @@ negated                                                                ← 無�
 
 各類效果在引擎中的落點:
 - **誘發**:
-  - `reg.TRIGGERS` 在 `game.emit` 內同步執行。觸發當下以 `card_effect_blocked` 判斷「使えない」。效果樹會停下的觸發器(`reg.SUSPENDING_TRIGGERS`,目前 P-041、M-099)以快照重跑處理決策與擲硬幣。
+  - `reg.TRIGGERS` 在 `game.emit` 內同步執行。觸發當下以 `card_effect_blocked` 判斷「使えない」。效果樹會停下的觸發器(`reg.SUSPENDING_CARDS`,目前 P-041、M-099)以快照重跑處理決策與擲硬幣。
   - 同一事件依登記順序 × 玩家 0、1 × 魔物槽順序執行。
   - 出場時效果(`run_on_play`)與各規則時點的掛鉤(`BATTLE_START_STANDBYS`、結束階段的收集等)由引擎在固定時點呼叫。
 - **防止**:在各基本操作內查詢,事件提交前判斷,包括:
@@ -292,7 +292,11 @@ negated                                                                ← 無�
   - `keep_under_on_discard`;
   - `mp_guard`(P-020)。
   被防止時發出 `*_prevented` 事件,不發出原本的事件。
-- **替代**:沒有共通的替代階段。M-055 以攻擊時的待命改變那個戰術的傷害對象。M-089 實作時在 MP 增加加上替代,先決定接受者再套用上限與「ふやせない」(使用者 2026-11-27 選定)。
+- **替代**:只有 MP 增加有共通的替代階段(season5-mamodo-c2b):
+  - `gain_mp` 先執行 `_replace_mp_gain`。戰鬥階段中(`in_battle_phase`,不含結束階段的處理),接受者的對手場上的 `reg.MP_GAIN_REPLACEMENT`(M-089)依魔物槽順序執行替代效果樹,`_settle_nested_choices` 處理擲硬幣子階段。
+  - 成立時改成持有者增加(`by` 也改為持有者),發出 `mp_gain_replaced`,再讓新接受者的對手判斷;超過 100 次拋出 `RuntimeError`。
+  - 之後才套用 P-020 與 `_allowed_mp_gain`(先決定接受者再套用限制,使用者 2026-11-27 選定)。
+  - M-055 以攻擊時的待命改變那個戰術的傷害對象。其他事件類型沒有共通的替代階段。
 - **擲硬幣子階段**:效果樹的 `Coin` 節點可以暫停,等改變硬幣的效果(第 47 頁);`flip_coins` 只在有可用的改變方式時才暫停。
 - **ジャマー**:對手的行動前存快照,行動解決後詢問,使用時還原(見「1 個行動、ジャマー與「使えない」」)。這是事後撤銷,不是介入。
 
@@ -300,8 +304,8 @@ negated                                                                ← 無�
 
 Python 的呼叫堆疊不能存進 state,所以誘發效果要決策時,不在原地停住,而是中止整個指令,回答後重跑:
 
-- **快照**:`engine._suspend_snapshot` 在雙方的魔書、場上或棄牌區有 `reg.SUSPENDING_TRIGGERS` 的卡時,於指令開始前存 `{state, jammer, jammer_coin, events_len}`。其他對局不存,也不錄亂數。
-- **中止點**:`Game._settle_trigger_choices`。觸發器的 handler 執行後,`st.pending` 換成了新的物件時:
+- **快照**:`engine._suspend_snapshot` 在雙方的魔書、場上或棄牌區有 `reg.SUSPENDING_CARDS` 的卡時,於指令開始前存 `{state, jammer, jammer_coin, events_len}`。其他對局不存,也不錄亂數。
+- **中止點**:`Game._settle_nested_choices`。觸發器的 handler 執行後,`st.pending` 換成了新的物件時:
   - 重跑中有錄下的答案(`game.replay_answers`)→ 以 `_handle_choose` 套用,再檢查;
   - 沒有答案 → 拋出 `TriggerSuspended`。
   建立 pending 的地方都不用改。擲硬幣子階段的 pending 在重跑時,`Coin.run` 已結束、`_INFLIGHT` 沒有它的 token,resolver 走一般的 `resume`。

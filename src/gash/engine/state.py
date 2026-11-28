@@ -251,6 +251,8 @@ class GameState:
     interrupted_attack: dict | None = None
     battle: BattleState | None = None
     pending: PendingChoice | None = None
+    # 結束階段處理中(phase 仍是 BATTLE;結束階段不是可停留的階段)。回合開始時清除。
+    in_end_phase: bool = False
     modifiers: list[Modifier] = field(default_factory=list)
     standby: list[Standby] = field(default_factory=list)
     battle_phase_acted: bool = False      # 本回合戰鬥階段中已有行動(PR-005「バトルフェイズの一番最初」)
@@ -333,6 +335,8 @@ class Game:
     suspended: dict | None = None
     # 重跑中尚未套用的答案(行程內暫存,只在 engine.submit 重跑期間不為 None)
     replay_answers: list | None = None
+    # MP 增加的替代效果樹的結果(行程內暫存;engine._replace_mp_gain 執行前清空、執行後讀取)
+    mp_gain_replaced_by: int | None = None
 
     def emit(self, batch: list[dict], type_: str, **payload) -> dict:
         ev = {"seq": len(self.events), "type": type_, **payload}
@@ -366,11 +370,11 @@ class Game:
                         if number in cards and not card_effect_blocked(self, owner, slot, number):
                             before = self.state.pending
                             handler(self, batch, owner, slot, ev)
-                            self._settle_trigger_choices(batch, before)
+                            self._settle_nested_choices(batch, before)
         finally:
             self._trigger_depth -= 1
 
-    def _settle_trigger_choices(self, batch: list[dict], before) -> None:
+    def _settle_nested_choices(self, batch: list[dict], before) -> None:
         """誘發效果建立了新的決策:重跑中有錄下的答案就直接套用,否則中止目前的指令。
         觸發它的效果要等這個誘發效果解決完才繼續(規則書第 38 頁)。"""
         from .engine import _handle_choose

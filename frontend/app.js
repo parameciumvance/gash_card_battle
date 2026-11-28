@@ -3901,6 +3901,7 @@ function effectText(e) {
   if (e.copy_card && DICT[`${key}.copy`] !== undefined) key += ".copy";    // M-035 魔力等於選定的魔物
   if (e.side && DICT[`${key}.${e.side}`] !== undefined) key += `.${e.side}`;   // MJ-002 / MJ-005 攻擊 / 防禦
   if (e.phase && DICT[`${key}.${e.phase}`] !== undefined) key += `.${e.phase}`;   // Ex-054 只在戰鬥階段(E-056 整回合)
+  if (e.opponent_attack && DICT[`${key}.opponent`] !== undefined) key += ".opponent";   // S-153 對手每次攻擊時
   if (DICT[key] === undefined) return (TEXT[e.source] && TEXT[e.source].effect) || e.source;
   const changes = [];
   if (e.base_zero) changes.push(t("effect.piece.base_zero"));
@@ -4479,6 +4480,9 @@ function logLine(ev) {
     case "mamodo_petrified": return t("log.mamodo_petrified", { ...P, card: cname(ev.card) });
     case "mamodo_unpetrified": return t("log.mamodo_unpetrified", { ...P, card: cname(ev.card) });
     case "card_discarded": return t("log.card_discarded", { ...P, card: cname(ev.card) });
+    case "mp_gain_replaced":   // M-089:MP 增加的對象被替代
+      return t("log.mp_gain_replaced", { from: pname(ev.from_player), to: pname(ev.to_player), n: ev.amount,
+        source: cname(ev.source) });
     case "partner_discard_prevented":   // M-107:搭檔不會被棄掉
       return t("log.partner_discard_prevented", { ...P, card: cname(ev.card), source: cname(ev.source) });
     case "field_card_effect": return t("log.field_card_effect", { ...P, card: cname(ev.card), n: ev.amount });

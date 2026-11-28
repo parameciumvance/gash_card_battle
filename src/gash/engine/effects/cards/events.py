@@ -30,7 +30,7 @@ from ..tree import (
     GainMpReducedByOpponent, HasOptions, HeadsAtLeast, HeadsCount, HealAllOwnMamodo, HealSlot,
     LockChosenOpponentMamodo, ModifyNamedSpellsThisTurn, NextStartPhase, OpponentBookCards, OpponentBookPagesAround, OpponentMamodo,
     OpponentPartneredMamodo, OrSkip, OwnEmptyBookPages, OwnHasPartner, OwnInjuredMamodo, OwnMamodo,
-    OwnMamodoAndPartnerCount, OwnPartneredMamodo, PartnerDiscardedThisTurn, PeekOpponentOpenPages, PlayablePartnerInDiscard,
+    OwnMamodoAndPartnerCount, OwnPartneredMamodo, PartnerDiscardedThisTurn, PeekOpponentOpenPages, PlayablePartnerInDiscard, SlotsForDiscardPartner,
     PlayMamodoFromBook, ProtectAnyway, RaiseEventLimitThisTurn, ReduceOpponentMp, ReduceOpponentMpUnlessReducedLastTurn,
     ReduceOwnMp, Ref,
     RemovePowerUps, RemoveRestrictions, RestrictBothPlayers, RestrictOpponent, RestrictOthersThanChosen, RestrictSelf,
@@ -95,7 +95,11 @@ reg.event("E-011", when=HasOptions(PlayablePartnerInDiscard()), effect=CoinWithP
     count=1, on=HeadsAtLeast(1), cost=2, prompt="paid_reflip",
     then=Choose(
         PlayablePartnerInDiscard(), bind="choice", prompt="pick_partner_in_discard",
-        then=AttachPartnerFromDiscard(spec=PlayablePartnerInDiscard()),
+        # 可裝的魔物有多隻時由使用者選(使用者 2026-11-28;原本自動裝在第一隻)
+        then=Choose(
+            SlotsForDiscardPartner(), bind="slot", prompt="pick_mamodo_for_partner",
+            then=AttachPartnerFromDiscard(spec=PlayablePartnerInDiscard(), slot=Ref("slot")),
+        ),
     ),
 ))
 
@@ -196,7 +200,11 @@ reg.event("E-022", when=has_partner_discarded_this_turn, effect=Coin(
     count=1, on=HeadsAtLeast(1),
     then=Choose(
         PartnerDiscardedThisTurn(), bind="choice", prompt="pick_partner_in_discard",
-        then=AttachPartnerFromDiscard(),
+        # 可裝的魔物有多隻時由使用者選(比照 E-011,使用者 2026-11-28)
+        then=Choose(
+            SlotsForDiscardPartner(), bind="slot", prompt="pick_mamodo_for_partner",
+            then=AttachPartnerFromDiscard(slot=Ref("slot")),
+        ),
     ),
 ))
 

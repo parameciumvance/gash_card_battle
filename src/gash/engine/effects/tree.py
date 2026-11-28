@@ -482,10 +482,18 @@ class OwnMamodo:
 
 @dataclass(frozen=True)
 class PlayablePartnerInDiscard:
-    """棄牌堆中的搭檔卡:其家族魔物在場上尚有空位,且場上沒有同名搭檔(E-011)。"""
+    """棄牌堆中的搭檔卡:其家族魔物在場上尚有空位,且場上沒有同名搭檔(E-011)。name 指定時只列該名稱(M-092)。
+    可裝的魔物有多隻時由使用者選(SlotsForDiscardPartner;使用者 2026-11-28)。"""
+    name: str = ""
 
     @staticmethod
-    def _targets(game, player) -> list[dict]:
+    def slots_for(game, player, card) -> list:
+        """可裝備 card 的魔物:同家族、尚未裝備搭檔、沒有被禁止裝備搭檔。"""
+        return [s for s in game.state.players[player].slots
+                if family(game, s) == card.related_mamodo
+                and s.partner is None and not partner_attach_blocked(game, player, s)]
+
+    def _targets(self, game, player) -> list[dict]:
         from ..engine import discard_return_blocked, name_deploy_blocked
         if discard_return_blocked(game, player):   # M-085
             return []
@@ -493,18 +501,16 @@ class PlayablePartnerInDiscard:
         out = []
         for i, number in enumerate(ps.discard):
             card = game.db[number]
-            if card.type != PARTNER:
+            if card.type != PARTNER or (self.name and card.name_ja != self.name):
                 continue
-            slot = next((s for s in ps.slots
-                         if family(game, s) == card.related_mamodo
-                         and s.partner is None and not partner_attach_blocked(game, player, s)), None)
-            if slot is None:
+            slots = self.slots_for(game, player, card)
+            if not slots:
                 continue
             if any(game.db[s.partner].name_ja == card.name_ja for s in ps.slots if s.partner):
                 continue
             if name_deploy_blocked(game, player, card):   # Ex-053
                 continue
-            out.append(discard_option(player, i, number, slot_uid=slot.uid))
+            out.append(discard_option(player, i, number, slot_uid=slots[0].uid))
         return out
 
     def options(self, game, ctx) -> list[dict]:
@@ -515,6 +521,25 @@ class PlayablePartnerInDiscard:
         if value not in {t["value"] for t in self._targets(game, ctx["player"])}:
             raise IllegalCommand("choose.invalid", "須選擇棄牌區中可放出的搭檔卡")
 
+
+
+@dataclass(frozen=True)
+class SlotsForDiscardPartner:
+    """可裝備棄牌區 index 綁定那張搭檔卡的魔物(E-011 / M-092)。選項值為 slot UID。"""
+    index: Ref = Ref("choice")
+
+    def options(self, game, ctx) -> list[dict]:
+        ps = game.state.players[ctx["player"]]
+        idx = ctx.get(self.index.name)
+        if not isinstance(idx, int) or not 0 <= idx < len(ps.discard):
+            return []
+        card = game.db[ps.discard[idx]]
+        return [slot_option(ctx["player"], s) for s in PlayablePartnerInDiscard.slots_for(game, ctx["player"], card)]
+
+    def validate(self, game, ctx, value) -> None:
+        from ..engine import IllegalCommand
+        if value not in {o["value"] for o in self.options(game, ctx)}:
+            raise IllegalCommand("choose.invalid", "須選擇可裝備此搭檔的魔物")
 
 @dataclass(frozen=True)
 class OwnOpenPages:
@@ -1757,6 +1782,7 @@ class AttachPartnerFromDiscard(Effect):
     spec: Any = field(default_factory=PartnerDiscardedThisTurn)
     index: Ref = Ref("choice")
     until_turn_end: bool = False   # S-090「このターンが終わると捨て札になる」
+    slot: Ref | None = None        # 使用者選的裝備對象(E-011 / M-092);None 時用 spec 的對象
 
     def run(self, rt, ctx, path):
         game = rt.game
@@ -1767,8 +1793,11 @@ class AttachPartnerFromDiscard(Effect):
         t = targets.get(idx)
         if t is None:      # 場面已變化(Choose 已驗證過,理論上不會發生),防禦性放棄
             return True
+        uid = ctx.get(self.slot.name) if self.slot is not None else t["slot_uid"]
+        slot = game.state.slot_by_uid(player, uid)
+        if slot is None or slot.partner is not None:   # 理論上 Choose 已驗證;防禦性放棄
+            return True
         number = ps.discard.pop(idx)
-        slot = game.state.slot_by_uid(player, t["slot_uid"])
         slot.partner = number
         game.emit(rt.batch, "card_played", player=player, card=number, slot=slot.uid,
                   zone="partner", from_discard=True)
@@ -2942,6 +2971,16 @@ class ScheduleAttackSpellBoost(Effect):
     def run(self, rt, ctx, path):
         schedule_standby(rt.game, rt.batch, kind="attack_spell_boost", source=ctx["source"], owner=ctx["player"],
                          data={"power": self.power, "damage": self.damage, "expires": "next_battle"})
+        return True
+
+
+@dataclass(frozen=True)
+class ReplaceMpGainRecipient(Effect):
+    """MP 增加的替代成立:改成持有者(ctx["player"])的 MP 增加(M-089「相手のMPではなく自分のMPがふえる」)。
+    結果寫進行程內暫存 game.mp_gain_replaced_by,由 engine._replace_mp_gain 讀取。"""
+
+    def run(self, rt, ctx, path):
+        rt.game.mp_gain_replaced_by = ctx["player"]
         return True
 
 
@@ -4446,6 +4485,25 @@ class ScheduleOnAttack(Effect):
 
 
 @dataclass(frozen=True)
+class AnyAttack:
+    """攻擊時待命(reg.on_attack)的條件:任何攻擊都算,戰術、魔物效果、場上卡的攻擊(S-153「相手が攻撃するとき」)。"""
+
+    def __call__(self, game, standby, attack) -> bool:
+        return True
+
+
+@dataclass(frozen=True)
+class ScheduleOnOpponentAttack(Effect):
+    """[待命] 下一個回合(對手的回合)中,對手每次宣告攻擊時解決 reg.on_attack 登記的效果(S-153
+    「次のターン中に、相手が攻撃するとき」)。持續到下一個回合結束,每場攻擊各解決一次(使用者 2026-11-28)。"""
+
+    def run(self, rt, ctx, path):
+        schedule_standby(rt.game, rt.batch, kind="on_attack", source=ctx["source"], owner=ctx["player"],
+                         data={"expires": "next_turn", "opponent_attack": True})
+        return True
+
+
+@dataclass(frozen=True)
 class ContinueAttackDeclaration(Effect):
     """攻擊時的待命效果結束:回到攻擊宣告的流程(下一個待命、宣告時效果)。由 tree.register_on_attack 加在樹尾。"""
 
@@ -4903,6 +4961,16 @@ def register_spell_nonbattle(number: str, tree: Effect):
     def handler(game, batch, player, user_slot=None):   # user_slot:使用這張戰術的魔物(S-136;S-140 可為 None)
         run_effect(game, batch, effect_id, {"player": player, "source": number, "user_slot": user_slot})
     return handler
+
+
+def register_mp_gain_replacement(number: str, tree: Effect) -> str:
+    """MP 增加的替代(reg.mp_gain_replacement);ctx:player=持有者、recipient=原本的接受者、amount。"""
+    return _install(number, "mp_gain_replacement", tree)
+
+
+def register_end_phase_tree(number: str, tree: Effect) -> str:
+    """結束階段解決的效果樹(reg.end_phase_tree,M-092):樹尾接上 ContinueEndPhase,回到結束階段的流程。"""
+    return _install(number, "end_phase_tree", Sequence(steps=(tree, ContinueEndPhase())))
 
 
 def register_on_attack(number: str, tree: Effect) -> str:
@@ -5395,6 +5463,58 @@ class MamodoDiscardedThisTurn:
 
     def __call__(self, game, player, slot=None) -> bool:
         return bool(self._targets(game, player))
+
+
+@dataclass(frozen=True)
+class OwnDiscardMamodoNamed:
+    """自己棄牌區中名稱為 name(完全相符)、可放出的魔物卡(M-092「自分の捨て札の『キャンチョメ』」)。
+    放出規則同 Ex-094:場上未滿、要疊放的卡需要對象、不與場上同名;M-085、Ex-053 照常。選項值為棄牌區索引。"""
+    name: str = ""
+
+    def options(self, game, ctx) -> list[dict]:
+        from ..cards import MAMODO
+        from ..engine import MAX_FIELD_MAMODO, discard_return_blocked, name_deploy_blocked, same_name_in_play
+        player = ctx["player"]
+        ps = game.state.players[player]
+        if discard_return_blocked(game, player) or len(ps.slots) >= MAX_FIELD_MAMODO:
+            return []
+        out = []
+        for i, number in enumerate(ps.discard):
+            card = game.db[number]
+            if card.type != MAMODO or card.name_ja != self.name or name_deploy_blocked(game, player, card):
+                continue
+            if number in reg.STACK_ON:
+                if stack_base(game, player, number) is None:
+                    continue
+            elif same_name_in_play(game, player, card):
+                continue
+            out.append(discard_option(player, i, number))
+        return out
+
+    def validate(self, game, ctx, value) -> None:
+        from ..engine import IllegalCommand
+        if value not in {o["value"] for o in self.options(game, ctx)}:
+            raise IllegalCommand("choose.invalid", "須選擇棄牌區中可放出的魔物卡")
+
+
+@dataclass(frozen=True)
+class ScheduleEndPhaseTree(Effect):
+    """[待命] 本回合的結束階段解決這張卡以 reg.end_phase_tree 登記的效果樹(M-092)。"""
+
+    def run(self, rt, ctx, path):
+        schedule_standby(rt.game, rt.batch, kind="end_phase_tree", source=ctx["source"], owner=ctx["player"],
+                         data={"effect_id": f"{ctx['source']}:end_phase_tree"})
+        return True
+
+
+@dataclass(frozen=True)
+class ContinueEndPhase(Effect):
+    """結束階段的效果樹結束:回到結束階段,解決下一個效果。由 tree.register_end_phase_tree 加在樹尾。"""
+
+    def run(self, rt, ctx, path):
+        from ..engine import _resolve_end_phase_effects
+        _resolve_end_phase_effects(rt.game, rt.batch)
+        return True
 
 
 @dataclass(frozen=True)

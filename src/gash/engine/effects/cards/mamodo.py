@@ -9,7 +9,8 @@ from .. import registry as reg
 from ..tree import (
     AdjustAttrSpellDamageThisBattle, ProtectorsOfSelfDiscardedThisTurn, ScheduleNoProtectOwnSpellNextBattle,
     SelfAttackedInPreviousOwnTurn, UsedNonCommandSpellThisTurn,
-    SetBothMp, TurnPagesBack,
+    SetBothMp, TurnPagesBack, ReplaceMpGainRecipient, OwnDiscardMamodoNamed, ScheduleEndPhaseTree,
+    SlotsForDiscardPartner, PlayablePartnerInDiscard, AttachPartnerFromDiscard, DeployMamodoFromDiscard,
     OwnAttackOngoing, OwnBookDamageAtLeast, RefundAttackCost, own_mp_reduced_by_opponent, OpponentTurnedOwnBookBack,
     DamageOpponentBook, RestrictBothPlayers,
     AddPowerToOpponentSide, DamageOpponentMamodoWithPowerZero, OpponentDiscardableFieldCards,
@@ -402,6 +403,10 @@ reg.activated("M-087", mode="mp", mp_cost=2, timing="nonbattle", condition=Oppon
 reg.activated("M-088", mode="declare", timing="nonbattle", condition=SelfAttackedInPreviousOwnTurn(),
               effect=ScheduleFreeSpell(max_cost=None, side="defense"))
 
+# バトルフェイズ中、相手のMPがふえるとき:持有者擲硬幣,正面時改成持有者增加(替代先於 P-044 / M-102 等限制;
+# 替代後算持有者自己的效果,P-020 會擋;對手的 M-089 再判斷,可來回替代)
+reg.mp_gain_replacement("M-089", effect=Coin(count=1, then=ReplaceMpGainRecipient()))
+
 # M-090:「ゾフィス」としてあつかう;ジャマー,擲幣正面才無效
 reg.treated_as("M-090", "ゾフィス")
 reg.jammer("M-090", mp_cost=2, on="event", coin=True)
@@ -409,6 +414,20 @@ reg.jammer("M-090", mp_cost=2, on="event", coin=True)
 # 「この魔物の術」照名稱判定(使用者確認):ゼオン的ザケル不算;防禦方的保護在那場戰鬥中禁止(同 S-060)
 reg.rule_spell_compat("M-091", check=CanUseSpellNamed(mamodo="ゼオン", name="ザケル"))
 reg.activated("M-091", mode="mp", mp_cost=2, timing="nonbattle", effect=ScheduleNoProtectOwnSpellNextBattle())
+
+# このカードが捨て札になったとき(疊在下層時也算;受「使えない」時不排定)→ 本回合結束階段:
+# 捨て札の「キャンチョメ」1枚まで(可選自己)放出後,「パルコ・フォルゴレ」1枚まで裝上(只列有可裝對象的;多隻時由持有者選)
+FOLGORE = "パルコ・フォルゴレ"
+reg.on_discard("M-092", effect=ScheduleEndPhaseTree())
+reg.end_phase_tree("M-092", effect=Sequence(steps=(
+    Choose(OrSkip(OwnDiscardMamodoNamed(name="キャンチョメ")), bind="card", prompt="pick_card_in_own_discard",
+           then=When(Bound("card", None), otherwise=DeployMamodoFromDiscard())),
+    Choose(OrSkip(PlayablePartnerInDiscard(name=FOLGORE)), bind="choice", prompt="pick_partner_in_discard",
+           then=When(Bound("choice", None), otherwise=Choose(
+               SlotsForDiscardPartner(), bind="slot", prompt="pick_mamodo_for_partner",
+               then=AttachPartnerFromDiscard(spec=PlayablePartnerInDiscard(name=FOLGORE), slot=Ref("slot")),
+           ))),
+)))
 
 # M-093:以實際開始的戰鬥計次,使用前已攻擊的也算;「攻撃」不是 E-045 的三種限制
 reg.activated("M-093", mode="mp", mp_cost=1, timing="nonbattle",

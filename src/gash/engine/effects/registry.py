@@ -134,7 +134,7 @@ MAX_COPIES: dict[str, int] = {}
 # [IN PLAY] 事件型觸發器: 事件型別 -> [(卡號, fn(game, batch, owner, slot, event))]
 TRIGGERS: dict[str, list[tuple[str, Callable]]] = {}
 # 效果樹會停下(Choose / Coin)的觸發器卡號(game-engine「誘發效果的中途決策」)
-SUSPENDING_TRIGGERS: set[str] = set()
+SUSPENDING_CARDS: set[str] = set()
 
 # 查詢型 hook(驗證/結算時查詢場上卡)
 # 傷害/負傷免疫: 卡號 -> fn(game, player, slot, ctx) -> bool(True=免疫)
@@ -198,6 +198,8 @@ OPPONENT_EVENT_COST: dict[str, int] = {}
 REVEAL_OPPONENT_PAGES: set[str] = set()
 BLOCK_DISCARD_RETURN: set[str] = set()      # 對手不能把棄牌區的卡放回場上或魔書(M-085)
 START_PHASE_MP_CAP: dict[str, int] = {}     # 對手在對手的開始階段增加的 MP 合計上限(M-076)
+# 「相手のMPがふえるとき…相手のMPではなく自分のMPがふえる」(M-089):卡號 → 效果樹 id(game-engine「MP 增加的替代」)
+MP_GAIN_REPLACEMENT: dict[str, str] = {}
 MP_CAP: dict[str, int] = {}                 # 雙方的 MP 不會超過的上限(M-102)
 UNSELECTABLE: dict[str, dict] = {}          # 雙方都不能選這隻魔物(M-075;Ex-099 alone)
 LOCK_AFTER_OWN_SPELL: set[str] = set()      # 使用這隻魔物的戰術後,下一回合它的魔物效果不能用(M-075)
@@ -403,7 +405,7 @@ def trigger(number: str, event_type: str, *, effect=None):
         handler = tree.register_trigger(number, event_type, effect, legacy)
         TRIGGERS.setdefault(event_type, []).append((number, handler))
         if effect.may_suspend:   # 解決途中會停下等決策:對局含這張卡時,指令要存快照(engine._suspend_snapshot)
-            SUSPENDING_TRIGGERS.add(number)
+            SUSPENDING_CARDS.add(number)
         return None
 
     def deco(fn):
@@ -436,7 +438,7 @@ PASSIVE_TABLES = ("START_PHASE", "END_PHASE", "STATIC_POWER", "STATIC_SPELL_POWE
                   "BLOCK_DISCARDED_NAMES", "BOOK_HIDDEN", "BLOCK_OWN_MAMODO_DISCARD", "BLOCK_TURN_BACK", "BLOCK_EFFECT_PAGE_TURN", "OUTSIDE_PAGE_LOCK", "ATTACK_LOST_MP", "COIN_THROWN_MP", "PARTNER_DISCARD_GUARD", "BATTLE_PHASE_MP_LOCK",
                   "BLOCK_OPPONENT_FAMILY", "OPPONENT_EVENT_LOCK", "FAMILY_ATTR_SPELLS", "BLOCK_OPPONENT_BOOK_DAMAGE",
                   "BLOCK_OPPONENT_COIN_CHANGE", "BLOCK_TURN_BACK_EFFECTS", "MP_ZERO_BONUS", "OPPONENT_FREE_EVENT_COST",
-                  "FREE_EVENTS_AT_ZERO_MP", "KEEP_UNDER_ON_DISCARD", "MP_CAP")
+                  "FREE_EVENTS_AT_ZERO_MP", "KEEP_UNDER_ON_DISCARD", "MP_CAP", "MP_GAIN_REPLACEMENT")
 
 
 def has_passive(number: str | None) -> bool:
@@ -565,6 +567,21 @@ def battle_phase_mp_lock(number: str):
 def opponent_event_lock(number: str):
     """此搭檔在場上時,持有者的戰鬥階段中對手不能使用事件卡(P-038)。"""
     OPPONENT_EVENT_LOCK.add(number)
+
+
+def end_phase_tree(number: str, *, effect):
+    """待命 end_phase_tree(ScheduleEndPhaseTree 排定)在結束階段解決的效果樹,可建立決策(M-092)。"""
+    from . import tree
+    tree.register_end_phase_tree(number, effect)
+
+
+def mp_gain_replacement(number: str, *, effect):
+    """場上的這張卡:戰鬥階段中持有者的對手 MP 增加時執行 effect(效果樹,ctx 含 recipient / amount);
+    效果樹以 ReplaceMpGainRecipient 表示「改成持有者的 MP 增加」(M-089)。可停下(擲硬幣子階段)。"""
+    from . import tree
+    MP_GAIN_REPLACEMENT[number] = tree.register_mp_gain_replacement(number, effect)
+    if effect.may_suspend:
+        SUSPENDING_CARDS.add(number)
 
 
 def on_attack(number: str, *, effect, when: Callable):
