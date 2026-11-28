@@ -1613,10 +1613,10 @@ document.addEventListener("keydown", (ev) => {
 function inNonBattle() { return S.phase === "battle" && !S.battle && !S.battle_in && !S.pending; }
 
 // 目前的時機(時機指示、行動欄摘要與提示共用):start / nonbattle / battle_in / defense / effects / end / over。
-// 結束階段沒有自己的 phase 值,只在魔物消失處理等待選頁時停下
+// 結束階段(phase "end")只在等待決策時停下:效果排序、石版魔物回復、魔物消失處理的選頁等
 function currentTiming() {
   if (S.phase === "game_over") return "over";
-  if (S.pending && S.pending.kind === "deploy_page") return "end";
+  if (S.phase === "end") return "end";
   if (S.phase === "start") return "start";
   if (S.battle_in) return "battle_in";
   if (S.battle) return S.battle.step === "defense" ? "defense" : "effects";

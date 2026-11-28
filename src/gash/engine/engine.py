@@ -19,7 +19,7 @@ from .effects.primitives import (
     stack_base,
 )
 from .state import (
-    BATTLE, BOOK_SIZE, active_slots, DUR_BATTLE, DUR_NEXT_TURN, DUR_TURN, DUR_UNTIL_END_NEXT_TURN,
+    BATTLE, BOOK_SIZE, END, active_slots, DUR_BATTLE, DUR_NEXT_TURN, DUR_TURN, DUR_UNTIL_END_NEXT_TURN,
     DUR_UNTIL_END_OWN_NEXT_TURN, GAME_OVER, MAMODO_LOCKED, MAX_FIELD_MAMODO, NO_ATTACK_SPELL, NO_DEFENSE,
     NO_ATTACK, NO_DEFENSE_SPELL_SLOT, NO_EFFECTS_AND_SPELLS, NO_EVENTS, NO_MAMODO_EFFECTS, NO_NAMED_SPELLS,
     ATTACK_ONCE, EFFECTS_LOCKED, FIELD_LOCKED, MAMODO_EFFECTS_LOCKED, NO_PARTNER_ATTACH, PARTNER_LOCKED, NO_DISCARD_COST_EFFECTS, NO_MP_GAIN, PARTNER_NO_DISCARD, NO_STONE_TABLET_EFFECTS, NO_PARTNER_EFFECTS, NO_PROTECT, NO_PROTECT_SLOT, NO_SPELLS, ONLY_MAMODO, PROTECT_ONLY, SETUP, START, STEP_DEFENSE, STEP_EFFECTS,
@@ -806,8 +806,8 @@ def gain_mp(game: Game, batch: list[dict], player: int, amount: int, reason: str
 
 
 def in_battle_phase(game: Game) -> bool:
-    """「バトルフェイズ中」:戰鬥階段,不含結束階段的處理(結束階段時 phase 仍是 BATTLE)。"""
-    return game.state.phase == BATTLE and not game.state.in_end_phase
+    """「バトルフェイズ中」:phase 為戰鬥階段(結束階段是 END,不算)。"""
+    return game.state.phase == BATTLE
 
 
 MAX_MP_GAIN_REPLACEMENTS = 100   # 安全上限:不是規則(來回替代每輪都要擲出正面),超過代表引擎有誤
@@ -4118,7 +4118,7 @@ def _handle_choose(game: Game, batch: list[dict], command: dict) -> None:
 
 def _end_phase(game: Game, batch: list[dict]) -> None:
     st = game.state
-    st.in_end_phase = True
+    st.phase = END
     game.emit(batch, "phase_changed", phase="end", turn=st.turn_no)
     _resolve_end_phase_effects(game, batch)
 
@@ -4388,7 +4388,6 @@ def _continue_end_phase(game: Game, batch: list[dict], stage: int) -> None:
     st.turn_no += 1
     st.turn_player = 1 - st.turn_player
     st.phase = START
-    st.in_end_phase = False
     st.action_player = None
     st.consecutive_passes = 0
     game.emit(batch, "turn_started", turn=st.turn_no, player=st.turn_player)
