@@ -25,7 +25,7 @@ from .primitives import (
     empties_own_field,
     add_modifier, add_power, add_restriction, add_spell_power, attach_partner_from_book, coin_info,
     discard_from_book, discard_option, discard_partner, flip_coins, partner_discard_prevented,
-    family, heal_slot, mamodo_name, mark_opp_mp_reduced, mp_guarded, partner_discard_guarded, own_book_turn_effect, page_option, play_mamodo_from_book, reduce_mp,
+    family, families, acting_names, heal_slot, mamodo_name, mark_opp_mp_reduced, mp_guarded, partner_discard_guarded, own_book_turn_effect, page_option, play_mamodo_from_book, reduce_mp,
     mp_counter_after_reduction, mp_zero_bonus, reduce_opponent_mp, return_to_book, run_on_play, selectable_opponent_slots,
     selectable_own_slots,
     card_name_key,
@@ -490,7 +490,7 @@ class PlayablePartnerInDiscard:
     def slots_for(game, player, card) -> list:
         """可裝備 card 的魔物:同家族、尚未裝備搭檔、沒有被禁止裝備搭檔。"""
         return [s for s in game.state.players[player].slots
-                if family(game, s) == card.related_mamodo
+                if card.related_mamodo in families(game, s)
                 and s.partner is None and not partner_attach_blocked(game, player, s)]
 
     def _targets(self, game, player) -> list[dict]:
@@ -786,7 +786,7 @@ def partner_attach_blocked(game, player, slot) -> bool:
 def _partner_slots(game, player, card) -> list:
     """player 場上可裝備 card(搭檔卡)的魔物:同家族、尚未裝備搭檔、不是石版状態。"""
     return [s for s in game.state.players[player].slots
-            if family(game, s) == card.related_mamodo and s.partner is None and not s.petrified
+            if card.related_mamodo in families(game, s) and s.partner is None and not s.petrified
             and not partner_attach_blocked(game, player, s)]
 
 
@@ -818,7 +818,7 @@ class AttachablePartnerPagesInOwnBook:
                 continue
             leaving = game.db[self_slot.partner]
             slots = _partner_slots(game, player, card) + (
-                [self_slot] if family(game, self_slot) == card.related_mamodo else [])
+                [self_slot] if card.related_mamodo in families(game, self_slot) else [])
             if slots and (not same_name_in_play(game, player, card) or card.name_ja == leaving.name_ja):
                 out.append(page_option(player, p, card.number))
         return out
@@ -968,7 +968,7 @@ class PartnerDiscardedThisTurn:
             if name_deploy_blocked(game, player, card):   # Ex-053:本回合入墓的搭檔本身就同名
                 continue
             slot = next((s for s in ps.slots
-                         if family(game, s) == card.related_mamodo
+                         if card.related_mamodo in families(game, s)
                          and s.partner is None and not partner_attach_blocked(game, player, s)), None)
             if slot is None:
                 continue
@@ -1017,14 +1017,20 @@ class DeployableMamodoInOwnBook:
     def _targets(game, player) -> list[dict]:
         from ..engine import MAX_FIELD_MAMODO, name_deploy_blocked, own_book_pages, same_name_in_play
         from ..cards import MAMODO
+        from ..engine import w_place_block
         ps = game.state.players[player]
-        if len(ps.slots) >= MAX_FIELD_MAMODO:
-            return []
+        full = len(ps.slots) >= MAX_FIELD_MAMODO
         out = []
         for p in own_book_pages(game, player):          # Ex-060
             number = ps.card_at(p)
             card = game.db[number]
             if card.type != MAMODO or name_deploy_blocked(game, player, card):   # Ex-053
+                continue
+            if card.w_names:                             # W 魔物:要有底(場上已滿也可以,底會被棄掉)
+                if w_place_block(game, player, card) is None:
+                    out.append(page_option(player, p, number))
+                continue
+            if full:
                 continue
             if number in reg.STACK_ON:
                 if stack_base(game, player, number) is None:
@@ -2241,6 +2247,10 @@ class DeployMamodoFromBook(Effect):
         ps = game.state.players[player]
         number = ps.card_at(page)
         ps.consumed_pages.add(page)
+        if game.db[number].w_names:
+            from ..engine import place_w_mamodo
+            place_w_mamodo(game, rt.batch, player, number)
+            return True
         if number in reg.STACK_ON:
             slot = stack_base(game, player, number)
             slot.stack.append(number)   # 疊放繼承前身的負傷狀態
@@ -2681,7 +2691,7 @@ class HealOwnFamily(Effect):
     def run(self, rt, ctx, path):
         player = ctx["player"]
         for s in list(rt.game.state.players[player].slots):
-            if family(rt.game, s) == self.family:
+            if self.family in families(rt.game, s):
                 heal_slot(rt.game, rt.batch, player, s, ctx["source"])
         return True
 
@@ -4006,7 +4016,7 @@ class OwnAttackBy:
         if b is None or b.attacker != player:
             return False
         attacker = game.state.slot_by_uid(player, b.attack_slot)
-        return attacker is not None and family(game, attacker) == self.mamodo
+        return attacker is not None and self.mamodo in acting_names(game, b, attacker)
 
     def test(self, game, ctx) -> bool:
         return self(game, ctx["player"])
@@ -4128,7 +4138,9 @@ class NamedMamodoPowerBonus:
     amount: int
 
     def bonus(self, game, player, slot, provider) -> int:
-        from .primitives import mamodo_name
+        from .primitives import acting_names, mamodo_name
+        if len(families(game, slot)) > 1:   # W 魔物:以哪一方的戰術攻防(game-engine「W魔物以哪一方行動」)
+            return self.amount if self.name in acting_names(game, game.state.battle, slot) else 0
         return self.amount if mamodo_name(game, slot) == self.name else 0
 
 
@@ -4152,6 +4164,8 @@ class TotalPowerWhenBattlingWith:
 
     def __call__(self, game, player, slot) -> int:
         from .primitives import mamodo_name
+        if len(families(game, slot)) > 1:   # W 魔物:以哪一方的戰術攻防(game-engine「W魔物以哪一方行動」)
+            return self.amount if self.name in acting_names(game, game.state.battle, slot) else 0
         return self.amount if mamodo_name(game, slot) == self.name else 0
 
 
@@ -5530,6 +5544,10 @@ class DeployMamodoFromDiscard(Effect):
         if not 0 <= idx < len(ps.discard):
             return True
         number = ps.discard.pop(idx)
+        if game.db[number].w_names:
+            from ..engine import place_w_mamodo
+            place_w_mamodo(game, rt.batch, player, number, from_discard=True)
+            return True
         if number in reg.STACK_ON:
             slot = stack_base(game, player, number)
             slot.stack.append(number)

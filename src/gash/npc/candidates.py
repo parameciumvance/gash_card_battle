@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from ..engine.cards import EVENT, MAMODO, MJ12, PARTNER, SPELL
 from ..engine.effects import registry as reg
-from ..engine.effects.primitives import family
+from ..engine.effects.primitives import families
 from ..engine.engine import _spell_any_page_standby, _spell_usable_by, mamodo_attack_spec, mamodo_defense_spec
 from ..engine.state import BOOK_SIZE, GAME_OVER, START, STEP_DEFENSE, Game
 
@@ -65,7 +65,7 @@ def _actions(game: Game, player: int) -> list[dict]:
             out.append({"type": "play_card", "page": page})
         elif card.type == PARTNER:   # 對應的魔物各一個(兩隻對應魔物時由 NPC 選擇裝備對象)
             out += [{"type": "play_card", "page": page, "slot_uid": s.uid} for s in ps.slots
-                    if family(game, s) == card.related_mamodo and s.partner is None]
+                    if card.related_mamodo in families(game, s) and s.partner is None]
         elif card.type == EVENT or (card.type == SPELL and card.effect_icon == "nonbattle"):
             out.append({"type": "use_book_card", "page": page})
     # 待命允許從任意頁使用的非戰鬥戰術(P-025)
