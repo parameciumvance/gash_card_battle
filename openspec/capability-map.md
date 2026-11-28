@@ -1,6 +1,6 @@
 # Capability Map
 
-規格制度見 `docs/specification-guide.md`。本檔是導航用的概觀,詳細行為在各 capability 的 `spec.md`,設計與理由在 `design.md`。
+規格制度見 `docs/specification-guide.md`。跨 capability 共用的術語(效果的分類、處理時機的用語)見 `openspec/glossary.md`。本檔是導航用的概觀,詳細行為在各 capability 的 `spec.md`,設計與理由在 `design.md`。
 
 ## 系統概觀
 
