@@ -22,7 +22,7 @@ from ..tree import (
     ScheduleRedirectDamage, ScheduleSpellFromAnyPage, Sequence, SetPowerZeroThisTurn,
     SpellsCostZeroThisTurn, StealOpponentMp, TurnOpponentPagesPerMamodoCardDiscarded,
     TurnOwnPagesBackOncePerTurn, TurnOwnPagesOncePerTurn, When,
-    DamageChosenOpponentMamodo, DamageOpponentBook, DeferOnOpponentTurnBack, OwnBookAtLastPage, OwnBookEvents,
+    DamageChosenOpponentMamodo, DamageOpponentBook, OpponentTurnedOwnBookBack, OwnBookAtLastPage, OwnBookEvents,
     ScheduleAnyPageUse, ScheduleEventFromChosenPage, ScheduleReuseAbility,
     DiscardChosenFieldCard, FieldPassiveNonMamodoCards, Ref,
 )
@@ -151,10 +151,9 @@ reg.coin_set_heads("P-039")
 reg.activated("P-040", mode="discard", timing="battle", condition=CanNegateOpponentSpell("any"),
               effect=NegateOpponentSpell("any"))
 
-# P-041:對手實際回翻時,持有者的選擇與傷害排到對手的效果解決之後;兩者都是傷害,可以保護。
+# P-041:對手實際回翻時當下由持有者選擇(對手的效果在它解決後才繼續);兩者都是傷害,可以保護。
 # 對手的 P-053 在場時「魔書 1 傷害」不能選
-reg.trigger("P-041", "pages_turned", effect=DeferOnOpponentTurnBack())
-reg.deferred("P-041", effect=Choose(
+reg.trigger("P-041", "pages_turned", effect=When(OpponentTurnedOwnBookBack(), then=Choose(
     EffectOptions((("book", "damage_book", OpponentBookDamageAllowed()), ("mamodo", "damage_mamodo", OpponentMamodo()))),
     bind="mode", prompt="pick_effect",
     then=When(
@@ -165,7 +164,7 @@ reg.deferred("P-041", effect=Choose(
             then=DamageChosenOpponentMamodo(),
         ),
     ),
-))
+)))
 reg.action_discard("P-041", "partner")
 
 # P-042 / P-043「『ダニー』の術や『魔物の効果』で攻撃」:「ダニー」の術(同 P-001)或 ダニー 的魔物效果攻擊;

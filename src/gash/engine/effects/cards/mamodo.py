@@ -10,7 +10,7 @@ from ..tree import (
     AdjustAttrSpellDamageThisBattle, ProtectorsOfSelfDiscardedThisTurn, ScheduleNoProtectOwnSpellNextBattle,
     SelfAttackedInPreviousOwnTurn, UsedNonCommandSpellThisTurn,
     SetBothMp, TurnPagesBack,
-    OwnAttackOngoing, OwnBookDamageAtLeast, RefundAttackCost, own_mp_reduced_by_opponent, DeferOnOpponentTurnBack,
+    OwnAttackOngoing, OwnBookDamageAtLeast, RefundAttackCost, own_mp_reduced_by_opponent, OpponentTurnedOwnBookBack,
     DamageOpponentBook, RestrictBothPlayers,
     AddPowerToOpponentSide, DamageOpponentMamodoWithPowerZero, OpponentDiscardableFieldCards,
     OpponentFieldCardsAtLeast, DiscardChosenFieldCard,
@@ -433,9 +433,9 @@ reg.stack_on("M-097", family="コルル")
 reg.keep_under_on_discard("M-097", effect=TurnPagesBack(leaves=1))
 
 reg.opponent_free_event_cost("M-098", 2)
-# 「相手が相手の魔本をもどしたとき」:對手實際回翻對手自己的魔書時,排到對手的效果解決之後(同 P-041)
-reg.trigger("M-099", "pages_turned", effect=DeferOnOpponentTurnBack())
-reg.deferred("M-099", effect=Coin(count=1, then=TurnPagesForward(leaves=3, target="opponent")))
+# 「相手が相手の魔本をもどしたとき」:對手實際回翻對手自己的魔書時當下擲幣(同 P-041)
+reg.trigger("M-099", "pages_turned", effect=When(OpponentTurnedOwnBookBack(),
+                                                  then=Coin(count=1, then=TurnPagesForward(leaves=3, target="opponent"))))
 # 同 P-051:要實際減少過;擲幣正面後才選對手魔物
 reg.activated("M-100", mode="declare", timing="nonbattle", condition=own_mp_reduced_by_opponent, effect=Coin(
     count=1,

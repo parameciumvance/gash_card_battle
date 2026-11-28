@@ -98,7 +98,11 @@ class Determinizer:
             snap = copy.deepcopy(jammer["snapshot"])
             _apply(snap, opp, book)
             jammer["snapshot"] = snap
-        return Game(state=st, rng=random.Random(seed), db=self.game.db, jammer=jammer,
+        suspended = None
+        if self.game.suspended is not None:   # 中止中的誘發:重跑用的快照也替換對手魔書(以頁碼對應)
+            suspended = copy.deepcopy(self.game.suspended)
+            _apply(suspended["snapshot"]["state"], opp, book)
+        return Game(state=st, rng=random.Random(seed), db=self.game.db, jammer=jammer, suspended=suspended,
                     previewing=True)   # 模擬用:不算保護的後果預告
 
 

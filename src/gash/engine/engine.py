@@ -24,6 +24,7 @@ from .state import (
     NO_ATTACK, NO_DEFENSE_SPELL_SLOT, NO_EFFECTS_AND_SPELLS, NO_EVENTS, NO_MAMODO_EFFECTS, NO_NAMED_SPELLS,
     ATTACK_ONCE, EFFECTS_LOCKED, FIELD_LOCKED, MAMODO_EFFECTS_LOCKED, NO_PARTNER_ATTACH, PARTNER_LOCKED, NO_DISCARD_COST_EFFECTS, NO_MP_GAIN, PARTNER_NO_DISCARD, NO_STONE_TABLET_EFFECTS, NO_PARTNER_EFFECTS, NO_PROTECT, NO_PROTECT_SLOT, NO_SPELLS, ONLY_MAMODO, PROTECT_ONLY, SETUP, START, STEP_DEFENSE, STEP_EFFECTS,
     BattleState, FieldCard, Game, GameState, MamodoSlot, Modifier, PendingChoice, PlayerState, Standby,
+    TapeRng, TriggerSuspended,
     free_column, place_slot, slot_columns,
 )
 
@@ -912,11 +913,101 @@ def discard_attached_partner(game: Game, batch: list[dict] | None, player: int, 
 # ---------------------------------------------------------------- 指令入口
 
 def submit(game: Game, command: dict) -> list[dict]:
-    batch = _submit(game, command)
-    _run_deferred_effects(game, batch)
-    if command.get("type") != "choose":
-        _record_action(game, batch, command)
-    return batch
+    if game.suspended is not None:
+        return _answer_suspended(game, command)
+    snapshot = _suspend_snapshot(game)
+    if snapshot is None:
+        batch = _submit(game, command)
+        _after_command(game, batch)
+        if command.get("type") != "choose":
+            _record_action(game, batch, command)
+        return batch
+    return _run_replayable(game, command, snapshot, answers=[], tape=[], published=0)
+
+
+# ---------------------------------------------------------------- 誘發效果的中途決策(快照重跑)
+
+def _suspend_snapshot(game: Game) -> dict | None:
+    """雙方的魔書、場上或棄牌區有可停下的誘發卡時,存指令開始前的快照;否則 None(不錄亂數)。"""
+    suspending = reg.SUSPENDING_TRIGGERS
+    if not suspending:
+        return None
+    for ps in game.state.players:
+        cards = set(ps.book) | set(ps.discard)
+        for s in ps.slots:
+            cards.update(s.stack)
+            if s.partner:
+                cards.add(s.partner)
+        if cards & suspending:
+            break
+    else:
+        return None
+    return {"state": copy.deepcopy(game.state), "jammer": copy.deepcopy(game.jammer),
+            "jammer_coin": copy.deepcopy(game.jammer_coin), "events_len": len(game.events)}
+
+
+def _restore_snapshot(game: Game, snapshot: dict) -> None:
+    """就地還原到快照(GameState 物件本身不換,外部持有的參照照常可用;其下的物件換成快照的副本)。"""
+    game.state.__dict__.update(copy.deepcopy(snapshot["state"]).__dict__)
+    game.jammer = copy.deepcopy(snapshot["jammer"])
+    game.jammer_coin = copy.deepcopy(snapshot["jammer_coin"])
+    del game.events[snapshot["events_len"]:]
+
+
+def _run_replayable(game: Game, command: dict, snapshot: dict, *, answers: list, tape: list,
+                    published: int) -> list[dict]:
+    """在快照之上執行(或重跑)command:亂數先回放 tape,誘發效果的決策依序套用 answers。
+    中止時保留執行到一半的盤面並記錄 game.suspended;回傳 published 之後的事件。"""
+    rng = TapeRng(game.rng, tape)
+    game.rng, game.replay_answers = rng, list(answers)
+    batch: list[dict] = []
+    try:
+        _submit(game, command, batch)
+        _after_command(game, batch)
+        suspended = False
+    except TriggerSuspended:
+        suspended = True
+    finally:
+        game.rng = rng.inner
+        left, game.replay_answers = game.replay_answers, None
+    if left:
+        raise RuntimeError(f"重跑不一致:還有 {len(left)} 個答案沒有用到")
+    if rng.replay:
+        raise RuntimeError("重跑不一致:錄下的亂數沒有用完")
+    if suspended:
+        game.suspended = {"snapshot": snapshot, "command": command, "answers": answers, "tape": rng.tape,
+                          "published": len(batch)}
+    else:
+        game.suspended = None
+        if command.get("type") != "choose":
+            _record_action(game, batch, command)
+    return batch[published:]
+
+
+def _answer_suspended(game: Game, command: dict) -> list[dict]:
+    """回答中止中的誘發效果的決策:還原快照,帶著目前為止的答案重跑原本的指令。
+    回答不合法時恢復中止時的盤面並保留決策。"""
+    st, sus = game.state, game.suspended
+    if command.get("type") != "choose" or command.get("player") != st.pending.player:
+        raise IllegalCommand("choice.required", "等待玩家決策中")
+    partial = {"state": copy.deepcopy(st), "jammer": copy.deepcopy(game.jammer),
+               "jammer_coin": copy.deepcopy(game.jammer_coin), "events_len": len(game.events)}
+    partial_events = game.events[sus["snapshot"]["events_len"]:]
+    _restore_snapshot(game, sus["snapshot"])
+    try:
+        return _run_replayable(game, sus["command"], sus["snapshot"], answers=sus["answers"] + [command.get("value")],
+                               tape=sus["tape"], published=sus["published"])
+    except IllegalCommand:
+        _restore_snapshot(game, {**partial, "events_len": sus["snapshot"]["events_len"]})
+        game.events.extend(partial_events)
+        game.suspended = sus
+        raise
+
+
+def _after_command(game: Game, batch: list[dict]) -> None:
+    """指令處理完、沒有待決事項與待詢問的ジャマー時:M-077 的「このバトルフェイズを終了する」。"""
+    if game.state.pending is None and game.jammer is None and game.state.phase != GAME_OVER:
+        _end_battle_phase_by_effect(game, batch)
 
 
 def _record_action(game: Game, batch: list[dict], command: dict) -> None:
@@ -939,22 +1030,6 @@ def opponent_just_gained_mp(game: Game, player: int) -> int:
     return rec["amount"] if rec and rec["seq"] == game.state.action_seq else 0
 
 
-def _run_deferred_effects(game: Game, batch: list[dict]) -> None:
-    """觸發器排到「目前的行動與決策都解決之後」才執行的效果(待命 deferred,P-041):沒有待決事項、
-    也沒有待詢問的ジャマー時依序執行;執行中產生決策時停下,決策解決後的下一個 submit 再繼續。
-    對手的效果被ジャマー無效而還原狀態時,待命隨之消失。"""
-    from .effects.tree import run_effect
-    st = game.state
-    while st.pending is None and game.jammer is None and st.phase != GAME_OVER:
-        sb = next((s for s in st.standby if s.kind == "deferred"), None)
-        if sb is None:
-            _end_battle_phase_by_effect(game, batch)
-            return
-        st.standby.remove(sb)
-        run_effect(game, batch, sb.data["effect_id"], sb.data["ctx"])
-        _check_victory(game, batch)
-
-
 def _end_battle_phase_by_effect(game: Game, batch: list[dict]) -> None:
     """M-077「このバトルフェイズを終了する」:效果與干擾的詢問都解決後(干擾無效時待命已隨快照消失)進入結束階段。"""
     st = game.state
@@ -966,7 +1041,7 @@ def _end_battle_phase_by_effect(game: Game, batch: list[dict]) -> None:
     _end_phase(game, batch)
 
 
-def _submit(game: Game, command: dict) -> list[dict]:
+def _submit(game: Game, command: dict, batch: list[dict] | None = None) -> list[dict]:
     st = game.state
     if st.phase == GAME_OVER:
         raise IllegalCommand("game.over", "對局已結束")
@@ -974,7 +1049,7 @@ def _submit(game: Game, command: dict) -> list[dict]:
     player = command.get("player")
     if player not in (0, 1):
         raise IllegalCommand("command.player", "指令須帶 player 欄位(0/1)")
-    batch: list[dict] = []
+    batch = [] if batch is None else batch
 
     if st.pending is not None:
         if ctype != "choose" or player != st.pending.player:
@@ -3622,7 +3697,7 @@ def _protect_outcome(game: Game, receiver: int, uid: int, seed: int) -> str | No
     batch: list[dict] = []   # 副本的 pending 就是這個保護決策(連同 ctx 一起複製)
     try:
         _handle_choose(copy_game, batch, {"value": uid})
-    except IllegalCommand:
+    except (IllegalCommand, TriggerSuspended):   # 副本中途需要誘發效果的決策:無法判定
         return None
     for ev in batch:
         if ev["type"] == "mamodo_discarded" and ev.get("slot") == uid:

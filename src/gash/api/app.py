@@ -601,6 +601,9 @@ async def post_debug_state(code: str, body: DebugStateBody,
             raise HTTPException(422, detail={"code": "debug_state.unknown_card",
                                              "message": f"不存在的卡號:{unknown[0]}"})
     async with _lock(room.code):
+        if room.game.suspended is not None:   # 回答時會從快照重跑,改動會被蓋掉(game-engine「誘發效果的中途決策」)
+            raise HTTPException(409, detail={"code": "debug_state.suspended",
+                                             "message": "效果解決途中不能使用金手指"})
         for i, ps in enumerate(body.players):
             room.game.state.players[i].book = list(ps.book)
             room.game.state.players[i].mp = ps.mp

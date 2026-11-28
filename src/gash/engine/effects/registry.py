@@ -133,6 +133,8 @@ MAX_COPIES: dict[str, int] = {}
 
 # [IN PLAY] 事件型觸發器: 事件型別 -> [(卡號, fn(game, batch, owner, slot, event))]
 TRIGGERS: dict[str, list[tuple[str, Callable]]] = {}
+# 效果樹會停下(Choose / Coin)的觸發器卡號(game-engine「誘發效果的中途決策」)
+SUSPENDING_TRIGGERS: set[str] = set()
 
 # 查詢型 hook(驗證/結算時查詢場上卡)
 # 傷害/負傷免疫: 卡號 -> fn(game, player, slot, ctx) -> bool(True=免疫)
@@ -400,6 +402,8 @@ def trigger(number: str, event_type: str, *, effect=None):
         legacy = any(n == number for n, _ in TRIGGERS.get(event_type, []))
         handler = tree.register_trigger(number, event_type, effect, legacy)
         TRIGGERS.setdefault(event_type, []).append((number, handler))
+        if effect.may_suspend:   # 解決途中會停下等決策:對局含這張卡時,指令要存快照(engine._suspend_snapshot)
+            SUSPENDING_TRIGGERS.add(number)
         return None
 
     def deco(fn):
@@ -517,12 +521,6 @@ def coin_set_heads(number: str, *, spell_user: str | None = None):
     COIN_SET_HEADS.add(number)
     if spell_user:
         COIN_SET_HEADS_USER[number] = spell_user
-
-
-def deferred(number: str, *, effect):
-    """觸發器排到目前的行動與決策都解決之後才執行的效果(P-041:持有者的選擇與傷害)。"""
-    from . import tree
-    tree.register_deferred(number, effect)
 
 
 def treated_as(number: str, name: str):

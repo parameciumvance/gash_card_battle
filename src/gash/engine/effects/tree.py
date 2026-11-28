@@ -2406,7 +2406,7 @@ class ScheduleSkipEndFlip(Effect):
 
 @dataclass(frozen=True)
 class EndThisBattlePhase(Effect):
-    """「このバトルフェイズを終了する」:干擾的詢問結束後由引擎結束戰鬥階段(engine._run_deferred_effects);
+    """「このバトルフェイズを終了する」:干擾的詢問結束後由引擎結束戰鬥階段(engine._after_command);
     「このターンのエンドフェイズは…『ページをめくってMPを2ふやす』処理はおこなわない」:這回合不論誰的回合(M-077)。"""
 
     def run(self, rt, ctx, path):
@@ -2946,18 +2946,12 @@ class ScheduleAttackSpellBoost(Effect):
 
 
 @dataclass(frozen=True)
-class DeferOnOpponentTurnBack(Effect):
-    """觸發器:對手實際回翻對手自己的魔書時(回翻 0 張不發事件),把這張卡的 deferred 效果排到目前的行動與
-    決策都解決之後執行(engine._run_deferred_effects;P-041)。"""
+class OpponentTurnedOwnBookBack:
+    """觸發器的條件:觸發事件是對手實際回翻對手自己的魔書(回翻 0 張不發事件;P-041、M-099)。"""
 
-    def run(self, rt, ctx, path):
+    def test(self, game, ctx) -> bool:
         ev = ctx["event"]
-        if ev.get("player") == 1 - ctx["player"] and ev.get("count", 0) < 0:
-            schedule_standby(rt.game, rt.batch, kind="deferred", source=ctx["source"], owner=ctx["player"],
-                             data={"effect_id": f"{ctx['source']}:deferred",
-                                   "ctx": {"player": ctx["player"], "source": ctx["source"],
-                                           "self_slot": ctx["self_slot"]}})
-        return True
+        return ev.get("player") == 1 - ctx["player"] and ev.get("count", 0) < 0
 
 
 @dataclass(frozen=True)
@@ -4901,11 +4895,6 @@ def register_event(number: str, tree: Effect):
     def handler(game, batch, player, page):
         run_effect(game, batch, effect_id, {"player": player, "page": page, "source": number})
     return handler
-
-
-def register_deferred(number: str, tree: Effect) -> str:
-    """觸發器延後執行的效果(DeferOnOpponentTurnBack 排定;P-041)。ctx 同觸發器(不含 event)。"""
-    return _install(number, "deferred", tree)
 
 
 def register_spell_nonbattle(number: str, tree: Effect):

@@ -288,6 +288,32 @@ class GameState:
 MAX_TRIGGER_DEPTH = 4  # 被動觸發器遞迴上限(防止入墓/翻頁連鎖失控)
 
 
+class TriggerSuspended(Exception):
+    """誘發效果在解決途中需要玩家決策:中止目前的指令(game-engine「誘發效果的中途決策」)。
+    由 engine.submit 捕捉;盤面停在觸發點,回答後從快照重跑。"""
+
+
+class TapeRng:
+    """亂數錄製器:記下這個指令抽過的亂數;重跑時先依序回放 replay,用完才接續 inner。
+    不存 RNG 的內部狀態,NPC 的副本才不會知道之後的擲幣結果。"""
+
+    def __init__(self, inner, replay=()):
+        self.inner = inner
+        self.replay = list(replay)
+        self.tape: list = []
+
+    def _draw(self, fn):
+        value = self.replay.pop(0) if self.replay else fn()
+        self.tape.append(value)
+        return value
+
+    def random(self):
+        return self._draw(self.inner.random)
+
+    def randint(self, a, b):
+        return self._draw(lambda: self.inner.randint(a, b))
+
+
 @dataclass
 class Game:
     """引擎頂層:狀態 + RNG + 卡片資料庫。"""
@@ -302,6 +328,11 @@ class Game:
     jammer_coin: dict | None = None
     # 後果預告用的副本(保護的後果預告):副本裡不再計算預告,避免連鎖傷害時層層複製
     previewing: bool = False
+    # 中止中的誘發(game-engine「誘發效果的中途決策」):
+    # {"snapshot": {"state", "jammer", "jammer_coin", "events_len"}, "command", "answers", "tape", "published"}
+    suspended: dict | None = None
+    # 重跑中尚未套用的答案(行程內暫存,只在 engine.submit 重跑期間不為 None)
+    replay_answers: list | None = None
 
     def emit(self, batch: list[dict], type_: str, **payload) -> dict:
         ev = {"seq": len(self.events), "type": type_, **payload}
@@ -333,6 +364,17 @@ class Game:
                             return
                         cards = [slot.top] + ([slot.partner] if slot.partner else [])
                         if number in cards and not card_effect_blocked(self, owner, slot, number):
+                            before = self.state.pending
                             handler(self, batch, owner, slot, ev)
+                            self._settle_trigger_choices(batch, before)
         finally:
             self._trigger_depth -= 1
+
+    def _settle_trigger_choices(self, batch: list[dict], before) -> None:
+        """誘發效果建立了新的決策:重跑中有錄下的答案就直接套用,否則中止目前的指令。
+        觸發它的效果要等這個誘發效果解決完才繼續(規則書第 38 頁)。"""
+        from .engine import _handle_choose
+        while self.state.pending is not None and self.state.pending is not before:
+            if not self.replay_answers:
+                raise TriggerSuspended()
+            _handle_choose(self, batch, {"value": self.replay_answers.pop(0)})
