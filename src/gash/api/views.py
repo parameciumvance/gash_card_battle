@@ -370,6 +370,7 @@ _PUBLIC_EFFECT_DATA = {"mamodo": str, "card": str, "power_delta": int, "cost_del
                        "used": bool,   # used:E-010 借用的效果本回合是否已使用
                        "side": str,    # side:MJ-002 / MJ-005 加成的是攻擊或防禦
                        "phase": str,   # phase:Ex-054 的封鎖只在戰鬥階段("battle");E-056 沒有
+                       "opponent_attack": bool,   # opponent_attack:S-153 在持有者的對手的回合、對手每次攻擊時解決
                        "attr": str,    # attr:P-029 可使用的戰術屬性(日文元素名)
                        "amount": int,  # amount:E-038 待命的 MP 增加量(持續效果另有同名欄位)
                        "page": int,    # page:S-098 選定要重用的戰術頁(本回合已使用、已公開)

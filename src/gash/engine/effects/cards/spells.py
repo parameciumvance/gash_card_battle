@@ -6,6 +6,7 @@ from ...state import (
 )
 from .. import registry as reg
 from ..tree import (
+    AnyAttack, ScheduleOnOpponentAttack, SlotsForDiscardPartner,
     AttackIsMamodoEffect, CounterDamageAttackingMamodo,
     PetrifyRememberedOpponentMamodo, DamageByAttackTotalTiers, NamedSpellsCostZeroThisTurn, NegateOpponentAttacksUpTo,
     Recall, ReduceOwnMp, ZeroOpponentAttrSpellPowerInBattle,
@@ -390,7 +391,11 @@ reg.spell_nonbattle("S-090", when=HasOptions(PlayablePartnerInDiscard()), effect
     count=1, on=HeadsAtLeast(1),
     then=Choose(
         PlayablePartnerInDiscard(), bind="choice", prompt="pick_partner_in_discard",
-        then=AttachPartnerFromDiscard(spec=PlayablePartnerInDiscard(), until_turn_end=True),
+        # 可裝的魔物有多隻時由使用者選(比照 E-011,使用者 2026-11-28)
+        then=Choose(
+            SlotsForDiscardPartner(), bind="slot", prompt="pick_mamodo_for_partner",
+            then=AttachPartnerFromDiscard(spec=PlayablePartnerInDiscard(), until_turn_end=True, slot=Ref("slot")),
+        ),
     ),
 ))
 
@@ -722,6 +727,14 @@ reg.spell_rider("S-150", on_declare=Coin(
 ))
 
 reg.spell_rider("S-152", extra_cost=(1, 3, 2000, 0))
+
+# 攻擊成功時(同 S-019)排定:次のターン中に、相手が攻撃するとき、相手はコインを投げる(擲幣者是對手);
+# ウラなら、相手の攻撃は無効になり(費用不退)、相手の魔本を2枚めくる。每次攻擊都擲(使用者 2026-11-28)
+reg.spell_rider("S-153", on_win=ScheduleOnOpponentAttack(), no_book_damage=True)
+reg.on_attack("S-153", when=AnyAttack(), effect=Coin(
+    count=1, flipper="opponent",
+    otherwise=Sequence(steps=(NegateAttack(), TurnPagesForward(leaves=2, target="opponent"))),
+))
 
 # AD:魔力在防禦也有意義,攻防都擲
 reg.spell_rider("S-154", on_declare=Coin(

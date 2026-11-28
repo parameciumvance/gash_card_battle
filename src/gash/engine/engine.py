@@ -791,6 +791,8 @@ def gain_mp(game: Game, batch: list[dict], player: int, amount: int, reason: str
     不能使有 P-020 的玩家 MP 增加。"""
     if amount == 0:
         return
+    if amount > 0:
+        player, by = _replace_mp_gain(game, batch, player, amount, by)
     from .effects.primitives import battle_phase_mp_lock
     if by == player and amount > 0 and battle_phase_mp_lock(game, player):
         game.emit(batch, "mp_gain_prevented", player=player, source=reason)
@@ -801,6 +803,46 @@ def gain_mp(game: Game, batch: list[dict], player: int, amount: int, reason: str
     ps = game.state.players[player]
     ps.mp += amount
     game.emit(batch, "mp_changed", player=player, delta=amount, mp=ps.mp, reason=reason)
+
+
+def in_battle_phase(game: Game) -> bool:
+    """「バトルフェイズ中」:戰鬥階段,不含結束階段的處理(結束階段時 phase 仍是 BATTLE)。"""
+    return game.state.phase == BATTLE and not game.state.in_end_phase
+
+
+MAX_MP_GAIN_REPLACEMENTS = 100   # 安全上限:不是規則(來回替代每輪都要擲出正面),超過代表引擎有誤
+
+
+def _replace_mp_gain(game: Game, batch: list[dict], player: int, amount: int, by: int | None) -> tuple[int, int | None]:
+    """game-engine「MP 增加的替代」:戰鬥階段中 player 的 MP 增加 amount 之前,player 的對手場上的替代效果
+    (M-089)依魔物槽順序判斷;成立時改成持有者增加(算持有者自己的效果),再讓新接受者的對手判斷,直到沒有成立。
+    回傳 (實際的接受者, 造成增加的效果擁有者)。替代效果的擲硬幣可以停下(_settle_nested_choices)。"""
+    from .effects.tree import run_effect
+    st = game.state
+    if not reg.MP_GAIN_REPLACEMENT or not in_battle_phase(game):
+        return player, by
+    for _ in range(MAX_MP_GAIN_REPLACEMENTS):
+        owner = 1 - player
+        replaced = False
+        for slot in list(st.players[owner].slots):
+            number = slot.top
+            if number not in reg.MP_GAIN_REPLACEMENT or card_effect_blocked(game, owner, slot, number):
+                continue
+            game.mp_gain_replaced_by = None
+            before = st.pending
+            run_effect(game, batch, reg.MP_GAIN_REPLACEMENT[number],
+                       {"player": owner, "source": number, "self_slot": slot.uid,
+                        "recipient": player, "amount": amount})
+            game._settle_nested_choices(batch, before)
+            if game.mp_gain_replaced_by == owner:
+                game.mp_gain_replaced_by = None
+                game.emit(batch, "mp_gain_replaced", from_player=player, to_player=owner, amount=amount,
+                          source=number)
+                player, by, replaced = owner, owner, True
+                break
+        if not replaced or st.phase == GAME_OVER:
+            return player, by
+    raise RuntimeError(f"MP 增加的替代超過 {MAX_MP_GAIN_REPLACEMENTS} 次")
 
 
 def mp_cap(game: Game) -> tuple[int, str] | None:
@@ -929,7 +971,7 @@ def submit(game: Game, command: dict) -> list[dict]:
 
 def _suspend_snapshot(game: Game) -> dict | None:
     """雙方的魔書、場上或棄牌區有可停下的誘發卡時,存指令開始前的快照;否則 None(不錄亂數)。"""
-    suspending = reg.SUSPENDING_TRIGGERS
+    suspending = reg.SUSPENDING_CARDS
     if not suspending:
         return None
     for ps in game.state.players:
@@ -2549,7 +2591,12 @@ def _begin_battle(game: Game, batch: list[dict], bi: dict, a: AttackStart) -> No
             game.emit(batch, "standby_resolved", card=sb.source, kind=sb.kind)
     # 攻擊時解決的待命(M-055 / P-043):條件在戰鬥開始時判斷,成立者在宣告時效果之前依序執行
     for sb in game.state.standby:
-        if sb.kind == "on_attack" and sb.owner == attacker and reg.ON_ATTACK[sb.source][1](game, sb, a):
+        if sb.kind != "on_attack":
+            continue
+        if sb.data.get("opponent_attack"):   # S-153:持有者的對手的回合中,每場攻擊各解決一次
+            sb.data["armed"] = (sb.owner == 1 - attacker and sb.created_turn < st.turn_no
+                                and reg.ON_ATTACK[sb.source][1](game, sb, a))
+        elif sb.owner == attacker and reg.ON_ATTACK[sb.source][1](game, sb, a):
             sb.data["armed"] = True
     # 魔物效果攻擊是「魔物の効果」:防方的ジャマー(M-026)可使攻擊無效,詢問結束後才續行宣告時效果
     if bi.get("mamodo_attack") and _offer_battle_jammer(game, batch, "attack", 1 - attacker, a.started["mamodo"]):
@@ -2576,7 +2623,10 @@ def _run_next_on_attack(game: Game, batch: list[dict]) -> bool:
     sb = next((s for s in st.standby if s.kind == "on_attack" and s.data.get("armed")), None)
     if sb is None or battle.attack_negated:
         return False
-    st.standby.remove(sb)
+    if sb.data.get("opponent_attack"):
+        sb.data["armed"] = False             # 持續到下一個回合結束,不移除(S-153)
+    else:
+        st.standby.remove(sb)
     game.emit(batch, "standby_resolved", card=sb.source, kind=sb.kind)
     run_effect(game, batch, reg.ON_ATTACK[sb.source][0],
                {"player": sb.owner, "source": sb.source, "self_slot": sb.data.get("slot_uid"),
@@ -4068,6 +4118,7 @@ def _handle_choose(game: Game, batch: list[dict], command: dict) -> None:
 
 def _end_phase(game: Game, batch: list[dict]) -> None:
     st = game.state
+    st.in_end_phase = True
     game.emit(batch, "phase_changed", phase="end", turn=st.turn_no)
     _resolve_end_phase_effects(game, batch)
 
@@ -4085,7 +4136,7 @@ def _end_phase_effects(game: Game) -> list:
     # 「このターンのエンドフェイズに」:本回合排定的(M-061 在對手的回合也能使用)
     out += [(sb.kind, sb.source, sb) for sb in st.standby
             if sb.kind in ("end_phase_mp", "end_phase_turn_opponent", "end_phase_discard",
-                           "end_phase_discard_partners")
+                           "end_phase_discard_partners", "end_phase_tree")
             and sb.created_turn == st.turn_no]
     # 指定回合的結束階段待命(P-054「次の相手のターンのエンドフェイズに」):依 data["end_turn"],不看建立回合
     out += [(sb.kind, sb.source, sb) for sb in st.standby
@@ -4117,9 +4168,8 @@ def _resolve_end_phase_effects(game: Game, batch: list[dict]) -> None:
         if not effects:
             break
         if len(effects) == 1:
-            _resolve_end_phase_effect(game, batch, effects[0])
-            if st.pending is not None:          # 石版魔物の回復:等回合玩家決定
-                return
+            if _resolve_end_phase_effect(game, batch, effects[0]) or st.pending is not None:
+                return                          # 效果樹接手後續(M-092)/ 等玩家決定(石版魔物の回復)
             continue
         options = [{"value": i, "label": "end_phase_effect", "card": src, "kind": kind}
                    for i, (kind, src, _obj) in enumerate(effects)]
@@ -4134,16 +4184,16 @@ def _end_phase_order_resolver(game: Game, batch: list[dict], value, data) -> Non
     if not isinstance(value, int) or not 0 <= value < len(effects):
         raise IllegalCommand("choose.invalid", "須選擇要先解決的效果")
     game.state.pending = None
-    _resolve_end_phase_effect(game, batch, effects[value])
-    if game.state.pending is not None:          # 石版魔物の回復:等回合玩家決定
-        return
+    if _resolve_end_phase_effect(game, batch, effects[value]) or game.state.pending is not None:
+        return                                  # 效果樹接手後續(M-092)/ 等玩家決定(石版魔物の回復)
     _resolve_end_phase_effects(game, batch)
 
 
 reg.CHOICE_RESOLVERS["end_phase_order"] = _end_phase_order_resolver
 
 
-def _resolve_end_phase_effect(game: Game, batch: list[dict], effect) -> None:
+def _resolve_end_phase_effect(game: Game, batch: list[dict], effect) -> bool:
+    """解決一個結束階段的效果。回傳 True 時後續由效果樹的 ContinueEndPhase 接手,呼叫端不再繼續。"""
     from .effects.primitives import turn_pages
     st = game.state
     kind, source, obj = effect
@@ -4164,6 +4214,10 @@ def _resolve_end_phase_effect(game: Game, batch: list[dict], effect) -> None:
         return
     st.standby.remove(obj)
     game.emit(batch, "standby_resolved", card=source, kind=kind)
+    if kind == "end_phase_tree":            # M-092:效果樹(可建立決策),樹尾的 ContinueEndPhase 回到結束階段
+        from .effects.tree import run_effect
+        run_effect(game, batch, obj.data["effect_id"], {"player": obj.owner, "source": source})
+        return True
     if kind == "end_phase_mp":              # E-038:結束階段 MP 增加(強制翻頁之前)
         amount = obj.data.get("amount", 0)
         if obj.data.get("half_battle_mp_lost"):   # Ex-101:這回合戰鬥階段減少的 MP 的一半
@@ -4334,6 +4388,7 @@ def _continue_end_phase(game: Game, batch: list[dict], stage: int) -> None:
     st.turn_no += 1
     st.turn_player = 1 - st.turn_player
     st.phase = START
+    st.in_end_phase = False
     st.action_player = None
     st.consecutive_passes = 0
     game.emit(batch, "turn_started", turn=st.turn_no, player=st.turn_player)

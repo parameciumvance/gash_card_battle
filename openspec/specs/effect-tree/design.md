@@ -55,11 +55,14 @@
 | `"next_start"` | 下回合開始階段觸發,該回合結束時移除 | E-001 |
 | `"next_battle"` | 本回合下一場戰鬥開始時改為 `"battle"`;沒有戰鬥則回合結束時移除 | P-001、P-007、M-008、S-019、S-026(規則見 `card-effects/design.md`) |
 | `"battle"` | 戰鬥結束 | P-006(「このバトル中」) |
+| `"next_turn"` | 建立後的下一個回合結束時移除 | S-153(「次のターン中に」;`on_attack` 待命 `opponent_attack`,每場攻擊各解決一次、不移除) |
 
 ## 登記方式
 
 - 會執行動作的效果以效果樹登記:`reg.event`、`reg.spell_rider(on_declare / on_damage / on_win / on_defense_damaged)`、`reg.spell_nonbattle`、`reg.activated`、`reg.on_play`、`reg.on_discard`、`reg.start_phase`、`reg.trigger`。後面幾種的 `ctx` 含 `self_slot`,觸發器另含 `event`。
-- `reg.trigger` 的效果樹可以停下(`Choose` / `Coin`,P-041、M-099):登記時列入 `reg.SUSPENDING_TRIGGERS`。誘發發生在 `game.emit` 內,不能只存續體;引擎以快照重跑處理(`game-engine/design.md`「誘發效果的中途決策」)。
+- `reg.mp_gain_replacement(number, effect=)`(M-089):`gain_mp` 中執行的替代效果樹,ctx 含 `recipient`、`amount`;以 `ReplaceMpGainRecipient` 表示替代成立。會停下時一樣列入 `reg.SUSPENDING_CARDS`。
+- `reg.end_phase_tree(number, effect=)`(M-092):`ScheduleEndPhaseTree` 排定的待命在結束階段解決的效果樹,樹尾接 `ContinueEndPhase` 回到結束階段,可以建立決策。這不是 `Standby.then`,不受「只能同步完成」的限制。
+- `reg.trigger` 的效果樹可以停下(`Choose` / `Coin`,P-041、M-099):登記時列入 `reg.SUSPENDING_CARDS`(與 `mp_gain_replacement` 共用)。誘發發生在 `game.emit` 內,不能只存續體;引擎以快照重跑處理(`game-engine/design.md`「誘發效果的中途決策」)。
 - 只回傳值的查詢不是效果,以不可變、可呼叫的規格物件登記,不經效果樹:`static_power`、`damage_immunity`、`spell_compat`、`spell_use_limit`、`activated(condition=)`、`damage_bonus`。
 - `Choose` 預設在只有一個選項時自動解決;`auto_single=False` 時仍建立決策(M-011 / E-016 / E-017:檢視對手魔書要等使用者操作才結束;S-043 分裂的第二張:依實體操作一張一張由玩家選)。`AwaitBookReviewEnd` 是只有「結束檢視」一個選項的停點。`HasOptions` 也可當 `When` 的條件。
 - 純資料以對應函式登記:`stack_on`、`max_copies`、`mamodo_attack`、`jammer`、`coin_reflip`。
