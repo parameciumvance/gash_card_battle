@@ -369,3 +369,17 @@ Python 的呼叫堆疊不能存進 state,所以誘發效果要決策時,不在�
 - 使用者 2026-11-28 選定
 
 **確認狀態:** `Project Decision`
+
+## W 魔物(season5-w-mamodo-rules)
+
+- 規則出處:官方規則書第 36 頁「W魔物カード」;atwiki pages/2078(W→W 替換時不對應的搭檔棄掉、不繼承效果)。
+- **名稱**:W 魔物的 `family()` 是兩個名稱以「＆」相連的合併字串(card-data「W魔物的標記」)。
+  - `primitives.names_of` 拆成集合,`families(game, slot)` 是場上魔物的名稱集合,`shares_name` 判斷兩個名稱有沒有交集。
+  - 記錄名稱的地方(`data["mamodo"]` 等)照舊記 `family()`,比對端一律展開。
+  - 非 W 魔物的名稱不含「＆」,行為不變。各呼叫處的分類記在 archive 的 tasks。
+- **放出**:`w_base` 找底(`families` 與 `w_names` 有交集的自己場上魔物;0 隻 `no_base`,2 隻以上 `same_name`),`w_place_block` 再檢查 P-048(`own_discard_blocked`)。場上已滿不擋,因為底會被棄掉。
+  - `place_w_mamodo`:先取下對應的搭檔,以 `_discard_slot(..., whole=True)` 整疊棄掉底(規則處理;`ON_DISCARD` 照常,M-092 會誘發),W 魔物放到新的槽(新 UID,沿用底的欄位與位置),再裝回搭檔。不對應的搭檔隨底入墓。`card_played` 事件帶 `w_base`。
+  - 從翻開的頁(`_play_card`)、E-012 等從魔書(`DeployableMamodoInOwnBook` / `DeployMamodoFromBook`)、Ex-094 等從棄牌區(`DeployMamodoFromDiscard`)放出都走這裡;選項規格中 W 魔物要有底,場上已滿也列出。
+- **不繼承**:新的槽沒有負傷、石版状態;綁在底的 UID 上的持續效果與限制自然不適用。
+- **以哪一方行動**:`primitives.acting_names(game, battle, slot)`。W 魔物以戰術攻防時只有那張戰術所屬的一方,魔物效果的攻防兩方都算。`AttackStart.spell_of` / `by` 本來就看戰術的所屬;以攻防魔物本身判斷的 `OwnAttackBy`(P-003 / P-004)、`TotalPowerWhenBattlingWith`(Ex-036)改用它。
+

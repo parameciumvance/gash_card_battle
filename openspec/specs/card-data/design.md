@@ -117,7 +117,7 @@
   - 期間以 LEVEL:5 發售到 LEVEL:6(2004-05-15)為界。PR-019 魔界のブックマーク是 2004-07-16 發售,不在範圍。
   - LIMITED EDITION Ⅱ 與 PR-016 / 017 和第 4 賽季的電撃フェスタ附錄卡同一個活動,使用者決定照卡號範圍歸第 5 賽季,不特別指定。
 - **來源**:pages/37(LEVEL:5)、55(拡張シート LEVEL:4)、1176(LIMITED EDITION Ⅱ)、61(`--untyped --range PR-014:PR-018`)。英文卡名在 TTS 卡表都有;卡圖在 Drive 資料夾都有;產品圖取自產品照片資料夾。
-- **W魔物**(M-103〜105、PR-015,使用者採納):資料頭第一個 token 是「W魔物」,卡名是兩隻魔物以「＆」相連,搭檔行寫兩個搭檔(「高嶺清麿／パルコ・フォルゴレ」)。比照石版魔物:`type` 仍為 `mamodo`,`cards_ja.csv` 加欄位 `w_mamodo`,`related_partner_ja` 照原文整段保留;轉換時拆成 `w_names`(卡名的「＆」)與 `w_partners`(搭檔行的「／」),拆不出兩個名稱就報錯。`related_mamodo` 照舊由卡名推導(兩隻連在一起的名稱),不選其中一隻,用到家族的地方改看 `w_names`。W魔物的對戰規則(出場、繼承、視為兩隻魔物、計數、搭檔對應;atwiki 規則頁 pages/94「W魔物」、pages/2078)留給 W魔物的 change。
+- **W魔物**(M-103〜105、PR-015,使用者採納):資料頭第一個 token 是「W魔物」,卡名是兩隻魔物以「＆」相連,搭檔行寫兩個搭檔(「高嶺清麿／パルコ・フォルゴレ」)。比照石版魔物:`type` 仍為 `mamodo`,`cards_ja.csv` 加欄位 `w_mamodo`,`related_partner_ja` 照原文整段保留;轉換時拆成 `w_names`(卡名的「＆」)與 `w_partners`(搭檔行的「／」),拆不出兩個名稱就報錯。`related_mamodo` 照舊由卡名推導(兩隻連在一起的名稱),不選其中一隻,用到家族的地方改看 `w_names`。W魔物的對戰規則見 `game-engine`(season5-w-mamodo-rules;規則書第 36 頁);引擎以 `CardDef.w_names` 判斷。
 - **倍率記號在前**(S-160「×3000」):抓取與轉換都接受記號在數字前面,`cards_ja.csv` 保留原文。
 - **頁面錯誤的登記**:
   - M-106:產品行「LEVEL:5　シク自販機」在頁面上被拆成風味文行尾的「　LEVEL:5」與下一行「シク自販機」,登記在 `KNOWN_SPLIT_PRODUCT` 合併回來。

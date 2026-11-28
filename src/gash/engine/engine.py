@@ -16,7 +16,7 @@ from .effects import registry as reg
 from .effects.primitives import (
     add_spell_power, can_stack_on, discard_from_book, empties_own_field, family, mamodo_name, page_option, run_on_play, selectable_opponent_slots, slot_option,
     spell_names, unselectable_by,
-    stack_base,
+    stack_base, families, names_of, shares_name,
 )
 from .state import (
     BATTLE, BOOK_SIZE, END, active_slots, DUR_BATTLE, DUR_NEXT_TURN, DUR_TURN, DUR_UNTIL_END_NEXT_TURN,
@@ -224,12 +224,12 @@ def spell_block(game: Game, player: int, slot: MamodoSlot | None, *, attack: boo
     card 未指定時只看使用者。「M-038 的戰術」(reg.IGNORE_SPELL_BLOCK)不受限。defense 時另看 P-043。
     M-058 的卡片規則(reg.NO_OWN_SPELLS)不是限制效果,不受「魔物の効果を使えない」影響。"""
     names = spell_names(game, card, slot)
-    if any(s.top in reg.NO_OWN_SPELLS and family(game, s) in names for s in game.state.players[player].slots):
+    if any(s.top in reg.NO_OWN_SPELLS and families(game, s) & names for s in game.state.players[player].slots):
         return "spell.restricted"                                         # M-058 的卡片規則
-    if any(s.top in reg.IGNORE_SPELL_BLOCK and family(game, s) in names for s in game.state.players[player].slots):
+    if any(s.top in reg.IGNORE_SPELL_BLOCK and families(game, s) & names for s in game.state.players[player].slots):
         return None
     for m in _restrictions(game, player):
-        named = m.data.get("mamodo") in names
+        named = bool(names_of(m.data.get("mamodo")) & names)
         if m.flag == NO_EFFECTS_AND_SPELLS or (m.flag == NO_SPELLS and (m.target_slot is None or named)):
             return "spell.restricted"                                     # E-047:限選定魔物的名稱
         if m.flag == NO_NAMED_SPELLS and named:                           # PR-009
@@ -245,7 +245,7 @@ def spell_block(game: Game, player: int, slot: MamodoSlot | None, *, attack: boo
 
 def _other_names(game: Game, player: int, m) -> set[str]:
     """E-043「選んだ魔物以外の魔物」:目前在場、選定的那一隻以外的魔物的名稱。"""
-    return {family(game, s) for s in game.state.players[player].slots if s.uid != m.target_slot}
+    return {n for s in game.state.players[player].slots if s.uid != m.target_slot for n in families(game, s)}
 
 
 def is_stone_tablet(game: Game, slot: MamodoSlot) -> bool:
@@ -266,7 +266,7 @@ def _mamodo_effect_blocks(game: Game, player: int, slot: MamodoSlot) -> list[tup
     fam = family(game, slot)
     out = [("petrified", slot.top)] if slot.petrified else []   # 石版状態:「魔物の効果」は使えません
     out += [("mamodo_restricted", number) for number, (blocked, _) in _opponent_family_blocks(game, player)
-           if blocked == fam]   # P-031:常駐效果,不是限制,不能被移除
+           if shares_name(blocked, fam)]   # P-031:常駐效果,不是限制,不能被移除
     for m in _restrictions(game, player):
         if m.flag in (NO_MAMODO_EFFECTS, NO_EFFECTS_AND_SPELLS) or (
                 m.flag == NO_STONE_TABLET_EFFECTS and is_stone_tablet(game, slot)):
@@ -497,12 +497,12 @@ def _protect_anyway(game: Game, player: int, slot: MamodoSlot, item: dict | None
         fam = m.data.get("mamodo")
         if fam is None:
             return True
-        if item is None or family(game, slot) == fam:
+        if item is None or shares_name(fam, family(game, slot)):
             return False
         if item["kind"] == "book":
             return True
         target = st.slot_by_uid(item["player"], item.get("slot_uid"))
-        return target is not None and family(game, target) == fam
+        return target is not None and shares_name(fam, family(game, target))
 
     return any(m.kind == "protect_anyway" and m.target_player == player and m.active(st.turn_no)
                and m.target_slot in (None, slot.uid) and covers(m) for m in st.modifiers)
@@ -635,7 +635,7 @@ def _named_immune(game: Game, item: dict) -> str | None:
     for m in st.modifiers:
         if m.kind == "named_immune" and m.target_player == player and m.active(st.turn_no):
             if (m.data.get("book") and item["kind"] == "book") or (
-                    slot is not None and mamodo_name(game, slot) == m.data.get("mamodo")):
+                    slot is not None and shares_name(mamodo_name(game, slot), m.data.get("mamodo"))):
                 return m.source
     return None
 
@@ -678,7 +678,7 @@ def _base_spell_cost_items(game: Game, player: int, page: int, card: CardDef,
             zero = ("base_zero", sb.source)  # S-088:本回合下一場戰鬥自己的戰術本来のコスト為 0
     for m in game.state.modifiers:
         if (m.kind == "spell_cost_zero" and m.target_player == player
-                and m.active(game.state.turn_no) and m.data.get("mamodo") in names):
+                and m.active(game.state.turn_no) and names_of(m.data.get("mamodo")) & names):
             zero = ("base_zero", m.source)
     deltas = []
     for sb in _spell_bonus_standbys(game, player, card, slot):   # Ex-007 類:下一場戰鬥中「某魔物の術」1 張
@@ -710,7 +710,7 @@ def _spell_bonus_standbys(game: Game, player: int, card: CardDef, slot: MamodoSl
     """作用於「某魔物的戰術」的費用待命(M-008、Ex-007 類):card 由 slot 使用時算是該魔物的戰術者。"""
     names = spell_names(game, card, slot)
     return [sb for sb in game.state.standby
-            if sb.kind == "spell_bonus" and sb.owner == player and sb.data.get("mamodo") in names]
+            if sb.kind == "spell_bonus" and sb.owner == player and names_of(sb.data.get("mamodo")) & names]
 
 
 def _spell_cost_items(game: Game, player: int, page: int, card: CardDef, slot: MamodoSlot | None,
@@ -752,7 +752,7 @@ def _family_attr_sources(game: Game, player: int, slot: MamodoSlot | None, card:
     fam = family(game, slot)
     return [(number, reg.FAMILY_ATTR_SPELLS[number][2])
             for number, _s in _field_cards(game, player, reg.FAMILY_ATTR_SPELLS)
-            if reg.FAMILY_ATTR_SPELLS[number][:2] == (fam, card.attr_name)]
+            if shares_name(reg.FAMILY_ATTR_SPELLS[number][0], fam) and reg.FAMILY_ATTR_SPELLS[number][1] == card.attr_name]
 
 
 def _opponent_spell_cost_up(game: Game, player: int) -> Standby | None:
@@ -910,7 +910,7 @@ def same_name_copies(game: Game, player: int, card: CardDef) -> int:
     (M-024)不適用,回傳值至少為 card 的上限。"""
     slots = game.state.players[player].slots
     if card.type == MAMODO:
-        same = [s for s in slots if family(game, s) == card.related_mamodo]
+        same = [s for s in slots if shares_name(family(game, s), card.related_mamodo)]   # W 魔物:任一名稱重疊
         if any(mamodo_name(game, s) != card.name_ja for s in same):
             return max(len(same), reg.MAX_COPIES.get(card.number, 1))
         return len(same)
@@ -1236,13 +1236,59 @@ PLAY_BLOCK_MESSAGES = {
     "mamodo_petrified": "石版状態的魔物不能裝上搭檔",
     "not_field_card": "只能放出魔物、搭檔或 MJ12 卡",
     "discarded_name": "對手的效果使你不能放出與本回合棄掉的卡同名的卡",
+    "own_discard_blocked": "對手的效果使你不能棄掉自己場上的魔物,不能放出 W 魔物",
 }
+
+
+def w_base(game: Game, player: int, card) -> tuple[MamodoSlot | None, str | None]:
+    """W 魔物(card.w_names)的底:自己場上名稱屬於其中一方的魔物(依家族,含 W 魔物本身)。回傳 (底, None),
+    或擋下的原因 (None, "no_base" / "same_name"):沒有;或兩方分別由不同的魔物占著(game-engine「W魔物的放出」)。"""
+    names = frozenset(card.w_names)
+    hits = [s for s in game.state.players[player].slots if families(game, s) & names]
+    if not hits:
+        return None, "no_base"
+    if len(hits) > 1:
+        return None, "same_name"
+    return hits[0], None
+
+
+def w_place_block(game: Game, player: int, card) -> str | None:
+    """放出 W 魔物被擋時的原因(底、P-048),否則 None。場上已滿不擋:底會被棄掉。"""
+    _base, reason = w_base(game, player, card)
+    if reason:
+        return reason
+    if own_mamodo_discard_blocked(game, player):
+        return "own_discard_blocked"   # P-048 照字面:規則處理的棄掉也擋(使用者 2026-11-28)
+    return None
+
+
+def place_w_mamodo(game: Game, batch: list[dict], player: int, number: str, **event) -> MamodoSlot:
+    """放出 W 魔物(game-engine「W魔物的放出」「W魔物不繼承效果與狀態」):底整疊棄掉(規則處理,底的
+    「捨て札になったとき」照常),搭檔對應 W 魔物時由它繼承、不對應時一起棄掉;W 魔物以健康狀態放到底的欄位。
+    呼叫端已確認 w_place_block 為 None。"""
+    card = game.db[number]
+    ps = game.state.players[player]
+    base, _ = w_base(game, player, card)
+    index, column = ps.slots.index(base), base.column
+    partner, partner_owner = base.partner, base.partner_owner
+    keep = partner is not None and game.db[partner].related_mamodo in card.w_names
+    if keep:
+        base.partner, base.partner_owner = None, None
+    _discard_slot(game, batch, player, base, reason="w_mamodo", whole=True)
+    slot = MamodoSlot(uid=game.state.next_uid(), stack=[number], column=column)
+    if keep:
+        slot.partner, slot.partner_owner = partner, partner_owner
+    ps.slots.insert(min(index, len(ps.slots)), slot)
+    game.emit(batch, "card_played", player=player, card=number, slot=slot.uid, zone="mamodo",
+              w_base=base.uid, **event)
+    run_on_play(game, batch, player, slot, number)
+    return slot
 
 
 def partner_targets(game: Game, player: int, card) -> list[MamodoSlot]:
     """搭檔卡可裝備的魔物:對應(家族依視為的名稱,M-047)且尚未裝搭檔;E-055 選定的魔物不能裝。"""
     return [s for s in game.state.players[player].slots
-            if family(game, s) == card.related_mamodo and s.partner is None and not s.petrified
+            if card.related_mamodo in families(game, s) and s.partner is None and not s.petrified
             and not partner_attach_blocked(game, player, s)]
 
 
@@ -1259,6 +1305,8 @@ def play_block(game: Game, player: int, number: str) -> str | None:
     if name_deploy_blocked(game, player, card):
         return "discarded_name"                     # Ex-053
     if card.type == MAMODO:
+        if card.w_names:
+            return w_place_block(game, player, card)
         if number in reg.STACK_ON:
             if number in reg.SPELL_ONLY_STACK:
                 return "spell_only"
@@ -1269,10 +1317,10 @@ def play_block(game: Game, player: int, number: str) -> str | None:
             return "same_name"
         return None
     if card.type == PARTNER:
-        if not any(family(game, s) == card.related_mamodo for s in ps.slots):
+        if not any(card.related_mamodo in families(game, s) for s in ps.slots):
             return "no_mamodo"
         if not partner_targets(game, player, card):
-            free = [s for s in ps.slots if family(game, s) == card.related_mamodo and s.partner is None]
+            free = [s for s in ps.slots if card.related_mamodo in families(game, s) and s.partner is None]
             if free and all(s.petrified for s in free):
                 return "mamodo_petrified"           # 石版状態の魔物に、新たにパートナーをつけることはできません
             if free and all(s.petrified or partner_attach_blocked(game, player, s) for s in free):
@@ -1296,7 +1344,7 @@ def _play_card(game: Game, batch: list[dict], player: int, command: dict) -> Non
     target = None
     if card.type == PARTNER and command.get("slot_uid") is not None:   # 指定的裝備對象先驗證(兩隻對應魔物時由玩家選)
         target = next((s for s in ps.slots if s.uid == command["slot_uid"]
-                       and family(game, s) == card.related_mamodo), None)
+                       and card.related_mamodo in families(game, s)), None)
         if target is None:
             raise IllegalCommand("play.no_mamodo", PLAY_BLOCK_MESSAGES["no_mamodo"])
         if target.partner is not None:
@@ -1305,6 +1353,10 @@ def _play_card(game: Game, batch: list[dict], player: int, command: dict) -> Non
     if block:
         raise IllegalCommand(f"play.{block}", PLAY_BLOCK_MESSAGES[block])
     if card.type == MAMODO:
+        if card.w_names:
+            ps.consumed_pages.add(command["page"])
+            place_w_mamodo(game, batch, player, number)
+            return
         if number in reg.STACK_ON:
             base_slot = stack_base(game, player, number)
             base_slot.stack.append(number)   # 疊放繼承前身的搭檔、效果與負傷狀態
@@ -1866,7 +1918,7 @@ def _spell_usable_by(game: Game, player: int, slot: MamodoSlot, card: CardDef) -
     """此戰術卡是否可由場上這隻魔物使用(家族相符或戰術相容性擴充,如 M-023/M-029)。石版状態的魔物不能使用戰術。"""
     if slot.petrified:
         return False
-    if family(game, slot) == card.related_mamodo:
+    if card.related_mamodo in families(game, slot):   # W 魔物:兩方的戰術都能用
         return True
     rule = reg.RULE_SPELL_COMPAT.get(slot.top)   # 專用規則(M-029)
     if rule and rule(game, player, slot, card):
@@ -1879,7 +1931,7 @@ def _spell_usable_by(game: Game, player: int, slot: MamodoSlot, card: CardDef) -
     if _family_attr_sources(game, player, slot, card):
         return True                                       # P-052
     return any(m.kind == "spell_compat_attr" and m.target_player == player and m.active(st.turn_no)
-               and m.data.get("mamodo") == fam and card.attr_name == m.data.get("attr")
+               and shares_name(m.data.get("mamodo"), fam) and card.attr_name == m.data.get("attr")
                for m in st.modifiers)
 
 
@@ -1986,7 +2038,7 @@ def attack_target_condition_ok(game: Game, player: int, card: CardDef) -> bool:
         mine = [sb for sb in st.standby if sb.owner == player]
         names = spell_names(game, card, None)
         needs = (spell_has_untargeted_damage(card) and any(sb.kind == "injure_instead" for sb in mine)
-                 and not any(sb.kind == "redirect_damage" and sb.data.get("mamodo") in names
+                 and not any(sb.kind == "redirect_damage" and names_of(sb.data.get("mamodo")) & names
                              and st.slot_by_uid(1 - player, sb.data["slot_uid"]) is not None for sb in mine))
     return not needs or bool(selectable_opponent_slots(game, player))
 
@@ -2021,7 +2073,7 @@ def _free_spell_standby(game: Game, player: int, card: CardDef, slot: MamodoSlot
         return None
     names = spell_names(game, card, slot)
     return next((sb for sb in game.state.standby
-                 if sb.kind == "spell_free" and sb.owner == player and sb.data["mamodo"] in names
+                 if sb.kind == "spell_free" and sb.owner == player and names_of(sb.data["mamodo"]) & names
                  and sb.data.get("side", side) == side
                  and (sb.data["max_cost"] is None or cost <= sb.data["max_cost"])), None)
 
@@ -2177,7 +2229,7 @@ def _granted_fighting(game: Game, player: int, slot: MamodoSlot):
     st = game.state
     fam = family(game, slot)
     return next((m for m in st.modifiers if m.kind == "granted_fighting" and m.target_player == player
-                 and m.active(st.turn_no) and m.data.get("mamodo") == fam), None)
+                 and m.active(st.turn_no) and shares_name(m.data.get("mamodo"), fam)), None)
 
 
 def _granted_attack(game: Game, player: int, slot: MamodoSlot):
@@ -2185,7 +2237,7 @@ def _granted_attack(game: Game, player: int, slot: MamodoSlot):
     st = game.state
     fam = family(game, slot)
     return next((m for m in st.modifiers if m.kind == "granted_attack" and m.target_player == player
-                 and m.active(st.turn_no) and m.data.get("mamodo") == fam), None)
+                 and m.active(st.turn_no) and shares_name(m.data.get("mamodo"), fam)), None)
 
 
 def mamodo_attack_spec(game: Game, player: int, slot: MamodoSlot) -> dict | None:
@@ -2250,7 +2302,7 @@ def _ability_reuse_standby(game: Game, player: int, slot: MamodoSlot) -> Standby
     """Ex-061:本回合可把這隻魔物(家族相符)已用過的魔物效果以費用 0 再用 1 次的待命。"""
     fam = family(game, slot)
     return next((sb for sb in game.state.standby if sb.kind == "reuse_ability" and sb.owner == player
-                 and sb.data.get("mamodo") == fam), None)
+                 and shares_name(sb.data.get("mamodo"), fam)), None)
 
 
 def field_attack_spec(game: Game, player: int, fc) -> dict | None:
@@ -2396,12 +2448,13 @@ class AttackStart:
     family: str | None = None         # 攻擊的魔物的家族,魔物效果攻擊也有(P-042「『ダニー』の術や『魔物の効果』」)
 
     def spell_of(self, name: str | None) -> bool:
-        """以「name」の術攻擊;name 為 None(不限定)時任何戰術攻擊。"""
-        return self.is_spell and (name is None or name in self.spell_names)
+        """以「name」の術攻擊;name 為 None(不限定)時任何戰術攻擊。name 可為 W 魔物的合併名稱(任一方的戰術)。"""
+        return self.is_spell and (name is None or bool(names_of(name) & self.spell_names))
 
     def by(self, name: str) -> bool:
-        """以「name」の術或 name 的「魔物の効果」攻擊(P-042 / P-043)。"""
-        return self.spell_of(name) or (not self.is_spell and self.family == name)
+        """以「name」の術或 name 的「魔物の効果」攻擊(P-042 / P-043)。W 魔物以戰術攻擊時看戰術的所屬,
+        以魔物效果攻擊時兩個名稱都算(game-engine「W魔物以哪一方行動」)。"""
+        return self.spell_of(name) or (not self.is_spell and shares_name(self.family, name))
 
 
 def _prepare_spell_attack(game: Game, batch: list[dict], bi: dict) -> AttackStart:
@@ -2833,7 +2886,7 @@ def _finish_defense_declaration(game: Game, batch: list[dict], decl: dict) -> No
     names = spell_names(game, game.db[number], slot)
     for sb in _consume_standby(game, "spell_bonus",
                                lambda s: s.owner == player and (
-                                   s.data.get("mamodo") is None or s.data["mamodo"] in names)
+                                   s.data.get("mamodo") is None or names_of(s.data["mamodo"]) & names)
                                and (discount or not s.data.get("optional"))):
         add_spell_power(battle, "defense", sb.source, sb.data.get("power_delta", 0))
         game.emit(batch, "standby_resolved", card=sb.source, kind=sb.kind)
@@ -3003,7 +3056,7 @@ def _spell_named_modifiers(game: Game, player: int, card: CardDef) -> list[Modif
     st = game.state
     return [m for m in st.modifiers
             if m.kind == "spell_named" and m.active(st.turn_no) and m.target_player == player
-            and card.related_mamodo == m.data.get("mamodo") and card.name_ja == m.data.get("name")]
+            and shares_name(card.related_mamodo, m.data.get("mamodo")) and card.name_ja == m.data.get("name")]
 
 
 def _attack_power_from(game: Game, battle: BattleState, total: int, items: list[dict]) -> tuple[int, list[dict]]:
@@ -3041,7 +3094,7 @@ def _attack_damage_amount(game: Game, battle: BattleState) -> int:
         if not m.active(game.state.turn_no) or m.target_player != battle.attacker:
             continue
         if m.data.get("mamodo") is not None:   # M-005:該名稱的戰術,或這隻魔物的魔物效果攻擊
-            if not (m.data["mamodo"] in names or (is_mamodo_effect_attack(battle) and m.target_slot == battle.attack_slot)):
+            if not (names_of(m.data["mamodo"]) & names or (is_mamodo_effect_attack(battle) and m.target_slot == battle.attack_slot)):
                 continue
         elif m.target_slot not in (None, battle.attack_slot):
             continue
@@ -3198,7 +3251,7 @@ def _counter_damage_delta(game: Game, battle: BattleState) -> int:
     names = spell_names(game, game.db[battle.defense_spell], st.slot_by_uid(battle.defender, battle.defense_slot))
     return sum(m.amount for m in st.modifiers
                if m.kind == "damage_delta" and m.target_player == battle.defender and m.active(st.turn_no)
-               and m.data.get("mamodo") in names)
+               and names_of(m.data.get("mamodo")) & names)
 
 
 def attack_book_damage(game: Game, batch: list[dict]) -> None:
@@ -3895,7 +3948,7 @@ def _apply_damage_item(game: Game, batch: list[dict], item: dict, ctx: dict) -> 
     fam = family(game, slot)
     no_damage = next((m for m in st.modifiers if m.kind == "no_damage" and m.target_player == player
                       and m.active(st.turn_no) and (m.target_slot == slot.uid or (
-                          m.target_slot is None and m.data.get("mamodo") == fam))), None)
+                          m.target_slot is None and shares_name(m.data.get("mamodo"), fam)))), None)
     if no_damage:
         game.emit(batch, "damage_prevented", player=player, slot=slot.uid, source=no_damage.source)
         return
@@ -3921,13 +3974,14 @@ def _note_damage_dealt(game: Game, ctx: dict, receiver: int) -> None:
 
 
 def _discard_slot(game: Game, batch: list[dict], player: int, slot: MamodoSlot, reason: str,
-                  source: str | None = None) -> None:
+                  source: str | None = None, whole: bool = False) -> None:
+    """魔物入墓。whole:整疊棄掉,不適用留下下層的規則(放出 W 魔物時棄掉的底,規則書第 36 頁「その魔物を捨て札にして」)。"""
     st = game.state
     ps = st.players[player]
     if slot not in ps.slots:
         return
     # 疊放頂層單獨入墓、下層保留(M-027 裝甲的規則;M-097 的常駐效果,被「使えない」擋下時整疊棄掉)
-    if len(slot.stack) > 1 and (slot.top in reg.DETACH_KEEP_UNDER or (
+    if not whole and len(slot.stack) > 1 and (slot.top in reg.DETACH_KEEP_UNDER or (
             slot.top in reg.KEEP_UNDER_ON_DISCARD and not card_effect_blocked(game, player, slot, slot.top))):
         _detach_top(game, batch, player, slot, reason)
         return
@@ -4002,7 +4056,7 @@ def _guard_immune(game: Game, player: int, slot: MamodoSlot, ctx: dict) -> str |
         return None
     fam = family(game, slot)
     return next((m.source for m in st.modifiers if m.kind == "guard_immune" and m.target_player == player
-                 and m.active(st.turn_no) and m.data.get("mamodo") == fam), None)
+                 and m.active(st.turn_no) and shares_name(m.data.get("mamodo"), fam)), None)
 
 
 def _maybe_discard_protector(game: Game, batch: list[dict], player: int,
@@ -4023,7 +4077,7 @@ def _maybe_discard_protector(game: Game, batch: list[dict], player: int,
         if m.kind == "protect_discard_self":      # PR-017:這隻魔物(target_slot)的攻擊,受不受傷害都入墓
             hit = m.target_slot == battle.attack_slot
         elif m.kind == "protect_discard":         # P-012:依家族,承受傷害後
-            hit = damaged and m.data.get("mamodo") == atk_name
+            hit = damaged and shares_name(m.data.get("mamodo"), atk_name)
         else:
             continue
         if hit:

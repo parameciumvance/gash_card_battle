@@ -13,8 +13,40 @@ from . import registry as reg
 # ---------------------------------------------------------------- modifier / standby
 
 def family(game, slot) -> str:
-    """場上魔物的家族名(戰術使用者、搭檔對應、家族限定效果的判定);視為另一魔物的卡依 reg.TREATED_AS(M-047)。"""
+    """場上魔物的家族名(戰術使用者、搭檔對應、家族限定效果的判定);視為另一魔物的卡依 reg.TREATED_AS(M-047)。
+    W 魔物是兩個名稱以「＆」相連的字串(card-data「W魔物的標記」);比對一律經 names_of / families / shares_name。"""
     return reg.TREATED_AS.get(slot.top) or game.db[slot.top].related_mamodo
+
+
+W_NAME_SEP = "＆"
+
+
+def names_of(name) -> frozenset:
+    """名稱(家族名或記下的魔物名)代表的魔物名稱集合:W 魔物拆成兩個(game-engine「W魔物視為兩隻魔物」)。"""
+    return frozenset(name.split(W_NAME_SEP)) if name else frozenset()
+
+
+def families(game, slot) -> frozenset:
+    """場上魔物的名稱集合:W 魔物為兩個名稱,其他魔物為 {family}。"""
+    return names_of(family(game, slot))
+
+
+def shares_name(a, b) -> bool:
+    """兩個名稱(可能是 W 魔物的合併名稱)代表的魔物有沒有重疊。"""
+    return bool(names_of(a) & names_of(b))
+
+
+def acting_names(game, battle, slot) -> frozenset:
+    """戰鬥中這隻魔物以哪些名稱行動(game-engine「W魔物以哪一方行動」):W 魔物以戰術攻擊或防禦時,
+    只有那張戰術所屬的一方;魔物效果的攻防、指令戰術與其他魔物都是 families。"""
+    names = families(game, slot)
+    if len(names) > 1 and battle is not None:
+        spell = (battle.attack_spell if slot.uid == battle.attack_slot
+                 else battle.defense_spell if slot.uid == battle.defense_slot else None)
+        card = game.db.get(spell) if spell else None
+        if card is not None and not card.is_command_spell and card.related_mamodo in names:
+            return frozenset((card.related_mamodo,))
+    return names
 
 
 def spell_names(game, card, slot) -> frozenset:
@@ -39,7 +71,7 @@ def can_stack_on(game, number, slot) -> bool:
     if slot.top in reg.STACK_ON.get(number, ()):
         return True
     fam = reg.STACK_ON_FAMILY.get(number)
-    return fam is not None and family(game, slot) == fam
+    return fam is not None and fam in families(game, slot)
 
 
 def stack_base(game, player, number):
@@ -410,7 +442,7 @@ def unselectable_by(game, chooser, owner, slot) -> bool:
     from ..engine import card_effect_blocked
     st = game.state
     if chooser != owner and any(m.kind == "unselectable" and m.target_player == owner and m.active(st.turn_no)
-                                and m.data.get("mamodo") == family(game, slot) for m in st.modifiers):
+                                and shares_name(m.data.get("mamodo"), family(game, slot)) for m in st.modifiers):
         return True
     spec = reg.UNSELECTABLE.get(slot.top)
     if spec is None:
@@ -585,7 +617,7 @@ def _set_heads_sources(game, player, data=None):
 
     def applies(number):
         need = reg.COIN_SET_HEADS_USER.get(number)
-        return need is None or need == user
+        return need is None or shares_name(need, user)
 
     from ..engine import own_mamodo_discard_blocked
     own_block = own_mamodo_discard_blocked(game, player)   # P-048:魔物卡改正面要棄掉自己
