@@ -21,8 +21,8 @@ MAX_FIELD_MAMODO = 3
 SETUP = "setup"
 START = "start"
 BATTLE = "battle"
+END = "end"            # 結束階段(含停下等待的決策:效果排序、石版魔物回復、魔物消失處理的選頁等)
 GAME_OVER = "game_over"
-# 結束階段為自動處理,不對外暴露成可停留的階段
 
 # --- 戰鬥子步驟 ---
 BATTLE_IN = "battle_in"        # 戰鬥開始確認中(等待非回合玩家回應)
@@ -251,8 +251,6 @@ class GameState:
     interrupted_attack: dict | None = None
     battle: BattleState | None = None
     pending: PendingChoice | None = None
-    # 結束階段處理中(phase 仍是 BATTLE;結束階段不是可停留的階段)。回合開始時清除。
-    in_end_phase: bool = False
     modifiers: list[Modifier] = field(default_factory=list)
     standby: list[Standby] = field(default_factory=list)
     battle_phase_acted: bool = False      # 本回合戰鬥階段中已有行動(PR-005「バトルフェイズの一番最初」)

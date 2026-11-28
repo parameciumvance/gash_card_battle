@@ -104,6 +104,7 @@ negated                                                                ← 無�
 ## 結束階段的效果、事件卡上限與不能攻擊
 
 - 規則出處:規則頁「エンドフェイズ」:「１、効果の解決」(結束階段的常駐效果與待命,「複数の効果が重なっているときには、ターンプレイヤーが解決の順番を決めることができます」,之後是魔物消失處理)→「２、ページをめくる」。
+- **phase `end`**(end-phase-state):`_end_phase` 一開始設 `st.phase = END`,下一回合開始(`_start_next_turn`)才設 `START`。原本結束階段不改 phase(最初的結束階段完全自動),後來加了會停下的決策後,這些決策中 `phase` 仍是 `battle`,使以 `phase == BATTLE` 判斷「バトルフェイズ中」的規則在結束階段也成立(P-020、PR-012、P-049、M-086、Ex-054、Ex-101)。現在這些判斷比較 `BATTLE` 即可,結束階段自然不成立;流程判斷(`_submit`、`awaiting`、NPC)在結束階段一定先遇到 pending,不受影響。
 - `_end_phase` → `_resolve_end_phase_effects`:收集 M-047 的 `scheduled_detach`、E-041 的 `end_phase_turn_opponent`、E-042 的 `end_phase_discard`;2 個以上時建立決策 `end_phase_order`(回合玩家,選項值為收集順序的索引,每次重新收集),只剩 1 個直接解決;全部解決後才 `_continue_end_phase`(魔物消失處理 → 強制翻頁 → E-038 → S-090 的搭檔 → 時效到期)。E-038 在強制翻頁之後是既有的偏差(todo)。
 - 強制翻頁無頁可翻(endgame-clarity):`pos + 2 > BOOK_SIZE`(已翻開最後一頁)時直接 `_game_over(book_out)`,不改 `pos`、`mp`,不發 `pages_flipped`。原本先翻頁、MP +2、發事件後才以 `book_exhausted()` 判負,勝負相同但記錄像是翻頁成功又輸了(新手回饋)。M-030 的 `skip_end_flip` 待命在這之前消耗,照舊可以避免。`end_flip_loses(game, player)` 以同一條件(加上未結束、是回合玩家、沒有自己的 `skip_end_flip`)供快照使用。
 - 啟動效果的使用可否(disabled-reasons):`ability_block(game, player, zone, slot, number, in_battle=)` 依指令原本的順序回傳第一個不符合的代碼(搭檔效果失效 → 魔物效果被封鎖 → 時機 → 自己的回合 → 本回合已用 → 一場限 1 次 → MP → 使用條件);`_use_field_ability` / `_use_borrowed_effect` 共用,以 `_ABILITY_ERRORS` 對回錯誤碼與訊息(值寫成 `IllegalCommand(...)`,錯誤碼掃描測試才找得到)。
@@ -293,7 +294,7 @@ negated                                                                ← 無�
   - `mp_guard`(P-020)。
   被防止時發出 `*_prevented` 事件,不發出原本的事件。
 - **替代**:只有 MP 增加有共通的替代階段(season5-mamodo-c2b):
-  - `gain_mp` 先執行 `_replace_mp_gain`。戰鬥階段中(`in_battle_phase`,不含結束階段的處理),接受者的對手場上的 `reg.MP_GAIN_REPLACEMENT`(M-089)依魔物槽順序執行替代效果樹,`_settle_nested_choices` 處理擲硬幣子階段。
+  - `gain_mp` 先執行 `_replace_mp_gain`。戰鬥階段中(`in_battle_phase`:phase 為 `battle`;結束階段是 `end`),接受者的對手場上的 `reg.MP_GAIN_REPLACEMENT`(M-089)依魔物槽順序執行替代效果樹,`_settle_nested_choices` 處理擲硬幣子階段。
   - 成立時改成持有者增加(`by` 也改為持有者),發出 `mp_gain_replaced`,再讓新接受者的對手判斷;超過 100 次拋出 `RuntimeError`。
   - 之後才套用 P-020 與 `_allowed_mp_gain`(先決定接受者再套用限制,使用者 2026-11-27 選定)。
   - M-055 以攻擊時的待命改變那個戰術的傷害對象。其他事件類型沒有共通的替代階段。
