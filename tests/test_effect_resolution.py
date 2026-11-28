@@ -47,8 +47,8 @@ def test_p019_resolves_right_after_turn_back():
     assert st.players[1].mp == 10 - g.db["E-005"].cost - 4
 
 
-def test_p041_currently_deferred_until_action_resolved():
-    # 目前的例外:P-041 的選擇排到 P-018 解決完之後(使用者 2026-11-27 確認應當下解決,待修正)
+def test_p041_asked_right_after_turn_back():
+    # P-041 在回翻時當下詢問(trigger-suspend-replay;原本延後到 P-018 解決後)
     g, _ = mk(book("M-045"), book("M-001"))
     st = g.state
     st.players[0].slots[0].partner = "P-041"
@@ -60,11 +60,9 @@ def test_p041_currently_deferred_until_action_resolved():
     submit(g, {"type": "pass", "player": 0})
     events = submit(g, ability(1, holder, zone="partner"))
     assert st.players[1].pos == 4
-    # 回翻時只排定待解決的效果,P-018 的處理結束後才建立 P-041 的選擇(指令的最後一個事件)
     kinds = types(events)
-    assert kinds.index("standby_set") == kinds.index("pages_turned") + 1
-    assert events[kinds.index("standby_set")]["kind"] == "deferred"
-    assert kinds[-1] == "choice_required"
+    assert kinds.index("choice_required") == kinds.index("pages_turned") + 1
+    assert "standby_set" not in kinds
     assert st.pending.kind == "pick_effect" and st.pending.player == 0
 
 

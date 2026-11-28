@@ -83,3 +83,24 @@ def test_bad_book_length_rejected():
                       json={"players": players})
     assert res.status_code == 422
     assert res.json()["detail"]["code"] == "debug_state.bad_book"
+
+
+def test_rejected_while_trigger_suspended():
+    # 誘發效果的中途決策期間:回答時會從快照重跑,金手指的改動會被蓋掉,所以拒絕(trigger-suspend-replay)
+    from gash.api.app import store
+    r = create_local()
+    code, token = r["code"], r["player_tokens"][0]
+    players = client.get(f"/api/rooms/{code}/debug-state",
+                        headers={"X-Player-Token": token}).json()["players"]
+    room = store.get(code)
+    room.game.suspended = {"snapshot": None, "command": {}, "answers": [], "tape": [], "published": 0}
+    try:
+        res = client.post(f"/api/rooms/{code}/debug-state", headers={"X-Player-Token": token},
+                          json={"players": players})
+    finally:
+        room.game.suspended = None
+    assert res.status_code == 409
+    assert res.json()["detail"]["code"] == "debug_state.suspended"
+    ok = client.post(f"/api/rooms/{code}/debug-state", headers={"X-Player-Token": token},
+                     json={"players": players})
+    assert ok.status_code == 200                                         # 對照:沒有中止時可以使用

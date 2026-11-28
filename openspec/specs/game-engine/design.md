@@ -223,7 +223,7 @@ negated                                                                ← 無�
 
 ## 以效果結束戰鬥階段與被翻頁的紀錄(season4-mamodo-c)
 
-- M-077:`EndThisBattlePhase` 排 `end_battle_phase` 與 `skip_end_flip`(`data["this_turn"]`)待命;`_run_deferred_effects` 在沒有待決事項、待詢問的干擾與 deferred 待命時呼叫 `_end_battle_phase_by_effect` 進入結束階段。干擾無效時快照還原,待命消失。`_skips_end_flip`:擁有者是回合玩家(M-030)或 `this_turn`(M-077)。
+- M-077:`EndThisBattlePhase` 排 `end_battle_phase` 與 `skip_end_flip`(`data["this_turn"]`)待命;`_after_command` 在沒有待決事項與待詢問的干擾時呼叫 `_end_battle_phase_by_effect` 進入結束階段。干擾無效時快照還原,待命消失。`_skips_end_flip`:擁有者是回合玩家(M-030)或 `this_turn`(M-077)。
 - M-084:`turn_pages(..., by=)` 記錄效果的使用者;`by` 是對手時累加 `PlayerState.pages_turned_by_opponent`(結束時歸零)。新增翻對手魔書的效果時要傳 `by`。
 - M-073:`ScheduleAnyPageUse` 的 `defense_only`、`discard_after_battle`;`_consume_any_page` 記在 `battle.data["discard_after_battle"]`,`_end_battle` 棄掉仍在魔書的那張卡(`book_page_reachable` 檢查 Ex-060)。
 
@@ -275,17 +275,16 @@ negated                                                                ← 無�
    │
    ▼
 誘發:_dispatch_triggers 當場執行 reg.TRIGGERS(深度上限 MAX_TRIGGER_DEPTH)
-   │
+   │   需要決策時中止指令,回答後從快照重跑(見「誘發效果的中途決策(trigger-suspend-replay)」)
    ▼
-原本的效果繼續;整個指令處理完後才執行 deferred 待命、詢問ジャマー
+原本的效果繼續;整個指令處理完後才詢問ジャマー、處理 M-077 的結束戰鬥階段(_after_command)
 ```
 
 各類效果在引擎中的落點:
 - **誘發**:
-  - `reg.TRIGGERS` 在 `game.emit` 內同步執行,不能建立決策或擲硬幣。觸發當下以 `card_effect_blocked` 判斷「使えない」。
+  - `reg.TRIGGERS` 在 `game.emit` 內同步執行。觸發當下以 `card_effect_blocked` 判斷「使えない」。效果樹會停下的觸發器(`reg.SUSPENDING_TRIGGERS`,目前 P-041、M-099)以快照重跑處理決策與擲硬幣。
   - 同一事件依登記順序 × 玩家 0、1 × 魔物槽順序執行。
   - 出場時效果(`run_on_play`)與各規則時點的掛鉤(`BATTLE_START_STANDBYS`、結束階段的收集等)由引擎在固定時點呼叫。
-- **待解決的效果**:需要決策的誘發(P-041、M-099)只排定 `deferred` 待命,`engine.submit` 在指令處理完、沒有 pending 與待詢問的ジャマー時執行。這是引擎限制造成的例外,使用者已確認應當下解決(見下方行為決定)。
 - **防止**:在各基本操作內查詢,事件提交前判斷,包括:
   - `gain_mp` / `_allowed_mp_gain`(P-044、M-076、M-102 的上限);
   - 傷害免疫 `DAMAGE_IMMUNITY`;
@@ -296,6 +295,30 @@ negated                                                                ← 無�
 - **替代**:沒有共通的替代階段。M-055 以攻擊時的待命改變那個戰術的傷害對象。M-089 實作時在 MP 增加加上替代,先決定接受者再套用上限與「ふやせない」(使用者 2026-11-27 選定)。
 - **擲硬幣子階段**:效果樹的 `Coin` 節點可以暫停,等改變硬幣的效果(第 47 頁);`flip_coins` 只在有可用的改變方式時才暫停。
 - **ジャマー**:對手的行動前存快照,行動解決後詢問,使用時還原(見「1 個行動、ジャマー與「使えない」」)。這是事後撤銷,不是介入。
+
+## 誘發效果的中途決策(trigger-suspend-replay)
+
+Python 的呼叫堆疊不能存進 state,所以誘發效果要決策時,不在原地停住,而是中止整個指令,回答後重跑:
+
+- **快照**:`engine._suspend_snapshot` 在雙方的魔書、場上或棄牌區有 `reg.SUSPENDING_TRIGGERS` 的卡時,於指令開始前存 `{state, jammer, jammer_coin, events_len}`。其他對局不存,也不錄亂數。
+- **中止點**:`Game._settle_trigger_choices`。觸發器的 handler 執行後,`st.pending` 換成了新的物件時:
+  - 重跑中有錄下的答案(`game.replay_answers`)→ 以 `_handle_choose` 套用,再檢查;
+  - 沒有答案 → 拋出 `TriggerSuspended`。
+  建立 pending 的地方都不用改。擲硬幣子階段的 pending 在重跑時,`Coin.run` 已結束、`_INFLIGHT` 沒有它的 token,resolver 走一般的 `resume`。
+- **中止**:`_run_replayable` 捕捉例外,保留執行到一半的盤面,記錄 `game.suspended = {snapshot, command, answers, tape, published}`,回傳已產生的事件。`_submit` 由外部傳入 `batch`,中止時才拿得到。
+- **回答**:`_answer_suspended` 先存一份中止時的盤面,就地還原快照(`GameState.__dict__.update`,外部持有的 `game.state` 參照照常可用),帶著 `answers + [這次的答案]` 重跑原本的指令。
+  - 被拒絕(`IllegalCommand`)時,恢復中止時的盤面與事件,保留決策。
+  - 重跑完成時,依原本的指令 `_record_action`(用完整的事件)。
+  - 回傳 `published` 之後的事件。
+- **一致性**:
+  - 亂數由 `TapeRng` 錄製與回放,不存 RNG 狀態,以免 NPC 的副本知道之後的擲幣結果;
+  - `game.events` 截回快照時的長度再重新附加,序號與內容不變;
+  - 重跑後答案或錄下的亂數沒用完,就拋出 `RuntimeError`,不默默繼續。
+- **物件換新**:回答後 `GameState` 底下的物件(魔物槽等)換成快照的副本,和干擾還原(`_restore_effect_state`)一樣。測試持有舊的魔物槽要以 UID 重新查找。
+- **副本**:
+  - `npc/settle.clone` 與 `determinize.build` 一併複製 `suspended`;determinize 對快照套用同一份對手魔書替換。
+  - 保護的後果預告在副本上直接 `_handle_choose`,遇到 `TriggerSuspended` 時視為無法判定。
+- 金手指在中止期間被拒絕(`local-test-mode`「效果解決途中不能使用金手指」)。
 
 ## 行為決定與理由
 
@@ -315,14 +338,29 @@ negated                                                                ← 無�
 
 ### 常駐效果的誘發當下解決
 
-**相關規格:** `game-engine` › 需求「常駐效果的誘發」
+**相關規格:** `game-engine` › 需求「常駐效果的當下解決」「誘發效果的中途決策」
 
-**決定:** 常駐效果在指定的情況發生時當下解決,觸發它的效果在它解決後才繼續。P-041、M-099 目前延後到行動解決後,是待修正的例外。
+**決定:** 常駐效果在指定的情況發生時當下解決,包括它的決策與擲硬幣;觸發它的效果在它解決後才繼續。P-041、M-099 原本延後到行動解決後,已改為當下解決(trigger-suspend-replay)。
 
-**理由:** 規則書第 38 頁「指定された状況がおきれば、すぐにその効果が解決されます」;第 40 頁廢止的只是玩家主動使用的效果的介入。P-041、M-099 延後,是因為誘發在 `game.emit` 內不能暫停,不是規則的解讀。
+**理由:** 規則書第 38 頁「指定された状況がおきれば、すぐにその効果が解決されます」;第 40 頁廢止的只是玩家主動使用的效果的介入。原本延後是因為誘發在 `game.emit` 內不能暫停,不是規則的解讀。
 
 **依據:**
 - 官方規則書第 38、40 頁
 - 使用者 2026-11-27 確認
 
-**確認狀態:** `Confirmed`(P-041、M-099 應當下解決;現行實作仍延後)
+**確認狀態:** `Confirmed`
+
+### 干擾無效時,途中誘發的效果一起還原
+
+**相關規格:** `game-engine` › 需求「誘發效果的中途決策」 › 情境「用ジャマー無效時一起還原」
+
+**決定:** 以干擾無效一個行動時,還原到它解決前的狀態;途中誘發而已解決的效果(P-041 的傷害、M-099 的翻頁)也一起還原。
+
+**理由:** 規則書第 39 頁「効果が無効にされると、効果が解決される前の状態にもどります」。「解決される前の状態」指整個盤面,沒有規則或裁定說要保留誘發效果的結果。另一種讀法是:誘發的效果本身不能被干擾,所以只還原被無效效果自己的結果。atwiki「わかりにくいルール」只提到回翻會「巻き戻す」,沒有說明途中誘發的效果。
+
+**依據:**
+- 官方規則書第 39 頁
+- atwiki pages/2078「ジャマー」
+- 使用者 2026-11-28 選定
+
+**確認狀態:** `Project Decision`

@@ -59,6 +59,7 @@
 ## 登記方式
 
 - 會執行動作的效果以效果樹登記:`reg.event`、`reg.spell_rider(on_declare / on_damage / on_win / on_defense_damaged)`、`reg.spell_nonbattle`、`reg.activated`、`reg.on_play`、`reg.on_discard`、`reg.start_phase`、`reg.trigger`。後面幾種的 `ctx` 含 `self_slot`,觸發器另含 `event`。
+- `reg.trigger` 的效果樹可以停下(`Choose` / `Coin`,P-041、M-099):登記時列入 `reg.SUSPENDING_TRIGGERS`。誘發發生在 `game.emit` 內,不能只存續體;引擎以快照重跑處理(`game-engine/design.md`「誘發效果的中途決策」)。
 - 只回傳值的查詢不是效果,以不可變、可呼叫的規格物件登記,不經效果樹:`static_power`、`damage_immunity`、`spell_compat`、`spell_use_limit`、`activated(condition=)`、`damage_bonus`。
 - `Choose` 預設在只有一個選項時自動解決;`auto_single=False` 時仍建立決策(M-011 / E-016 / E-017:檢視對手魔書要等使用者操作才結束;S-043 分裂的第二張:依實體操作一張一張由玩家選)。`AwaitBookReviewEnd` 是只有「結束檢視」一個選項的停點。`HasOptions` 也可當 `When` 的條件。
 - 純資料以對應函式登記:`stack_on`、`max_copies`、`mamodo_attack`、`jammer`、`coin_reflip`。
