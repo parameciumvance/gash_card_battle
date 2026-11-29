@@ -5710,10 +5710,10 @@ class OwnBookDamageAtLeast:
 # ================================================================ 第 5 賽季魔物 C1 後半(season5-mamodo-c1b)
 
 def opponent_field_card_count(game, player) -> int:
-    """對手場上的卡的張數(M-087「相手の場のカード」):疊放的卡一張一張數,搭檔與獨立卡區的卡各 1 張;
+    """對手場上的卡的張數(M-087「相手の場のカード」):疊放的魔物整疊算 1 張(使用者 2026-11-29),搭檔與獨立卡區的卡各 1 張;
     石版状態的魔物不數(規則書「魔物の数を数えるときは、石版状態の魔物の数は数えません」),牠的搭檔照數。"""
     ps = game.state.players[1 - player]
-    return (sum((0 if s.petrified else len(s.stack)) + (1 if s.partner else 0) for s in ps.slots)
+    return (sum((0 if s.petrified else 1) + (1 if s.partner else 0) for s in ps.slots)
             + len(ps.field_cards))
 
 

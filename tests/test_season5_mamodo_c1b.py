@@ -43,8 +43,8 @@ def test_batch_open():
 
 # ---------------------------------------------------------------- M-087
 
-def _m087(extra_field=("MJ-001", "MJ-002")):
-    """對手場上:M-009 疊 M-010(2 張)、裝 P-053(1 張)、M-001(1 張),獨立卡區 extra_field。"""
+def _m087(extra_field=("MJ-001", "MJ-002", "MJ-003")):
+    """對手場上:M-009 疊 M-010(一疊算 1 張)、裝 P-053(1 張)、M-001(1 張),獨立卡區 extra_field。"""
     g = setup(("M-087",), ("M-009",))
     st = g.state
     stacked = slot0(g, 1)
@@ -55,23 +55,24 @@ def _m087(extra_field=("MJ-001", "MJ-002")):
     return g, stacked, other
 
 
-def test_m087_six_cards_counting_each_stacked_card():
-    # 《殲滅》この効果は、相手の場のカードが6枚以上のとき使える。相手の場のカード1枚を選び、捨て札にする
-    g, stacked, _ = _m087()                                                # 2 + 1 + 1 + 2 = 6
+def test_m087_stacked_mamodo_counts_as_one_card():
+    # 《殲滅》この効果は、相手の場のカードが6枚以上のとき使える(一疊算 1 張,使用者 2026-11-29)
+    g, _, _ = _m087(extra_field=("MJ-001", "MJ-002"))                      # 1 + 1 + 1 + 2 = 5
+    assert code(g, ability(0, slot0(g, 0))) == "ability.condition"
+
+
+def test_m087_six_cards_usable():
+    # 相手の場のカード1枚を選び、捨て札にする
+    g, stacked, _ = _m087()                                                # 1 + 1 + 1 + 3 = 6
     submit(g, ability(0, slot0(g, 0)))
     assert g.state.players[0].mp == 8
     assert g.state.pending.kind == "pick_field_card" and g.state.pending.player == 0
 
 
-def test_m087_five_cards_not_usable():
-    g, _, _ = _m087(extra_field=("MJ-001",))
-    assert code(g, ability(0, slot0(g, 0))) == "ability.condition"
-
-
 def test_m087_petrified_mamodo_not_counted_but_partner_is():
     # 石版状態の魔物は数えない(日本玩家回覆);身上的搭檔照算(使用者確認)
     g, stacked, other = _m087(extra_field=("MJ-001", "MJ-002", "MJ-003"))
-    petrify_slot(g, [], 1, stacked, "test")                               # 7 - 2 = 5
+    petrify_slot(g, [], 1, stacked, "test")                               # 0 + 1 + 1 + 3 = 5
     assert code(g, ability(0, slot0(g, 0))) == "ability.condition"
     field(g, 1, "MJ-004")                                                  # 6
     submit(g, ability(0, slot0(g, 0)))
