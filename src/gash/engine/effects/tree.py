@@ -2703,6 +2703,41 @@ class CanStackFromBook:
 
 
 @dataclass(frozen=True)
+class OwnBookCopiesNamed:
+    """自己魔書中(尚未離開的)卡名完全相符、且場上有疊放對象的頁(S-086「『ウマゴン(シュドルク形態)』1枚を選び」:
+    M-046、Ex-077 都是候選)。name 用資料的卡名(全形括號)。"""
+    name: str
+
+    def options(self, game, ctx) -> list[dict]:
+        from ..engine import name_deploy_blocked, own_book_pages
+        player = ctx["player"]
+        ps = game.state.players[player]
+        out = []
+        for p in own_book_pages(game, player):
+            number = ps.card_at(p)
+            card = game.db.get(number) if number else None
+            if (card is None or card.name_ja != self.name or name_deploy_blocked(game, player, card)   # Ex-053
+                    or stack_base(game, player, number) is None):
+                continue
+            out.append(page_option(player, p, number))
+        return out
+
+    def validate(self, game, ctx, value) -> None:
+        from ..engine import IllegalCommand
+        if value not in {o["value"] for o in self.options(game, ctx)}:
+            raise IllegalCommand("choose.invalid", "須選擇魔書中的指定卡")
+
+
+@dataclass(frozen=True)
+class CanStackFromBookNamed:
+    """自己魔書中有可疊放到場上的、卡名為 name 的卡(S-086)。fn(game, player)。"""
+    name: str
+
+    def __call__(self, game, player, slot=None) -> bool:
+        return bool(OwnBookCopiesNamed(self.name).options(game, {"player": player}))
+
+
+@dataclass(frozen=True)
 class HealOwnFamily(Effect):
     """自己場上 family 家族的魔物回復健康(S-072「自分の『ダニー』を『健康状態』にする」;沒有負傷的也可使用)。"""
     family: str = ""
