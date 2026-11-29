@@ -75,7 +75,10 @@ def can_stack_on(game, number, slot) -> bool:
 
 
 def stack_base(game, player, number):
-    """player 場上第一隻可疊放 number 的魔物;沒有時 None。"""
+    """player 場上第一隻可疊放 number 的魔物;沒有時 None。P-048 擋下 M-047 的放出時也是 None(所有放出途徑)。"""
+    from ..engine import schedule_own_discard_blocked
+    if schedule_own_discard_blocked(game, player, number):
+        return None
     return next((s for s in game.state.players[player].slots if can_stack_on(game, number, s)), None)
 
 

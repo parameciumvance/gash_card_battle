@@ -1010,6 +1010,7 @@
   "error.ability.book_damage_blocked": "对手的效果使你不能使用伤害对手魔书的效果",
   "error.ability.petrified": "石版状态的魔物不能使用效果",
   "error.play.discarded_name": "对手的效果使你不能放出与本回合弃掉的卡同名的卡",
+  "error.play.own_discard_blocked": "对手的效果使你不能弃掉自己场上的魔物,不能放出这张卡",
   "error.play.mamodo_petrified": "石版状态的魔物不能装上搭档",
   "choice.title.pick_field_card": "选择场上的卡",
   "choice.title.stone_recovery": "石版魔物的回复",
