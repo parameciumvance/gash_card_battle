@@ -393,7 +393,7 @@ reg.block_discard_return("M-085")
 # M-086「魔本をもどす効果を使えない」:整個效果不能使用(與 P-049「もどすことができない」不同),E-005 也算;雙方
 reg.block_turn_back_effects("M-086")
 
-# M-087「相手の場のカード」:疊放的卡一張一張數、搭檔與 MJ12 各 1 張、石版状態的魔物不數(搭檔照數);
+# M-087「相手の場のカード」:疊放的魔物整疊算 1 張(使用者 2026-11-29)、搭檔與 MJ12 各 1 張、石版状態的魔物不數(搭檔照數);
 # 選魔物時整疊連同搭檔棄掉,石版状態的魔物本身不能選(日本玩家回覆 + 使用者,2026-11-24)
 reg.activated("M-087", mode="mp", mp_cost=2, timing="nonbattle", condition=OpponentFieldCardsAtLeast(6),
               effect=Choose(OpponentDiscardableFieldCards(), bind="choice", prompt="pick_field_card",
