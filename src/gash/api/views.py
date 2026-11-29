@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from ..engine.engine import (
     _spell_any_page_standby, _spell_usable_by, ability_block, attack_target_condition_ok, field_attack_block, field_attack_spec, attack_undefendable, effect_block_sources, end_flip_loses, start_flip_end_loses,
-    event_cost_breakdown,
+    display_attack, event_cost_breakdown,
     event_limit, exhausted_spell_pages, mamodo_attack_spec, mamodo_defense_spec, partner_targets, play_block,
     power_breakdown, restriction_live,
     reveals_open_pages,
@@ -156,7 +156,8 @@ def _spell_users(game: Game, p: int, page: int, card) -> list[dict]:
     for s in game.state.players[p].slots:
         if not (card.is_command_spell or _spell_usable_by(game, p, s, card)):
             continue
-        user = {"slot_uid": s.uid, "cost": spell_cost(game, p, page, card, slot=s),
+        user = {"slot_uid": s.uid, "cost": spell_cost(game, p, page, card, slot=s,
+                                                           attack=display_attack(game, p, card)),
                 "locked": spell_block(game, p, s, card=card) == "spell.mamodo_locked"}
         if side:
             user["power"], user["power_breakdown"] = spell_power_preview(game, p, s, card.number, side)
@@ -196,7 +197,8 @@ def _any_page_spells(game: Game, p: int) -> list[dict]:
             cost, items = event_cost_breakdown(game, p, card, sb.data.get("cost_delta", 0), sb.source)
             entry.update(cost=cost, cost_breakdown=items, condition_ok=_condition_ok(game, p, card))
         else:
-            entry["cost"], entry["cost_breakdown"] = spell_cost_breakdown(game, p, page, card)
+            entry["cost"], entry["cost_breakdown"] = spell_cost_breakdown(
+                game, p, page, card, attack=display_attack(game, p, card))
             entry["users"] = _spell_users(game, p, page, card)
             if card.effect_icon == "nonbattle":
                 entry["condition_ok"] = _condition_ok(game, p, card)
@@ -217,7 +219,8 @@ def _player_view(game: Game, p: int, viewer) -> dict:
             card = game.db[number]
             entry = {"page": page, "card": number}
             if card.type == "spell":
-                entry["cost"], entry["cost_breakdown"] = spell_cost_breakdown(game, p, page, card)
+                entry["cost"], entry["cost_breakdown"] = spell_cost_breakdown(
+                game, p, page, card, attack=display_attack(game, p, card))
                 if can_see_player(viewer, p):
                     entry["users"] = _spell_users(game, p, page, card)
             elif card.type == "event":

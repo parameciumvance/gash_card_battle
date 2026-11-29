@@ -414,6 +414,7 @@
   "effect.modifier.guard_immune": "以 {mamodo} 保護對手攻擊的傷害時不受傷害",
   "effect.modifier.protect_anyway": "{target} 在不能保護時仍可保護",
   "effect.modifier.protect_anyway.mamodo": "{target} 在不能保護時,仍可用「{mamodo}」以外的魔物保護魔書與「{mamodo}」受到的傷害",
+  "effect.modifier.ignore_spell_block": "{target} 的戰術在不能使用戰術時仍可使用",
   "effect.modifier.own_damage_bonus": "{target} 使用的魔物效果與戰術傷害 {amount}",
   "effect.modifier.mp_guard": "{target} 的 MP 不會因對手的效果減少",
   "effect.modifier.spell_compat_attr": "{mamodo} 可使用所有{attr}屬性的戰術",

@@ -39,7 +39,7 @@ from ..tree import (
     OpponentJustGainedMp, GainMpAsOpponentJustGained, OwnOtherMamodo, OwnSideInBattle, PeekOpponentOpenPages, PreventDamageToSelf, ProtectAnyway,
     ReduceOpponentMp, Ref, RestrictOpponent, ScheduleFreeSpell, ReturnDiscardToBook, RevealOpponentBook, ScheduleNextSpellBonus,
     ScheduleSkipEndFlip, ScheduleSpellFromNextSpreads, SelfHasNoPartner, SelfHasPartner,
-    SelfInjured, SelfPowerBonus, Sequence, SpellUsesPerTurnWhileCopies,
+    IgnoreSpellBlock, SelfInjured, SelfPowerBonus, Sequence, SpellUsesPerTurnWhileCopies,
     SwapBookPages, TurnPagesForward, When,
 )
 
@@ -468,6 +468,22 @@ reg.stack_on("M-102", family="グリサ", spell_only=True)
 # 已超過 5 時維持原值
 reg.on_play("M-102", effect=SetBothMp(value=5, lower_only=True))
 reg.mp_cap("M-102", 5)
+M104_PARTNERS = ("高嶺清麿", "カフカ・サンビーム")
+# M-103:W 魔物(ガッシュ・ベル＆キャンチョメ)。擲硬幣子階段中重擲自己或對手擲的 1 枚(M-012 + M-019),
+# 兩種用法合計每回合 1 次;重擲對手的硬幣也算對手擲的(比照 M-019,使用者 2026-11-28)
+reg.coin_reflip("M-103", coins="either")
+# M-104:W 魔物(ガッシュ・ベル＆ウマゴン)。對手的「高嶺清麿」「カフカ・サンビーム」(名稱完全相符)由持有者選;
+# M-049 保護的不是對象(比照 M-022);也是「ウマゴン」,受對手的 P-031 擋
+reg.activated("M-104", mode="declare", timing="nonbattle",
+              condition=HasOptions(OpponentPartneredMamodo(discard=True, names=M104_PARTNERS)), effect=Choose(
+    OpponentPartneredMamodo(discard=True, names=M104_PARTNERS), bind="choice", prompt="pick_opponent_partner",
+    then=DiscardChosenPartner(),
+))
+# M-105:W 魔物(ガッシュ・ベル＆ウォンレイ)。【ステイ】同 M-042 的保護與 M-038 範圍的戰術(兩個名稱)
+reg.activated("M-105", mode="mp", mp_cost=1, timing="nonbattle", effect=Sequence(steps=(
+    ProtectAnyway(target=Ref("self_slot")),
+    IgnoreSpellBlock(target=Ref("self_slot")),
+)))
 # 「自分のバトルフェイズに」:自己的回合、不在戰鬥中;魔書在最後一頁;傷害可保護,受 P-053 擋
 reg.activated("M-106", mode="mp", mp_cost=1, timing="nonbattle", own_turn=True, condition=OwnBookAtLastPage(),
               effect=DamageOpponentBook(amount=5))
@@ -573,6 +589,10 @@ reg.block_effect_page_turn("PR-012")
 # 期間沒寫,依卡頁解說為這回合(Inferred);保護的魔物沒有受到傷害(S-079)也入墓
 reg.activated("PR-017", mode="mp", mp_cost=2, timing="nonbattle", condition=SelfHasPartnerNamed("シェリー"),
               effect=ProtectorsOfSelfDiscardedThisTurn())
+
+# PR-015:W 魔物(ガッシュ・ベル＆ブラゴ)。攻擊時使用的這兩個名稱的戰術 −1,其他增減(含 P-056)算完後
+# 不低於 2(「1以下にはならない」,atwiki 卡頁;使用者 2026-11-28)
+reg.attack_spell_cost_down("PR-015", names=("ガッシュ・ベル", "ブラゴ"), amount=1, floor=2)
 
 # PR-018:ジャマー;不付費,擲幣正面才無效;「このカードが場にある→」不是對象(同 M-026)
 reg.jammer("PR-018", on="mamodo_effect", coin=True)

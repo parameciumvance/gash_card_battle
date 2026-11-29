@@ -66,6 +66,9 @@
 - 只回傳值的查詢不是效果,以不可變、可呼叫的規格物件登記,不經效果樹:`static_power`、`damage_immunity`、`spell_compat`、`spell_use_limit`、`activated(condition=)`、`damage_bonus`。
 - `Choose` 預設在只有一個選項時自動解決;`auto_single=False` 時仍建立決策(M-011 / E-016 / E-017:檢視對手魔書要等使用者操作才結束;S-043 分裂的第二張:依實體操作一張一張由玩家選)。`AwaitBookReviewEnd` 是只有「結束檢視」一個選項的停點。`HasOptions` 也可當 `When` 的條件。
 - 純資料以對應函式登記:`stack_on`、`max_copies`、`mamodo_attack`、`jammer`、`coin_reflip`。
+  - `coin_reflip(coins=)`:`"self"`(M-012)、`"opponent"`(M-019)、`"either"`(M-103,兩種機會都列出、合計計次)。
+  - `attack_spell_cost_down(number, names=, amount=, floor=)`(PR-015):攻擊時使用的這些名稱的戰術,在其他費用增減都算完後減少,結果不低於 floor;費用計算以 `spell_cost(..., attack=True)` 區分攻擊時使用。
+- 【ステイ】的無視效果以修正表示,不是限制:`ProtectAnyway`(`protect_anyway`,M-042 / E-031 / M-105)、`IgnoreSpellBlock`(`ignore_spell_block`,M-105;M-038 是常駐的 `reg.ignore_spell_block`)。
 - 不能主動宣告、由引擎在特定流程中詢問的魔物效果(`jammer`、`coin_reflip`)不登記為 `activated`:登記了快照就會給 `ability`,前端會顯示一個按了必被拒絕的「使用」按鈕,NPC 也會把它列為候選。
 - 登記是原子操作:先完成全部檢查才寫入;同卡同掛鉤重複登記一律拒絕。
 - `registry.py` 仍接受舊的 `@reg.xxx` 裝飾器,只剩測試使用;新卡一律用效果樹。

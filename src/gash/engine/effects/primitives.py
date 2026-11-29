@@ -521,7 +521,8 @@ def coin_change_blocked(game, player) -> bool:
 
 
 def _reflip_slots(game, player, coins):
-    """player 場上可用的擲幣重擲魔物槽(coins:"self" 重擲自己擲的 / "opponent" 令對手重擲),依場上順序。
+    """player 場上可用的擲幣重擲魔物槽(coins:"self" 重擲自己擲的 / "opponent" 令對手重擲;登記為 "either"
+    的兩者都算),依場上順序。重擲一律由擲幣者擲(_reflip_one),M-103 重擲對手的硬幣也算對手擲的(比照 M-019)。
     重擲是「魔物の効果」:受「魔物の効果」全體限制(E-025)與個別封鎖(E-024);每回合次數與 MP 依登記
     (M-012 / M-019 免費 1 次、Ex-026 MP 1 共 2 次)。"""
     from ..engine import mamodo_effect_block, uses_this_turn
@@ -530,7 +531,7 @@ def _reflip_slots(game, player, coins):
     if coin_change_blocked(game, player):
         return out
     for s in ps.slots:
-        if reg.COIN_REFLIP.get(s.top) != coins:
+        if reg.COIN_REFLIP.get(s.top) not in (coins, "either"):
             continue
         mp_cost, per_turn = reg.COIN_REFLIP_COST.get(s.top, (0, 1))
         if (uses_this_turn(ps, f"mamodo:{s.top}") < per_turn and ps.mp >= mp_cost
