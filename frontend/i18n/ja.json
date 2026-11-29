@@ -414,6 +414,7 @@
   "effect.modifier.guard_immune": "{mamodo} で相手の攻撃のダメージを「かばう」ときダメージを受けない",
   "effect.modifier.protect_anyway": "{target} は「かばうことができない」ときにも「かばう」ことができる",
   "effect.modifier.protect_anyway.mamodo": "{target}は「かばうことができない」ときにも、魔本や「{mamodo}」へのダメージを「{mamodo}」以外の魔物で「かばう」ことができる",
+  "effect.modifier.ignore_spell_block": "{target} の術は「術を使えない」ときにも使える",
   "effect.modifier.own_damage_bonus": "{target} が使う「魔物の効果」や術のダメージ {amount}",
   "effect.modifier.mp_guard": "{target} のMPは相手の効果でへらない",
   "effect.modifier.spell_compat_attr": "{mamodo} ですべての「{attr}」属性の術を使える",

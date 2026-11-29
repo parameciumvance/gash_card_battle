@@ -213,6 +213,7 @@ OUTSIDE_PAGE_LOCK: set[str] = set()         # 對手不能使用 / 放出 / 棄�
 ATTACK_LOST_MP: dict[str, int] = {}         # 這隻魔物攻擊、魔力勝負攻擊失敗時自己 MP 增加(M-071)
 COIN_THROWN_MP: dict[str, int] = {}         # 自己每擲 1 枚硬幣 MP 增加(M-072)
 COIN_SET_HEADS_USER: dict[str, str] = {}    # 改成正面只適用於這個家族使用的戰術擲的硬幣(P-045)
+ATTACK_SPELL_COST_DOWN: dict[str, tuple[tuple, int, int]] = {}  # 攻擊時使用的這些名稱的戰術費用減少(PR-015)
 FAMILY_ATTR_SPELLS: dict[str, tuple[str, str, int]] = {}  # 自己的這個家族能用所有該屬性的戰術,本来のコスト增減(P-052)
 BLOCK_OPPONENT_BOOK_DAMAGE: set[str] = set()  # 對手不能用自己場上卡「傷害對手魔書」的效果(含攻擊)(P-053)
 BLOCK_OPPONENT_COIN_CHANGE: set[str] = set()  # 對手不能用重擲、改成正面 / 反面的效果(Ex-084)
@@ -436,7 +437,7 @@ def spell_compat(number: str, *, check=None):
 PASSIVE_TABLES = ("START_PHASE", "END_PHASE", "STATIC_POWER", "STATIC_SPELL_POWER", "STATIC_TOTAL_POWER", "ON_DISCARD", "SPELL_COMPAT", "SPELL_USE_LIMIT", "DAMAGE_IMMUNITY",
                   "OPPONENT_EVENT_COST", "REVEAL_OPPONENT_PAGES", "BLOCK_DISCARD_RETURN", "START_PHASE_MP_CAP", "UNSELECTABLE", "LOCK_AFTER_OWN_SPELL", "LAST_PAGE_LOCK",
                   "BLOCK_DISCARDED_NAMES", "BOOK_HIDDEN", "BLOCK_OWN_MAMODO_DISCARD", "BLOCK_TURN_BACK", "BLOCK_EFFECT_PAGE_TURN", "OUTSIDE_PAGE_LOCK", "ATTACK_LOST_MP", "COIN_THROWN_MP", "PARTNER_DISCARD_GUARD", "BATTLE_PHASE_MP_LOCK",
-                  "BLOCK_OPPONENT_FAMILY", "OPPONENT_EVENT_LOCK", "FAMILY_ATTR_SPELLS", "BLOCK_OPPONENT_BOOK_DAMAGE",
+                  "BLOCK_OPPONENT_FAMILY", "OPPONENT_EVENT_LOCK", "FAMILY_ATTR_SPELLS", "ATTACK_SPELL_COST_DOWN", "BLOCK_OPPONENT_BOOK_DAMAGE",
                   "BLOCK_OPPONENT_COIN_CHANGE", "BLOCK_TURN_BACK_EFFECTS", "MP_ZERO_BONUS", "OPPONENT_FREE_EVENT_COST",
                   "FREE_EVENTS_AT_ZERO_MP", "KEEP_UNDER_ON_DISCARD", "MP_CAP", "MP_GAIN_REPLACEMENT")
 
@@ -505,11 +506,12 @@ def jammer(number: str, *, mp_cost: int = 0, discard_self: bool = False, on: str
 
 
 def coin_reflip(number: str, *, coins: str, mp_cost: int = 0, per_turn: int = 1):
-    """擲幣重擲(「魔物の効果」):coins="self" 重擲自己擲的 1 枚,"opponent" 令對手重擲;每次支付 mp_cost,
+    """擲幣重擲(「魔物の効果」):coins="self" 重擲自己擲的 1 枚,"opponent" 令對手重擲,"either" 兩者皆可
+    (M-103「自分か相手が投げたコイン1個をふりなおす」,兩種用法合計計次);每次支付 mp_cost,
     每回合 per_turn 次(Ex-026「MPを1へらす→…1ターンに2回まで」)。
     擲幣後由引擎在擲硬幣子階段中詢問,不能主動宣告(不登記為 activated)。"""
-    if coins not in ("self", "opponent"):
-        raise ValueError(f"{number} 的 coin_reflip coins 須為 self / opponent")
+    if coins not in ("self", "opponent", "either"):
+        raise ValueError(f"{number} 的 coin_reflip coins 須為 self / opponent / either")
     if number in COIN_REFLIP:
         raise ValueError(f"{number} 的 coin_reflip 已登記")
     COIN_REFLIP[number] = coins
@@ -690,6 +692,12 @@ def block_own_mamodo_discard(number: str):
 def family_attr_spells(number: str, *, mamodo: str, attr: str, cost_delta: int = 0):
     """「このカードが場にある→」自分は、「mamodo」で、「attr」属性の術すべてを、本来より1低いコストで使うことができる(P-052)。"""
     FAMILY_ATTR_SPELLS[number] = (mamodo, attr, cost_delta)
+
+
+def attack_spell_cost_down(number: str, *, names: tuple, amount: int, floor: int):
+    """「このカードが場にある→」自分が攻撃で使う names の術のコストは、amount へる(結果が floor 未満にはならない;
+    PR-015「1以下にはならない」は floor=2)。其他費用增減都算完後套用(engine._spell_cost_items)。"""
+    ATTACK_SPELL_COST_DOWN[number] = (tuple(names), amount, floor)
 
 
 def block_opponent_book_damage(number: str):

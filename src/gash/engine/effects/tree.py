@@ -988,13 +988,17 @@ class PartnerDiscardedThisTurn:
 class OpponentPartneredMamodo:
     """對手場上裝有搭檔的魔物;以 slot UID 作為選項值,顯示的卡為其搭檔。
     usable_only:只列可使用的搭檔(有啟動效果),排除「このカードが場にある→」的被動搭檔(E-010)。
-    discard:選來棄掉時,排除不會被對手效果棄掉的搭檔(M-049)。"""
+    discard:選來棄掉時,排除不會被對手效果棄掉的搭檔(M-049)。
+    names:指定時只列名稱完全相符的搭檔(M-104「『高嶺清麿』か『カフカ・サンビーム』」)。"""
     usable_only: bool = False
     discard: bool = False
+    names: tuple = ()
 
     def _ok(self, game, opp, slot) -> bool:
         if not slot.partner or (self.usable_only and (slot.partner not in reg.ACTIVATED or slot.petrified)):
             return False   # 石版状態の魔物についたパートナーの効果は使えません(選搭檔卡來棄掉則不受影響)
+        if self.names and game.db[slot.partner].name_ja not in self.names:
+            return False
         return not (self.discard and partner_discard_guarded(game, opp, slot))
 
     def options(self, game, ctx) -> list[dict]:
@@ -3172,6 +3176,20 @@ class ProtectAnyway(Effect):
                      duration=self.duration, target_player=player,
                      target_slot=ctx[self.target.name] if self.target else None,
                      data={"mamodo": self.family} if self.family else None)
+        return True
+
+
+@dataclass(frozen=True)
+class IgnoreSpellBlock(Effect):
+    """「術を使えない」ときにも、target 綁定的魔物的戰術可以使用(M-105【ステイ】;範圍同 M-038,
+    見 engine.spell_block)。不是限制,不被移除限制的效果移除;那隻魔物離場後不再適用。"""
+    target: Ref = Ref("self_slot")
+    duration: str = DUR_TURN
+
+    def run(self, rt, ctx, path):
+        player = ctx["player"]
+        add_modifier(rt.game, rt.batch, kind="ignore_spell_block", source=ctx["source"], owner=player,
+                     duration=self.duration, target_player=player, target_slot=ctx[self.target.name])
         return True
 
 

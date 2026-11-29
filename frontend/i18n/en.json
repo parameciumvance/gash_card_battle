@@ -414,6 +414,7 @@
   "effect.modifier.guard_immune": "{mamodo} takes no damage when PROTECTing against the opponent's attack",
   "effect.modifier.protect_anyway": "{target} can PROTECT even when PROTECT is not allowed",
   "effect.modifier.protect_anyway.mamodo": "{target} can PROTECT damage to the Book or “{mamodo}” with Mamodo other than “{mamodo}” even when PROTECT is not allowed",
+  "effect.modifier.ignore_spell_block": "{target}'s Spells can be used even when Spells cannot be used",
   "effect.modifier.own_damage_bonus": "Damage of {target}'s MAMODO effects and SPELLs {amount}",
   "effect.modifier.mp_guard": "{target}'s MP cannot be reduced by the opponent's effects",
   "effect.modifier.spell_compat_attr": "{mamodo} can use all “{attr}” SPELLs",

@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 from ..engine.cards import SPELL
-from ..engine.engine import _spell_usable_by, slot_power, spell_cost
+from ..engine.engine import _spell_usable_by, display_attack, slot_power, spell_cost
 from ..engine.state import BOOK_SIZE, GAME_OVER, Game
 
 WIN = 1_000_000.0
@@ -59,7 +59,8 @@ def _mp_need(game: Game, player: int) -> int:
             continue
         card = game.db[ps.card_at(page)]
         if card.type == SPELL:
-            cost = spell_cost(game, player, page, card) if page in ps.open_pages() else (card.cost or 0)
+            cost = (spell_cost(game, player, page, card, attack=display_attack(game, player, card))
+                    if page in ps.open_pages() else (card.cost or 0))
             need = max(need, cost)
     return need
 
@@ -89,6 +90,6 @@ def _threat(game: Game, player: int) -> float:
             continue
         if not any(card.is_command_spell or _spell_usable_by(game, player, s, card) for s in ps.slots):
             continue
-        if spell_cost(game, player, page, card) <= ps.mp:
+        if spell_cost(game, player, page, card, attack=True) <= ps.mp:   # 自己回合的攻擊
             best = max(best, card.damage)
     return THREAT_VALUE * best

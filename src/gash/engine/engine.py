@@ -217,16 +217,30 @@ def _restrictions(game: Game, player: int):
             and restriction_live(game, m)]
 
 
+def _spell_block_ignored(game: Game, player: int, names: frozenset) -> bool:
+    """M-105【ステイ】:持續中、目標魔物仍在場上,且戰術屬於該魔物的名稱(同 M-038 的範圍)。"""
+    st = game.state
+    for m in st.modifiers:
+        if m.kind == "ignore_spell_block" and m.target_player == player and m.active(st.turn_no):
+            slot = st.slot_by_uid(player, m.target_slot)
+            if slot is not None and families(game, slot) & names:
+                return True
+    return False
+
+
 def spell_block(game: Game, player: int, slot: MamodoSlot | None, *, attack: bool = False,
                 card: CardDef | None = None, defense: bool = False) -> str | None:
     """「術を使えない」:player 以 slot 使用戰術 card 被擋時回傳錯誤碼,否則 None。
     限定魔物的限制以名稱判定(card-effects「『〇〇の術』的判定」):戰術屬於該名稱,或由該名稱的魔物使用;
-    card 未指定時只看使用者。「M-038 的戰術」(reg.IGNORE_SPELL_BLOCK)不受限。defense 時另看 P-043。
+    card 未指定時只看使用者。「M-038 的戰術」(reg.IGNORE_SPELL_BLOCK)與 M-105【ステイ】的魔物的戰術
+    (`ignore_spell_block` 修正)不受限。defense 時另看 P-043。
     M-058 的卡片規則(reg.NO_OWN_SPELLS)不是限制效果,不受「魔物の効果を使えない」影響。"""
     names = spell_names(game, card, slot)
     if any(s.top in reg.NO_OWN_SPELLS and families(game, s) & names for s in game.state.players[player].slots):
         return "spell.restricted"                                         # M-058 的卡片規則
     if any(s.top in reg.IGNORE_SPELL_BLOCK and families(game, s) & names for s in game.state.players[player].slots):
+        return None
+    if _spell_block_ignored(game, player, names):
         return None
     for m in _restrictions(game, player):
         named = bool(names_of(m.data.get("mamodo")) & names)
@@ -641,25 +655,31 @@ def _named_immune(game: Game, item: dict) -> str | None:
 
 
 def spell_cost(game: Game, player: int, page: int, card: CardDef, slot: MamodoSlot | None = None,
-               *, discount: bool = True) -> int:
+               *, discount: bool = True, attack: bool = False) -> int:
     """戰術卡費用。「某魔物的戰術」類的費用效果(P-005 / M-008)依 card-effects「『〇〇の術』的判定」:
     戰術屬於該魔物,或由該魔物使用。slot 為使用的魔物;未指定時(畫面顯示、非戰鬥戰術)取自己場上可使用此戰術的魔物中最低的費用。
-    discount=False 時不計可選的減費(M-008「1低いコストで使うことができる」選擇不使用時)。"""
-    return spell_cost_breakdown(game, player, page, card, slot, discount=discount)[0]
+    discount=False 時不計可選的減費(M-008「1低いコストで使うことができる」選擇不使用時)。
+    attack=True:攻擊時使用(PR-015「自分が攻撃で使う…の術」)。"""
+    return spell_cost_breakdown(game, player, page, card, slot, discount=discount, attack=attack)[0]
+
+
+def display_attack(game: Game, player: int, card: CardDef) -> bool:
+    """畫面與 NPC 的費用是否以攻擊時計算:可以攻擊的戰術在自己的回合(攻擊只在自己的回合、防禦只在對手的回合)。"""
+    return card.can_attack() and game.state.turn_player == player
 
 
 def spell_cost_breakdown(game: Game, player: int, page: int, card: CardDef, slot: MamodoSlot | None = None,
-                         *, discount: bool = True) -> tuple[int, list[dict]]:
+                         *, discount: bool = True, attack: bool = False) -> tuple[int, list[dict]]:
     """戰術卡費用與逐項明細(各項加總等於費用);使用魔物的取法同 spell_cost,未指定時取費用最低的那隻。"""
     if slot is not None:
-        return _spell_cost_items(game, player, page, card, slot, discount)
+        return _spell_cost_items(game, player, page, card, slot, discount, attack)
     users = [s for s in game.state.players[player].slots
              if card.is_command_spell or _spell_usable_by(game, player, s, card)]
     free = [s for s in users if not spell_block(game, player, s, card=card)]
     users = free or users   # 被封鎖的魔物不能使用;全被封鎖時只作顯示
     if not users:
-        return _spell_cost_items(game, player, page, card, None, discount)
-    return min((_spell_cost_items(game, player, page, card, s, discount) for s in users),
+        return _spell_cost_items(game, player, page, card, None, discount, attack)
+    return min((_spell_cost_items(game, player, page, card, s, discount, attack) for s in users),
                key=lambda r: r[0])
 
 
@@ -714,7 +734,7 @@ def _spell_bonus_standbys(game: Game, player: int, card: CardDef, slot: MamodoSl
 
 
 def _spell_cost_items(game: Game, player: int, page: int, card: CardDef, slot: MamodoSlot | None,
-                      discount: bool = True) -> tuple[int, list[dict]]:
+                      discount: bool = True, attack: bool = False) -> tuple[int, list[dict]]:
     items = _base_spell_cost_items(game, player, page, card, slot)
     base = sum(i["amount"] for i in items)
     lowered = False   # 「本来より1低いコスト」(M-008 / P-052):同時時仍是本来 -1
@@ -736,6 +756,12 @@ def _spell_cost_items(game: Game, player: int, page: int, card: CardDef, slot: M
     if sb is not None:                                    # P-056:對手下一張戰術費用 +N
         items.append(_item("cost_bonus", sb.source, sb.data["amount"]))
         cost += sb.data["amount"]
+    if attack:                                            # PR-015:其他增減(含 P-056)都算完後,不低於 floor
+        for number, (names, amount, floor) in _attack_spell_cost_down(game, player, card, slot):
+            down = min(amount, max(0, cost - floor))
+            if down:
+                items.append(_item("cost_bonus", number, -down))
+                cost -= down
     st = game.state
     named = next((m for m in st.modifiers if m.kind == "spell_cost_zero_named" and m.target_player == player
                   and m.active(st.turn_no) and card.name_ja in m.data.get("names", ())), None)
@@ -755,6 +781,15 @@ def _family_attr_sources(game: Game, player: int, slot: MamodoSlot | None, card:
             if shares_name(reg.FAMILY_ATTR_SPELLS[number][0], fam) and reg.FAMILY_ATTR_SPELLS[number][1] == card.attr_name]
 
 
+def _attack_spell_cost_down(game: Game, player: int, card: CardDef, slot: MamodoSlot | None) -> list:
+    """PR-015:player 場上未被擋下、對 card(由 slot 使用)適用的攻擊減費 [(卡號, (names, amount, floor))]。
+    名稱判定同「某魔物的戰術」(spell_names)。"""
+    names = spell_names(game, card, slot)
+    return [(number, reg.ATTACK_SPELL_COST_DOWN[number])
+            for number, _s in _field_cards(game, player, reg.ATTACK_SPELL_COST_DOWN)
+            if frozenset(reg.ATTACK_SPELL_COST_DOWN[number][0]) & names]
+
+
 def _opponent_spell_cost_up(game: Game, player: int) -> Standby | None:
     """P-056:對手設定、使 player 下一張使用的戰術卡費用增加的待命。"""
     return next((sb for sb in game.state.standby
@@ -768,8 +803,8 @@ def _consume_spell_cost_up(game: Game, batch: list[dict], player: int) -> None:
 
 
 def _spell_cost_by(game: Game, player: int, page: int, card: CardDef, slot: MamodoSlot | None,
-                   discount: bool = True) -> int:
-    return _spell_cost_items(game, player, page, card, slot, discount)[0]
+                   discount: bool = True, attack: bool = False) -> int:
+    return _spell_cost_items(game, player, page, card, slot, discount, attack)[0]
 
 
 def _optional_discount(game: Game, player: int, page: int, card: CardDef, slot: MamodoSlot) -> bool:
@@ -2019,7 +2054,7 @@ def _validate_spell_declaration(game: Game, player: int, page, slot_uid, *, atta
     block = spell_block(game, player, slot, attack=attack, card=card, defense=not attack)
     if block:
         raise IllegalCommand(block, "目前不能使用此戰術")
-    cost = spell_cost(game, player, page, card, slot=slot, discount=discount)
+    cost = spell_cost(game, player, page, card, slot=slot, discount=discount, attack=attack)
     if (st.players[player].mp < cost
             and _free_spell_standby(game, player, card, slot, cost, "attack" if attack else "defense") is None):
         raise IllegalCommand("spell.mp", "MP 不足")
@@ -2051,7 +2086,7 @@ def _ask_spell_discount(game: Game, batch: list[dict], side: str, decl: dict) ->
     slot = game.state.slot_by_uid(player, decl["slot"])
     decl["discount"] = _optional_discount(game, player, page, card, slot)
     if not decl["discount"] or game.state.players[player].mp < spell_cost(
-            game, player, page, card, slot=slot, discount=False):
+            game, player, page, card, slot=slot, discount=False, attack=side == "attack"):
         return False
     sb = next(sb for sb in _spell_bonus_standbys(game, player, card, slot) if sb.data.get("optional"))
     # 減多少與魔力的變化由選項帶出,標題保持通用(對話框另外顯示來源卡)
@@ -2092,7 +2127,8 @@ def _ask_spell_free(game: Game, batch: list[dict], side: str, decl: dict) -> boo
     """宣告戰術時,PR-001 的費用 0 可用 → 詢問是否使用(付不起原價時直接使用)。決定記在 decl["free"]。"""
     player, card = decl["player"], game.db[decl["spell"]]
     slot = game.state.slot_by_uid(player, decl["slot"])
-    cost = spell_cost(game, player, decl["page"], card, slot=slot, discount=decl.get("discount", False))
+    cost = spell_cost(game, player, decl["page"], card, slot=slot, discount=decl.get("discount", False),
+                      attack=side == "attack")
     sb = _free_spell_standby(game, player, card, slot, cost, side)
     if sb is None:
         decl["free"] = False
@@ -2158,7 +2194,7 @@ def _ask_extra_cost(game: Game, batch: list[dict], side: str, decl: dict) -> boo
     player, card = decl["player"], game.db[decl["spell"]]
     slot = game.state.slot_by_uid(player, decl["slot"])
     cost = 0 if decl.get("free") else spell_cost(game, player, decl["page"], card, slot=slot,
-                                                discount=decl.get("discount", False))
+                                                discount=decl.get("discount", False), attack=side == "attack")
     values = _extra_cost_options(game, player, card, cost)
     if len(values) <= 1:
         decl["extra"] = 0
@@ -2465,7 +2501,7 @@ def _prepare_spell_attack(game: Game, batch: list[dict], bi: dict) -> AttackStar
     discount = bi.get("discount", False)
     _, using_slot = _validate_spell_declaration(game, attacker, page, slot_uid, attack=True,
                                                 discount=discount)
-    cost = spell_cost(game, attacker, page, card, slot=using_slot, discount=discount)
+    cost = spell_cost(game, attacker, page, card, slot=using_slot, discount=discount, attack=True)
     if (st.players[attacker].spell_page_uses.get(page, 0) >= spell_use_limit(game, attacker, card)
             and _consume_reuse(game, batch, attacker, page)):
         cost = 0                                         # S-098:已用過的戰術費用 0 再用一次
