@@ -13,7 +13,7 @@ from ..tree import (
     GuardBookAndNamedMamodo, LockOpponentMamodoPerHeads, OpponentMamodoCount, OpponentUsedAttrLastTurn,
     RestrictOwnNamedSpells, ScheduleAnyPageUse, ScheduleAttackSpellBoost, opponent_has_mamodo,
     AddSpellPowerPerHeads, AddSpellSelfBonus, CounterBookDamage, EndBattleWithoutCounter, TurnPagesForward, AddAttackSelfBonus, AddDefenseSelfBonus, AddPowerToAllOpponentMamodo,
-    AdjustDefenseDamage, All, Always, AttachPartnerFromDiscard, AnyOf, AttackBookDamage, BattleRemembered, Bound, CanStackFromBook, Choose,
+    AdjustDefenseDamage, All, Always, AttachPartnerFromDiscard, AnyOf, AttackBookDamage, BattleRemembered, Bound, CanStackFromBook, CanStackFromBookNamed, Choose,
     Coin, DamageBonusIfAttackTotalAtLeast, DamageOpponentBookOutsideBattle, DamageOpponentBookAndAllMamodo, DisableProtection,
     DiscardChosenPartner, DiscardFromOpponentBook, DiscardOwnMamodoByNumber, EffectOptions,
     FinishAttackWithoutDamage, GainMpPerDamage, GrantFullImmune, GrantGuardImmune, HasOptions,
@@ -21,7 +21,7 @@ from ..tree import (
     LockChosenOpponentMamodo, MakeAttackUndefendable, MakeNextAttackUndefendable,
     MarkInjuredMamodoDiscarded, NegateAttack, NextStartPhase, AttackNotNegated,
     OpponentMamodo, OpponentOpenPageCards, OpponentOpenPagesLackSpell, OpponentPartneredMamodo,
-    OrSkip, OwnBookCopiesOf, PlayablePartnerInDiscard, ScheduleNextBattleStandby, OwnFieldHas, OwnInjuredMamodo, PeekOpponentOpenPages,
+    OrSkip, OwnBookCopiesNamed, OwnBookCopiesOf, PlayablePartnerInDiscard, ScheduleNextBattleStandby, OwnFieldHas, OwnInjuredMamodo, PeekOpponentOpenPages,
     PlayMamodoFromBook, ReduceOpponentMp, Ref, RememberInBattle, RememberOpponentMamodo,
     RestrictBothPlayers, RestrictOpponent, RobnosTransformMode, ScheduleAfterBattleAttrPower,
     ScheduleAfterBattleRestriction, ScheduleInjureInsteadNextWin, ScheduleSpellReuse, Sequence,
@@ -366,9 +366,10 @@ reg.spell_rider("S-084", on_declare=When(
     ),
 ))
 
-# 魔書中選得到 M-046、且場上有它的疊放對象(ウマゴン)才能使用(比照 S-048)
-reg.spell_nonbattle("S-086", when=CanStackFromBook("M-046"), effect=Choose(
-    OwnBookCopiesOf("M-046"), bind="page", prompt="pick_mamodo_in_own_book",
+# 「『ウマゴン(シュドルク形態)』1枚を選び」依卡名(M-046、Ex-077),由使用者選;
+# 魔書中有可疊放到場上ウマゴン的才能使用(比照 S-048)
+reg.spell_nonbattle("S-086", when=CanStackFromBookNamed("ウマゴン（シュドルク形態）"), effect=Choose(
+    OwnBookCopiesNamed("ウマゴン（シュドルク形態）"), bind="page", prompt="pick_mamodo_in_own_book",
     then=StackFromBookOnto(),
 ))
 

@@ -552,6 +552,11 @@ reg.activated("Ex-075", mode="mp", mp_cost=1, timing="battle", condition=Opponen
 # 「自分が合計3以上のダメージを受けて」:只算自己魔書實際受到的傷害
 reg.activated("Ex-076", mode="declare", timing="nonbattle", condition=OwnBookDamageAtLeast(3),
               effect=DamageOpponentBook(amount=2))
+# Ex-077:疊放與 1 個行動同 M-046;《金色のたてがみ》ジャマー,對手的行動使自己的 MP 實際減少後詢問,
+# 支付 MP 1 使那個行動無效(判定範圍同 M-065;MP 以減少後判斷,atwiki 卡頁)
+reg.stack_on("Ex-077", family="ウマゴン", spell_only=True)
+reg.action_discard("Ex-077", "top")
+reg.jammer("Ex-077", mp_cost=1, on="mp_reduced")
 # 《見はり》「次の効果の両方を、この順で」:-1000 不指定特定魔物(之後放出的也算);傷害在使用時就解決(日本玩家回覆)
 WATCH = Sequence(steps=(AddPowerToOpponentSide(amount=-1000), DamageOpponentMamodoWithPowerZero()))
 reg.activated("Ex-078", mode="mp", mp_cost=1, timing="nonbattle", effect=WATCH)
