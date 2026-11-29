@@ -426,6 +426,21 @@ class HasOptions:
 
 
 @dataclass(frozen=True)
+class OwnDiscardAllowed:
+    """會排定棄掉自己魔物的效果的使用條件(Ex-021 / E-042):P-048 沒有作用,或自己場上魔物少於 min_own 體
+    (不會選到自己的魔物)。P-048 在使用時判斷,已排定的棄牌照常執行(game-engine「不能棄掉自己的魔物」)。"""
+    min_own: int = 1
+
+    def __call__(self, game, player, slot=None) -> bool:
+        from ..engine import own_mamodo_discard_blocked
+        return (len(game.state.players[player].slots) < self.min_own
+                or not own_mamodo_discard_blocked(game, player))
+
+    def test(self, game, ctx) -> bool:
+        return self(game, ctx["player"])
+
+
+@dataclass(frozen=True)
 class All:
     """所有條件都成立:當使用條件時參數原樣轉給每個條件;當 When 條件時呼叫各自的 test。"""
     conds: tuple = ()

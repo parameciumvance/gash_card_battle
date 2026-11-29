@@ -1010,6 +1010,7 @@
   "error.ability.book_damage_blocked": "The opponent's effect prevents effects that damage the opponent's book",
   "error.ability.petrified": "A MAMODO in the Stone Tablet state cannot use effects",
   "error.play.discarded_name": "An opponent's effect prevents you from playing a card with the same name as one you discarded this turn",
+  "error.play.own_discard_blocked": "An opponent's effect prevents you from discarding your own MAMODO in play, so you cannot play this card",
   "error.play.mamodo_petrified": "You cannot attach a PARTNER to a MAMODO in the Stone Tablet state",
   "choice.title.pick_field_card": "Choose a card in play",
   "choice.title.stone_recovery": "Stone Tablet Recovery",

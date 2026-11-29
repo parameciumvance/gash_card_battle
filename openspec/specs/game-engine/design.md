@@ -212,7 +212,8 @@ negated                                                                ← 無�
 - Ex-053:`name_deploy_blocked` 在 `play_block`(`discarded_name`)與效果放出的選項規格(`AttachablePartnerPagesInOwnBook`、`DeployableMamodoInOwnBook`、`PlayablePartnerInDiscard`、`PartnerDiscardedThisTurn`、`OpponentDiscardedPartner`、`OwnBookPartnerNamed`、`OwnBookCopiesOf`、`CanStackFromBook`)與結束階段強制放出的候選(`_mamodo_gone_processing`)檢查。新增放出路徑時要一併檢查。
 - Ex-054:`PARTNER_LOCKED`(`data["card"]`)與 `FIELD_LOCKED`(`data["field_uid"]`);`restriction_live` 依 `data["phase"] == "battle"` 只在戰鬥階段作用。
 - M-079:`book_hidden(game, owner)`、`views_opponent_book(card)`(效果文 regex);事件卡、戰術宣告、非戰鬥戰術、啟動效果(`book_hidden`)、`reveals_open_pages`、`RevealOpponentBook`、`OpponentBookCards` 都檢查。
-- P-048:`own_mamodo_discard_blocked`;檢查點為啟動效果(`own_discard_blocked`)、干擾 `discard_self`、擲幣改正面(魔物)、1 個行動棄掉疊放上層、`DiscardChosenMamodo`、`DiscardOwnMamodoByNumber`、`end_phase_discard` 中自己的魔物。
+- P-048:`own_mamodo_discard_blocked`;檢查點為啟動效果(`own_discard_blocked`)、干擾 `discard_self`、擲幣改正面(魔物)、1 個行動棄掉疊放上層、`DiscardChosenMamodo`、`DiscardOwnMamodoByNumber`、W 魔物放出(`w_place_block`)、石版回復的捨棄(`_ask_stone_recovery` 的 `can_discard` 與 `_stone_recovery_resolver`)。
+  - 排定之後才棄牌的效果在使用 / 放出時判斷(p048-schedule-check,見「行為決定與理由」):Ex-021 / E-042 的使用條件 `OwnDiscardAllowed(min_own)`;放出時排定離場的卡登記在 `reg.SCHEDULES_OWN_DISCARD`(M-047),`engine.schedule_own_discard_blocked` 在 `play_block`(`own_discard_blocked`)與 `stack_base`(回傳 None,所有疊放途徑都不是候選)檢查。`end_phase_discard` 與 `scheduled_detach` 解決時不檢查 P-048。新增排定棄掉自己魔物的效果時,要在使用條件或放出時檢查。
 - PR-012 / P-049:`primitives._page_lock`,在 `turn_pages` / `turn_back_pages` 擋下並發 `page_turn_restricted`。
 - M-075:`_lock_after_own_spell` 在攻擊、防禦、非戰鬥戰術使用時建立 `MAMODO_EFFECTS_LOCKED`(`DUR_NEXT_TURN`,對象是自己這隻魔物)。
 
@@ -250,7 +251,7 @@ negated                                                                ← 無�
 
 - 規則依官方規則書第 32 頁;判斷時點與適用範圍由使用者確認(2026-11-19)。
 - 共用判斷 `primitives.empties_own_field(game, player, slot)`:唯一的魔物槽(石版也算)且棄掉時不留下下層卡(`DETACH_KEEP_UNDER`)。檢查點:啟動效果 `ability_block` 的 `last_mamodo`(依 `mode="discard"`,放在 MP 之後、使用條件之前)、干擾候選(`_jammer_holders` 的 `discard_self`)、擲幣改正面(`_set_heads_sources`)、`OwnMamodo(keep_field=True)`(E-019、Ex-021)。新增「棄掉自己場上魔物」的選擇時要用 `keep_field`,新增以棄掉自己為代價的魔物效果時用既有的 `mode="discard"` / `discard_self` 就會被擋。
-- 不另外擋:待命之後才執行的棄掉(依使用時判斷,交給魔物消失處理)、保護受到的傷害、同一個效果中暫時 0 體後放出的(M-062、S-043)。石版回復的捨棄在 `_stone_recovery_resolver` 驗證。
+- 不另外擋:待命之後才執行的棄掉(依使用時判斷,交給魔物消失處理)、保護受到的傷害、同一個效果中暫時 0 體後放出的(M-062、S-043)。石版回復的捨棄在 `_stone_recovery_resolver` 驗證(P-048 也在那裡擋下)。
 - 掃描測試(`tests/test_no_self_empty_field.py`):事件卡、非戰鬥戰術與魔物啟動效果在複本上實際執行並走過所有決策分支,檢查解決後不會 0 體(含排定棄掉唯一魔物的 `end_phase_discard` 待命);干擾與擲幣改正面直接檢查候選函式。
 
 ## 進入戰鬥確認時插入的行動(nonbattle-spell-insert)
@@ -369,6 +370,20 @@ Python 的呼叫堆疊不能存進 state,所以誘發效果要決策時,不在�
 - 使用者 2026-11-28 選定
 
 **確認狀態:** `Project Decision`
+
+### P-048 在產生棄牌的動作時判斷
+
+**相關規格:** `game-engine` › 需求「不能棄掉自己的魔物」「結束階段的石版魔物回復」;`card-effects` › 需求「P-048 作用中不能使用的排定棄牌卡」
+
+**決定:** P-048「相手は、相手自身の場の魔物を捨て札にできない」擋的是產生棄牌的動作:立即棄牌的(費用、效果、1 個行動、W 魔物放出、石版回復的捨棄)當下擋下;排定之後才棄牌的(Ex-021、E-042 的結束階段待命,M-047 放出時排定的定時離場)在使用 / 放出時擋下,整張不能使用或放出;已排定的棄牌照常執行,之後才出場的 P-048 不擋。E-042 只在會選到自己的魔物(自己場上 2 體以上)時擋,擋下時整張不能用,不是只跳過自己的部分。
+
+**理由:** 和「不能自己讓場上變成 0 體」的判斷時點一致(使用時判斷,已排定的照效果文執行)。照字面,石版回復的「捨て札にできます」與 P-048 的「捨て札にできない」是同一個動作;規則頁的「魔物消失處理」明寫「他のカードの効果にかかわらず」,石版回復沒有這句。M-047 的「(『捨て札にならない』ときにも捨て札にする)」只涵蓋「捨て札にならない」,但定時離場不是在 P-048 出場後才被擋,而是 P-048 在場時就不能放出 M-047。E-042 的「選ぶ → 捨て札にする」是一個整體,和 Ex-021 的「両方を使う」同類,只擋一半等於部分使用。原本的解讀「P-048 不擋卡片規則的強制離場」(`Inferred`)與結束階段才跳過的實作因此改寫。
+
+**依據:**
+- atwiki pages/94「石版状態の魔物の回復」「魔物消失処理」
+- 使用者 2026-11-29 決定標準(擋排定、不擋已排定的棄牌)與 E-042 整張不能用(p048-schedule-check)
+
+**確認狀態:** `Confirmed`
 
 ## W 魔物(season5-w-mamodo-rules)
 

@@ -125,6 +125,8 @@ DETACH_KEEP_UNDER: set[str] = set()
 # 專用規則(《》以外的文字,不是效果,不受「使えない」影響;game-engine「專用規則不是效果」)
 # 放出時的規則: 卡號 -> fn(game, batch, player, slot)(M-047 的定時離場)
 RULE_ON_PLAY: dict[str, Callable] = {}
+# 放出時排定之後棄掉自己的卡(M-047 的定時離場):P-048 作用中不能放出(game-engine「不能棄掉自己的魔物」)
+SCHEDULES_OWN_DISCARD: set[str] = set()
 # 戰術相容的規則: 場上魔物卡號 -> fn(game, player, slot, spell_card) -> bool(M-029「この魔物で『ザケル』を使える」)
 RULE_SPELL_COMPAT: dict[str, Callable] = {}
 
@@ -456,6 +458,11 @@ def has_passive(number: str | None) -> bool:
 def rule_on_play(number: str, *, effect):
     """放出時執行的專用規則(效果樹);與 on_play 不同,不受「使えない」影響。"""
     _slot_hook(RULE_ON_PLAY, number, "rule_on_play", effect)
+
+
+def schedules_own_discard(number: str):
+    """放出時會排定之後棄掉自己(M-047);P-048 在放出的時點判斷,已排定的離場照常執行。"""
+    SCHEDULES_OWN_DISCARD.add(number)
 
 
 def rule_spell_compat(number: str, *, check):

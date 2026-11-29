@@ -431,6 +431,11 @@ def own_mamodo_discard_blocked(game: Game, player: int) -> bool:
     return bool(_field_cards(game, 1 - player, reg.BLOCK_OWN_MAMODO_DISCARD))
 
 
+def schedule_own_discard_blocked(game: Game, player: int, number: str) -> bool:
+    """P-048:player 不能放出會排定之後棄掉自己的卡(M-047);在放出的時點判斷(使用者 2026-11-29)。"""
+    return number in reg.SCHEDULES_OWN_DISCARD and own_mamodo_discard_blocked(game, player)
+
+
 def name_deploy_blocked(game: Game, player: int, card: CardDef) -> bool:
     """Ex-053:player 不能放出與本回合進自己棄牌區的卡同名的卡(對手場上有未被擋下的這類卡)。"""
     if not _field_cards(game, 1 - player, reg.BLOCK_DISCARDED_NAMES):
@@ -1345,6 +1350,8 @@ def play_block(game: Game, player: int, number: str) -> str | None:
         if number in reg.STACK_ON:
             if number in reg.SPELL_ONLY_STACK:
                 return "spell_only"
+            if schedule_own_discard_blocked(game, player, number):
+                return "own_discard_blocked"        # P-048(M-047)
             return None if stack_base(game, player, number) is not None else "no_base"
         if len(ps.slots) >= MAX_FIELD_MAMODO:
             return "field_full"
@@ -4330,7 +4337,7 @@ def _resolve_end_phase_effect(game: Game, batch: list[dict], effect) -> bool:
     elif kind == "end_phase_discard":       # E-042 / Ex-021:使用時選定的魔物(之後已離場的跳過)
         for player, uid in obj.data.get("slots", []):
             slot = st.slot_by_uid(player, uid)
-            if slot is not None and not (player == obj.owner and own_mamodo_discard_blocked(game, player)):   # P-048
+            if slot is not None:   # P-048 在使用時判斷(Ex-021 / E-042 的使用條件),已排定的照常棄掉
                 _discard_slot(game, batch, player, slot, reason="effect")
     elif kind == "end_phase_discard_partners":   # M-061:雙方全部搭檔;對手受 M-049 / M-066 保護的除外
         from .effects.primitives import discard_partner, partner_discard_guarded
@@ -4342,7 +4349,8 @@ def _resolve_end_phase_effect(game: Game, batch: list[dict], effect) -> bool:
 
 # ---------------------------------------------------------------- 結束階段的石版魔物回復(game-engine「結束階段的石版魔物回復」)
 # 規則書第 33 頁:自分のターンのエンドフェイズに、MPを2減らして石版状態の魔物1体を健康状態にもどせる(何体でも);
-# 石版状態の魔物を何体でも捨て札にできる(場の魔物を0体にすることはできない)。卡片以外的規則,不受效果阻止。
+# 石版状態の魔物を何体でも捨て札にできる(場の魔物を0体にすることはできない)。卡片以外的規則,不受效果阻止;
+# 只有捨棄受 P-048「捨て札にできない」限制(使用者 2026-11-29)。
 STONE_RECOVERY_MP = 2
 STONE_ACTIONS = ("recover", "discard", "keep")
 
@@ -4352,7 +4360,8 @@ def _ask_stone_recovery(game: Game, batch: list[dict]) -> None:
     player = st.turn_player
     ps = st.players[player]
     ps.used_abilities.add(f"stone_recovery:{st.turn_no}")
-    options = [slot_option(player, s, can_recover=ps.mp >= STONE_RECOVERY_MP, can_discard=len(ps.slots) >= 2)
+    can_discard = len(ps.slots) >= 2 and not own_mamodo_discard_blocked(game, player)   # P-048
+    options = [slot_option(player, s, can_recover=ps.mp >= STONE_RECOVERY_MP, can_discard=can_discard)
                for s in ps.slots if s.petrified]
     st.pending = PendingChoice(kind="stone_recovery", player=player, options=options,
                                info={"mp": ps.mp, "cost": STONE_RECOVERY_MP})
@@ -4374,6 +4383,8 @@ def _stone_recovery_resolver(game: Game, batch: list[dict], value, data) -> None
         raise IllegalCommand("choose.invalid", "MP 不足以回復這麼多魔物")
     if len(discard) >= len(ps.slots):
         raise IllegalCommand("choose.invalid", "不能讓自己場上的魔物變成 0 體")
+    if discard and own_mamodo_discard_blocked(game, player):
+        raise IllegalCommand("choose.invalid", "對手的效果使你不能棄掉自己場上的魔物")   # P-048
     st.pending = None
     from .effects.primitives import unpetrify_slot
     for slot in recover:

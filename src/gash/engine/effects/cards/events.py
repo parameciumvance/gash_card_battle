@@ -29,7 +29,7 @@ from ..tree import (
     DiscardFromOpponentBook, DiscardFromOpponentBookPayCost, DiscardOtherPartners, EffectOptions, GainMp, GainMpPerHeads,
     GainMpReducedByOpponent, HasOptions, HeadsAtLeast, HeadsCount, HealAllOwnMamodo, HealSlot,
     LockChosenOpponentMamodo, ModifyNamedSpellsThisTurn, NextStartPhase, OpponentBookCards, OpponentBookPagesAround, OpponentMamodo,
-    OpponentPartneredMamodo, OrSkip, OwnEmptyBookPages, OwnHasPartner, OwnInjuredMamodo, OwnMamodo,
+    OpponentPartneredMamodo, OrSkip, OwnDiscardAllowed, OwnEmptyBookPages, OwnHasPartner, OwnInjuredMamodo, OwnMamodo,
     OwnMamodoAndPartnerCount, OwnPartneredMamodo, PartnerDiscardedThisTurn, PeekOpponentOpenPages, PlayablePartnerInDiscard, SlotsForDiscardPartner,
     PlayMamodoFromBook, ProtectAnyway, RaiseEventLimitThisTurn, ReduceOpponentMp, ReduceOpponentMpUnlessReducedLastTurn,
     ReduceOwnMp, Ref,
@@ -308,8 +308,9 @@ reg.event("E-039", effect=Sequence(steps=(
 reg.event("E-040", when=has_two_or_more_mamodo, effect=HealAllOwnMamodo())
 reg.event("E-041", when=dealt_damage_this_turn, effect=ScheduleEndPhaseTurnOpponent(leaves=1))
 
-# 自己先選自己留下的 1 隻,對手再選對手留下的 1 隻(只有 1 隻時自動);使用時選定,結束階段棄掉
-reg.event("E-042", effect=Sequence(steps=(
+# 自己先選自己留下的 1 隻,對手再選對手留下的 1 隻(只有 1 隻時自動);使用時選定,結束階段棄掉。
+# 自己有 2 隻以上(會選到自己的魔物)時 P-048 作用中整張不能用(使用者 2026-11-29)
+reg.event("E-042", when=OwnDiscardAllowed(min_own=2), effect=Sequence(steps=(
     Choose(OwnMamodo(), bind="keep", prompt="pick_mamodo_to_keep"),
     AsOpponent(then=Choose(OwnMamodo(), bind="keep_opponent", prompt="pick_mamodo_to_keep")),
     ScheduleEndPhaseDiscardExceptKept(),
@@ -447,7 +448,8 @@ reg.event("E-054", when=HasOptions(OpponentMamodoWithDiscardCostEffect()), effec
     then=DiscardChosenOpponentMamodo(),
 ))
 
-# Ex-021「次の効果の両方を使う」:+5000 與結束階段棄掉同一隻;兩個 ● 各自獨立(Ex-070 只取除 +5000)
+# Ex-021「次の効果の両方を使う」:+5000 與結束階段棄掉同一隻;兩個 ● 各自獨立(Ex-070 只取除 +5000)。
+# P-048 作用中不能用(在使用時判斷,使用者 2026-11-29)
 # 兩個 ● 各有條件:條件成立且選得到對手對應魔物的才能選;一般保護流程(比照 Ex-024)
 reg.event("Ex-000", when=HasOptions(EffectOptions((
     ("stone", "damage_opponent_stone_tablet", OpponentMamodoByStone(stone=True)),
@@ -520,7 +522,7 @@ reg.event("E-060", when=HasOptions(EffectOptions(E060_EFFECTS)), effect=Sequence
     ),
 )))
 
-reg.event("Ex-021", when=HasOptions(OwnMamodo(keep_field=True)), effect=Choose(
+reg.event("Ex-021", when=All(OwnDiscardAllowed(), HasOptions(OwnMamodo(keep_field=True))), effect=Choose(
     OwnMamodo(keep_field=True), bind="slot", prompt="pick_own_mamodo",
     then=SeparateEffects(steps=(
         AddPower(amount=5000, duration=DUR_TURN, target=Ref("slot")),

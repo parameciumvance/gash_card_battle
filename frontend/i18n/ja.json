@@ -1010,6 +1010,7 @@
   "error.ability.book_damage_blocked": "相手の効果で、相手の魔本にダメージをあたえる効果を使えない",
   "error.ability.petrified": "石版状態の魔物の効果は使えません",
   "error.play.discarded_name": "相手の効果により、このターン捨て札にしたカードと同名のカードは場に出せない",
+  "error.play.own_discard_blocked": "相手の効果により、自分の場の魔物を捨て札にできないため、このカードは場に出せない",
   "error.play.mamodo_petrified": "石版状態の魔物にはパートナーをつけられません",
   "choice.title.pick_field_card": "場のカードを選ぶ",
   "choice.title.stone_recovery": "石版魔物の回復",
