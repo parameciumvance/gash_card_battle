@@ -981,6 +981,7 @@
   "choice.damage_opponent_stone_tablet": "相手の石版魔物1体にダメージ",
   "choice.damage_opponent_non_stone_tablet": "相手の石版魔物以外の魔物1体にダメージ",
   "card.tag.stone_tablet": "石版",
+  "card.tag.w_mamodo": "W魔物",
   "card.identity.spell": "{mamodo}第{n}の術",
   "card.identity.command": "コマンド",
   "card.identity.mamodo": "パートナー＝{names}",
