@@ -1727,6 +1727,7 @@ function render() {
   PICK = pickState();
   renderPlayerZone(document.getElementById("zone-top"), topPlayerIndex(), true);
   renderPlayerZone(document.getElementById("zone-bottom"), 1 - topPlayerIndex(), false);
+  Anim.syncArrivals();      // 飛入中的目標卡重繪後仍隱藏,飛入結束才顯示
   renderTimingTrack();
   renderBattleStage();
   renderTurnDial();

@@ -217,6 +217,8 @@ Anim.apply(events, prevState, renderFn, actor)   每批事件排隊,前一批播
   疊加式動畫(翻頁、飛卡、MP、負傷、棄牌)← 動畫開啟時
 ```
 
+飛卡的目標在飛入期間以 `fx-arriving` 隱藏。途中重繪會換掉元素(同一批更新經 HTTP 與 WS 各到一次、對手立即 pass 都會重繪),所以 `anim.js` 以 `arrivals` 記下飛入中的目標,`render()` 畫完雙方盤面後呼叫 `Anim.syncArrivals()` 重新隱藏,飛入結束才顯示。不延後重繪,因為疊加式動畫不阻塞盤面更新(fix-w-mamodo-stack-anim,使用者 2026-11-30 回報,`Confirmed`)。
+
 - **棄牌**:`mamodo_discarded` 與 `card_discarded`(以事件的 `slot` / `page` 量起點,看不到的魔書頁用魔書)的卡,自原位置縮小飛向該玩家的「棄牌區」(`.discard-btn`),600ms。
 - **CSS 自訂屬性**:演出元素的轉場時間用 `--fly-ms` 等自訂屬性時,一律以 `style.setProperty` 設定;`Object.assign(el.style, {"--x": …})` 不會生效,轉場會變成瞬移。
 - 同一批事件從指令回應與 WebSocket 推送各到一次,以 `seq` 去重,先到的播放;兩條路徑都帶同一個 `actor`(見 `battle-api/design.md`)。

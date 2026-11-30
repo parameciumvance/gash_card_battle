@@ -324,6 +324,18 @@ def play_mamodo_from_book(game, batch, player, page):
     return slot
 
 
+def stack_card(game, batch, player, slot, number, **event):
+    """把 number 疊到 slot 上(放出、以效果從魔書或棄牌區疊放都走這裡);繼承前身的搭檔、效果與負傷狀態。
+    疊在 W 魔物上時只算最上層的名稱,不對應的搭檔棄掉(game-engine「疊放在 W 魔物上」)。"""
+    on_w = bool(game.db[slot.top].w_names)
+    slot.stack.append(number)
+    game.emit(batch, "card_played", player=player, card=number, slot=slot.uid, zone="mamodo", stacked=True, **event)
+    if on_w and slot.partner and game.db[slot.partner].related_mamodo not in families(game, slot):
+        from ..engine import discard_attached_partner
+        discard_attached_partner(game, batch, player, slot, reason="w_stack")
+    run_on_play(game, batch, player, slot, number)   # 「このカードが場に出たとき」(M-102)
+
+
 def run_on_play(game, batch, player, slot, number):
     """卡片放上場(放出、疊放、自魔書放出或裝備)後:先執行專用規則(RULE_ON_PLAY,M-047 的定時離場),
     再執行「このカードが場に出たとき」的效果(ON_PLAY,放上場當下被「使えない」擋下時不執行、事後不補發)。

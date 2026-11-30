@@ -16,7 +16,7 @@ from .effects import registry as reg
 from .effects.primitives import (
     add_spell_power, can_stack_on, discard_from_book, empties_own_field, family, mamodo_name, page_option, run_on_play, selectable_opponent_slots, slot_option,
     spell_names, unselectable_by,
-    stack_base, families, names_of, shares_name,
+    stack_base, stack_card, families, names_of, shares_name,
 )
 from .state import (
     BATTLE, BOOK_SIZE, END, active_slots, DUR_BATTLE, DUR_NEXT_TURN, DUR_TURN, DUR_UNTIL_END_NEXT_TURN,
@@ -1402,11 +1402,8 @@ def _play_card(game: Game, batch: list[dict], player: int, command: dict) -> Non
             place_w_mamodo(game, batch, player, number)
             return
         if number in reg.STACK_ON:
-            base_slot = stack_base(game, player, number)
-            base_slot.stack.append(number)   # 疊放繼承前身的搭檔、效果與負傷狀態
             ps.consumed_pages.add(command["page"])
-            game.emit(batch, "card_played", player=player, card=number, slot=base_slot.uid, zone="mamodo", stacked=True)
-            run_on_play(game, batch, player, base_slot, number)
+            stack_card(game, batch, player, stack_base(game, player, number), number)
             return
         slot = MamodoSlot(uid=st.next_uid(), stack=[number])
         place_slot(ps.slots, slot)

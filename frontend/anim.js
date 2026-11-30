@@ -359,12 +359,26 @@ const Anim = (() => {
     }
   }
 
-  // 出卡:FLIP — 來源=魔書頁位(重繪前量測),目標=場上欄位(重繪後)
-  function flyCard(ev, marks) {
+  // 飛入中的卡:飛行途中重繪會換掉目標元素,重繪後要再次隱藏(render 結束時呼叫 syncArrivals)
+  const arrivals = new Set();
+
+  function flyTarget(ev) {
     const zone = zoneOf(ev.player);
-    const target = zone && (ev.zone === "field"   // MJ12:飛入獨立卡區的那張卡(手機為小圖示)
+    return zone && (ev.zone === "field"           // MJ12:飛入獨立卡區的那張卡(手機為小圖示)
       ? zone.querySelector(`.field-cards [data-field-uid="${ev.field_uid}"]`) || zone.querySelector(".field-cards")
       : zone.querySelector(`[data-slot-uid="${ev.slot}"][data-zone-kind="${ev.zone}"]`));
+  }
+
+  function syncArrivals() {
+    for (const ev of arrivals) {
+      const el = flyTarget(ev);
+      if (el) el.classList.add("fx-arriving");
+    }
+  }
+
+  // 出卡:FLIP — 來源=魔書頁位(重繪前量測),目標=場上欄位(重繪後)
+  function flyCard(ev, marks) {
+    const target = flyTarget(ev);
     if (!target) return;
     const from = marks.cardSrc[ev.seq] || marks.bookRect[ev.player];
     if (!from) return;
@@ -375,8 +389,10 @@ const Anim = (() => {
       left: `${from.left}px`, top: `${from.top}px`,
       width: `${from.width}px`, height: `${from.height}px`,
     });
+    ghost.classList.remove("fx-arriving");        // 同一目標還有另一張飛入中時,複製到的標記不留在飛行的卡上
     overlay().appendChild(ghost);
-    target.classList.add("fx-arriving");
+    arrivals.add(ev);
+    syncArrivals();
     // 強制 reflow 後過渡到目標位置
     ghost.getBoundingClientRect();
     Object.assign(ghost.style, {
@@ -385,7 +401,10 @@ const Anim = (() => {
     });
     setTimeout(() => {
       ghost.remove();
-      target.classList.remove("fx-arriving");
+      arrivals.delete(ev);
+      const el = flyTarget(ev);                   // 途中重繪過時是新的元素
+      if (el) el.classList.remove("fx-arriving");
+      syncArrivals();                             // 同一目標還有另一張飛入中時維持隱藏
     }, 480);
   }
 
@@ -729,5 +748,5 @@ const Anim = (() => {
   }
 
   // idle:目前排隊中的播放全部結束時完成(測試與需要等畫面追上的流程使用)
-  return { apply, idle: () => queue, overlaySettleMs, timeline };   // timeline 供測試驗證聚焦格
+  return { apply, idle: () => queue, overlaySettleMs, syncArrivals, timeline };   // timeline 供測試驗證聚焦格
 })();
