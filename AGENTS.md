@@ -50,6 +50,7 @@
 - 確認測試真的走到目標路徑:錯誤碼要精確比對(例如 `ability.condition`,而不是接受 `priority.other` 等任一錯誤);斷言「沒有發生」時,要先確認不是停在其他決策(pending)上而空過。
 - 跑法:
   - 每個 change(含 tasks 的驗證項目、歸檔與提交前):跑 `python -m pytest tests -m "not slow and not browser" -q`(約 7 秒),加上與這次修改相關的瀏覽器測試檔,以及這次新增的 slow 測試(例如新批卡的自我對戰)。
+  - 挑「相關的瀏覽器測試」時,改到共用的前端函式(`effectText`、`choiceLabel`、`zoomActions` 等)或 i18n 文字,要先用 grep 找出所有呼叫該函式、或斷言那段文字的測試檔,一併跑;不能只跑這次新增的 UI 測試(season5-spells-basic 改了 `effectText` 的戰術名稱顯示,第 3 賽季的舊斷言沒跟著改,直到下一次才被發現)。
   - 全套 `python -m pytest tests -q`(本機約 8 分鐘,時間主要在瀏覽器與自我對戰測試):定版(`dev` 併入 `main`)前跑一次,見「分支」;全套抓到問題時在 `dev` 上開修正的 change。單項要數秒以上的新測試(自我對戰、動畫等待)標 `@pytest.mark.slow`;用到 `browser` fixture 的測試由 `tests/conftest.py` 自動標 `browser`。瀏覽器測試的伺服器整個測試期間共用,測試要各自建立自己的房間,不依賴伺服器的初始狀態。
 
 ### 寫法

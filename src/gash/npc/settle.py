@@ -28,7 +28,8 @@ def clone(game: Game) -> Game:
     rng = random.Random()
     rng.setstate(game.rng.getstate())
     return Game(state=copy.deepcopy(game.state), rng=rng, db=game.db,
-                jammer=copy.deepcopy(game.jammer), previewing=True)   # 模擬用:不算保護的後果預告
+                jammer=copy.deepcopy(game.jammer), suspended=copy.deepcopy(game.suspended),
+                previewing=True)   # 模擬用:不算保護的後果預告
 
 
 def try_submit(game: Game, player: int, command: dict) -> bool:
@@ -113,6 +114,8 @@ def respond(game: Game, who: int, npc: int) -> dict:
         if rec is not None:          # 攻擊宣告被插入行動打斷:以同一頁、同一魔物重新宣告(不合法時由呼叫端改走安全預設)
             if rec["mamodo_attack"]:
                 return {"type": "declare_attack", "mode": "mamodo", "slot_uid": rec["slot"]}
+            if rec.get("field_attack"):
+                return {"type": "declare_attack", "mode": "field", "field_uid": rec["field_uid"]}
             return {"type": "declare_attack", "page": rec["page"], "slot_uid": rec["slot"]}
     return default_command(game)
 

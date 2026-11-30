@@ -24,7 +24,7 @@
   - `effect_id` 為 `"<卡號>:<掛鉤>"`;`path` 是停點節點本身的位置(子節點索引的 list)。
   - `ctx` 可 JSON 序列化,至少含 `player`、`source`。
   - `floor` 是上溯的下界:一般為 0;脫離式的待命子樹為 `len(path)+1`,觸發時不上溯到祖先。
-- 恢復後沿 `path` 由深往淺「上溯」:父節點是 `Sequence` 時執行之後的兄弟節點;上溯經過節點時呼叫其 `leave(ctx)`(`AsOpponent` 在此把 `player` 換回來)。
+- 恢復後沿 `path` 由深往淺「上溯」:父節點是 `Sequence` 時執行之後的兄弟節點;父節點是 `RepeatWhile` 時重新判斷條件、繼續迴圈(season5-spells-2,S-166 / S-168 逐隻選擇擲幣、S-167 逐張選擇;迴圈的狀態記在 `battle.data`,body 每輪必須改變條件所看的狀態);上溯經過節點時呼叫其 `leave(ctx)`(`AsOpponent` 在此把 `player` 換回來)。
 - pending 依專屬鍵分派,不只看「有沒有續體」,否則會跳過 M-012 / M-019 的確認 resolver:
   - `data["tree_choice"]`(常數 `tree.CHOICE_KEY`):由樹建立的選擇(`Choose`、`CoinWithPaidReflip` 的付費重擲詢問),引擎的 `_handle_choose` 只在 pending 含此鍵時交給 `tree.resume`,再由節點的 `resume_choice` 續行。
   - `data["tree_cont"]`(常數 `tree.CONT_KEY`):擲硬幣子階段結束、待命觸發時的 callback payload,經通用 resolver `effect_tree_resume` 交給節點的 `resume`。`CoinWithPaidReflip` 的子階段停點也用這個鍵。
@@ -55,13 +55,20 @@
 | `"next_start"` | 下回合開始階段觸發,該回合結束時移除 | E-001 |
 | `"next_battle"` | 本回合下一場戰鬥開始時改為 `"battle"`;沒有戰鬥則回合結束時移除 | P-001、P-007、M-008、S-019、S-026(規則見 `card-effects/design.md`) |
 | `"battle"` | 戰鬥結束 | P-006(「このバトル中」) |
+| `"next_turn"` | 建立後的下一個回合結束時移除 | S-153(「次のターン中に」;`on_attack` 待命 `opponent_attack`,每場攻擊各解決一次、不移除) |
 
 ## 登記方式
 
 - 會執行動作的效果以效果樹登記:`reg.event`、`reg.spell_rider(on_declare / on_damage / on_win / on_defense_damaged)`、`reg.spell_nonbattle`、`reg.activated`、`reg.on_play`、`reg.on_discard`、`reg.start_phase`、`reg.trigger`。後面幾種的 `ctx` 含 `self_slot`,觸發器另含 `event`。
+- `reg.mp_gain_replacement(number, effect=)`(M-089):`gain_mp` 中執行的替代效果樹,ctx 含 `recipient`、`amount`;以 `ReplaceMpGainRecipient` 表示替代成立。會停下時一樣列入 `reg.SUSPENDING_CARDS`。
+- `reg.end_phase_tree(number, effect=)`(M-092):`ScheduleEndPhaseTree` 排定的待命在結束階段解決的效果樹,樹尾接 `ContinueEndPhase` 回到結束階段,可以建立決策。這不是 `Standby.then`,不受「只能同步完成」的限制。
+- `reg.trigger` 的效果樹可以停下(`Choose` / `Coin`,P-041、M-099):登記時列入 `reg.SUSPENDING_CARDS`(與 `mp_gain_replacement` 共用)。誘發發生在 `game.emit` 內,不能只存續體;引擎以快照重跑處理(`game-engine/design.md`「誘發效果的中途決策」)。
 - 只回傳值的查詢不是效果,以不可變、可呼叫的規格物件登記,不經效果樹:`static_power`、`damage_immunity`、`spell_compat`、`spell_use_limit`、`activated(condition=)`、`damage_bonus`。
 - `Choose` 預設在只有一個選項時自動解決;`auto_single=False` 時仍建立決策(M-011 / E-016 / E-017:檢視對手魔書要等使用者操作才結束;S-043 分裂的第二張:依實體操作一張一張由玩家選)。`AwaitBookReviewEnd` 是只有「結束檢視」一個選項的停點。`HasOptions` 也可當 `When` 的條件。
 - 純資料以對應函式登記:`stack_on`、`max_copies`、`mamodo_attack`、`jammer`、`coin_reflip`。
+  - `coin_reflip(coins=)`:`"self"`(M-012)、`"opponent"`(M-019)、`"either"`(M-103,兩種機會都列出、合計計次)。
+  - `attack_spell_cost_down(number, names=, amount=, floor=)`(PR-015):攻擊時使用的這些名稱的戰術,在其他費用增減都算完後減少,結果不低於 floor;費用計算以 `spell_cost(..., attack=True)` 區分攻擊時使用。
+- 【ステイ】的無視效果以修正表示,不是限制:`ProtectAnyway`(`protect_anyway`,M-042 / E-031 / M-105)、`IgnoreSpellBlock`(`ignore_spell_block`,M-105;M-038 是常駐的 `reg.ignore_spell_block`)。
 - 不能主動宣告、由引擎在特定流程中詢問的魔物效果(`jammer`、`coin_reflip`)不登記為 `activated`:登記了快照就會給 `ability`,前端會顯示一個按了必被拒絕的「使用」按鈕,NPC 也會把它列為候選。
 - 登記是原子操作:先完成全部檢查才寫入;同卡同掛鉤重複登記一律拒絕。
 - `registry.py` 仍接受舊的 `@reg.xxx` 裝飾器,只剩測試使用;新卡一律用效果樹。

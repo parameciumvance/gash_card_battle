@@ -21,8 +21,8 @@ MAX_FIELD_MAMODO = 3
 SETUP = "setup"
 START = "start"
 BATTLE = "battle"
+END = "end"            # 結束階段(含停下等待的決策:效果排序、石版魔物回復、魔物消失處理的選頁等)
 GAME_OVER = "game_over"
-# 結束階段為自動處理,不對外暴露成可停留的階段
 
 # --- 戰鬥子步驟 ---
 BATTLE_IN = "battle_in"        # 戰鬥開始確認中(等待非回合玩家回應)
@@ -42,6 +42,8 @@ NO_MP_GAIN = "no_mp_gain"                  # MP 不能增加(翻頁、效果都�
 MAMODO_EFFECTS_LOCKED = "mamodo_effects_locked"   # 指定魔物:只禁其「魔物の効果」(target_slot)(M-081)
 PARTNER_LOCKED = "partner_locked"          # 指定魔物身上「那一張」搭檔(data["card"])的效果(Ex-054)
 FIELD_LOCKED = "field_locked"              # 獨立卡區的那一張卡(data["field_uid"])的效果(Ex-054)
+ATTACK_ONCE = "attack_once"                # 本回合最多攻擊 1 次(M-093;「攻撃」不是 E-045 的三種限制)
+NO_PARTNER_ATTACH = "no_partner_attach"    # 指定魔物(target_slot)不能被裝上搭檔卡(E-055;「つけられない」不是三種限制之一)
 NO_STONE_TABLET_EFFECTS = "no_stone_tablet_effects"   # 禁石版魔物的「魔物の効果」(依當下的最上層判斷)(Ex-049)
 NO_EFFECTS_AND_SPELLS = "no_effects_and_spells"  # 不能使用魔物效果與戰術(S-075,整個玩家)
 NO_ATTACK = "no_attack"                    # 不能攻擊(戰術與魔物效果攻擊,E-039;不屬於可移除的分類)
@@ -52,6 +54,7 @@ NO_DEFENSE_SPELL_SLOT = "no_defense_spell_slot"  # 不能使用選定魔物名�
 NO_PROTECT_SLOT = "no_protect_slot"        # 選定魔物(target_slot)不能保護(P-043)
 NO_NAMED_SPELLS = "no_named_spells"        # 不能使用「data["mamodo"]」の術(PR-009)
 NO_DISCARD_COST_EFFECTS = "no_discard_cost_effects"  # 不能使用「このカードを捨て札にする→」的效果(S-144)
+PARTNER_NO_DISCARD = "partner_no_discard"  # 場上的搭檔不會被棄掉、也不能棄掉搭檔(M-107;魔物入墓時照樣一起棄)
 
 # --- modifier 時效 ---
 DUR_BATTLE = "battle"                    # 本場戰鬥中
@@ -99,6 +102,7 @@ class MamodoSlot:
     uid: int
     stack: list[str]            # 疊放的魔物卡號,最上層生效
     injured: bool = False
+    petrified: bool = False      # 石版状態(規則書第 33 頁);與 injured 互斥
     partner: str | None = None
     partner_owner: int | None = None   # 搭檔的持有者(M-058 借來的對手的搭檔);None 為魔物槽的玩家
     column: int | None = None   # 場上欄位(0–2,由左至右);只表示位置,不影響規則
@@ -113,6 +117,12 @@ class FieldCard:
     """獨立卡區的卡:不裝在魔物上的場上卡片(MJ12;之後的獨立バルカン)。uid 與魔物槽共用序號。"""
     uid: int
     card: str
+
+
+def active_slots(slots: list["MamodoSlot"]) -> list["MamodoSlot"]:
+    """效果計算魔物數量時算入的魔物:石版状態的不算(規則書第 33 頁「カードの効果などで、魔物の数を数えるときは、
+    石版状態の魔物の数は数えません」)。場上上限、有沒有魔物等場上判斷仍用全部的魔物槽。"""
+    return [s for s in slots if not s.petrified]
 
 
 def slot_columns(slots: list["MamodoSlot"]) -> dict[int, int]:
@@ -160,6 +170,12 @@ class PlayerState:
     opp_mp_reduced_turns: set[int] = field(default_factory=set)
     # 本回合被對手的效果實際減少的 MP 總量(E-028 / E-035)、本回合開始階段增加的 MP(P-035);回合結束歸零
     mp_reduced_by_opponent: int = 0
+    attacks_this_turn: int = 0             # 本回合開始過的自己攻擊的戰鬥數(M-093)
+    # 各回合開始過攻擊的自己魔物槽 UID(M-088「直前の自分のターンに…この魔物で攻撃」);只保留近三回合
+    attacked_slots_by_turn: dict[int, list[int]] = field(default_factory=dict)
+    # 自己的魔物宣告過指令以外戰術的回合(Ex-082;之後被無效也算);只保留本回合與前一回合
+    noncommand_spell_turns: set[int] = field(default_factory=set)
+    book_damage_this_turn: int = 0         # 本回合自己魔書實際受到的傷害合計(Ex-076)
     pages_turned_by_opponent: int = 0   # 本回合被對手傷害以外的效果實際翻過的張數(M-084)
     start_phase_mp_total: int = 0   # 本回合開始階段增加的 MP 合計(翻頁與效果;M-076、P-035)
     # 本回合自己對對手魔書或對手魔物實際造成過傷害(E-041);回合結束歸零
@@ -272,6 +288,32 @@ class GameState:
 MAX_TRIGGER_DEPTH = 4  # 被動觸發器遞迴上限(防止入墓/翻頁連鎖失控)
 
 
+class TriggerSuspended(Exception):
+    """誘發效果在解決途中需要玩家決策:中止目前的指令(game-engine「誘發效果的中途決策」)。
+    由 engine.submit 捕捉;盤面停在觸發點,回答後從快照重跑。"""
+
+
+class TapeRng:
+    """亂數錄製器:記下這個指令抽過的亂數;重跑時先依序回放 replay,用完才接續 inner。
+    不存 RNG 的內部狀態,NPC 的副本才不會知道之後的擲幣結果。"""
+
+    def __init__(self, inner, replay=()):
+        self.inner = inner
+        self.replay = list(replay)
+        self.tape: list = []
+
+    def _draw(self, fn):
+        value = self.replay.pop(0) if self.replay else fn()
+        self.tape.append(value)
+        return value
+
+    def random(self):
+        return self._draw(self.inner.random)
+
+    def randint(self, a, b):
+        return self._draw(lambda: self.inner.randint(a, b))
+
+
 @dataclass
 class Game:
     """引擎頂層:狀態 + RNG + 卡片資料庫。"""
@@ -286,6 +328,13 @@ class Game:
     jammer_coin: dict | None = None
     # 後果預告用的副本(保護的後果預告):副本裡不再計算預告,避免連鎖傷害時層層複製
     previewing: bool = False
+    # 中止中的誘發(game-engine「誘發效果的中途決策」):
+    # {"snapshot": {"state", "jammer", "jammer_coin", "events_len"}, "command", "answers", "tape", "published"}
+    suspended: dict | None = None
+    # 重跑中尚未套用的答案(行程內暫存,只在 engine.submit 重跑期間不為 None)
+    replay_answers: list | None = None
+    # MP 增加的替代效果樹的結果(行程內暫存;engine._replace_mp_gain 執行前清空、執行後讀取)
+    mp_gain_replaced_by: int | None = None
 
     def emit(self, batch: list[dict], type_: str, **payload) -> dict:
         ev = {"seq": len(self.events), "type": type_, **payload}
@@ -317,6 +366,17 @@ class Game:
                             return
                         cards = [slot.top] + ([slot.partner] if slot.partner else [])
                         if number in cards and not card_effect_blocked(self, owner, slot, number):
+                            before = self.state.pending
                             handler(self, batch, owner, slot, ev)
+                            self._settle_nested_choices(batch, before)
         finally:
             self._trigger_depth -= 1
+
+    def _settle_nested_choices(self, batch: list[dict], before) -> None:
+        """誘發效果建立了新的決策:重跑中有錄下的答案就直接套用,否則中止目前的指令。
+        觸發它的效果要等這個誘發效果解決完才繼續(規則書第 38 頁)。"""
+        from .engine import _handle_choose
+        while self.state.pending is not None and self.state.pending is not before:
+            if not self.replay_answers:
+                raise TriggerSuspended()
+            _handle_choose(self, batch, {"value": self.replay_answers.pop(0)})

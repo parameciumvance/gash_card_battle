@@ -414,6 +414,7 @@ def test_parse_card_page_command_spell():
     """指令術(コマンド)不屬於特定魔物,related_mamodo_ja 存為「コマンド」。"""
     r = parse_card_page(COMMAND_SPELL_HTML, "術", "T-106")
     assert r["related_mamodo_ja"] == "コマンド"
+    assert r["spell_no"] == ""                                             # 指令戰術沒有編號
     assert r["effect_ja"] == "仮の効果文。"
 
 
@@ -643,8 +644,16 @@ def test_known_extra_flavor_line_not_a_product():
     extra = KNOWN_EXTRA_FLAVOR["E-024"]
     r = parse_card_page(_e024_html(["森の妖精･･････? (LEVEL:S)", extra, "LEVEL:2　UR自販機", "LEVEL:S　N"]),
                         "イベント", "E-024")
-    assert r["flavor_ja"] == f"森の妖精･･････? (LEVEL:S)\n{extra}"
+    # 斷行錯誤:「(LEVEL:S)」印在第一行行尾,實際是第二行(LEVEL:S 再錄版)的版本標記(card-flavor-identity)
+    assert r["flavor_ja"] == f"森の妖精･･････?\n(LEVEL:S){extra}"
     assert r["sets_ja"] == "LEVEL:2　UR自販機|LEVEL:S　N"
+
+
+def test_e024_line_break_source_changed_raises():
+    # 頁面第一行行尾已沒有「(LEVEL:S)」:來源可能已修正,報錯提醒
+    extra = KNOWN_EXTRA_FLAVOR["E-024"]
+    with pytest.raises(ValueError, match="E-024"):
+        parse_card_page(_e024_html(["森の妖精･･････?", extra, "LEVEL:2　UR自販機"]), "イベント", "E-024")
 
 
 def test_known_extra_flavor_source_changed_raises():
@@ -862,3 +871,103 @@ def test_mj12_card_page():
 def test_mj_range():
     ranges = [scraper.parse_range("MJ-001:MJ-006")]
     assert scraper.in_ranges("MJ-006", ranges) and not scraper.in_ranges("M-006", ranges)
+
+
+# ---------------------------------------------------------------- 第 5 賽季的新格式(season5-card-data)
+
+@pytest.mark.parametrize("products", [["LEVEL:5　UR自販機", "TBB2　SR"], ["拡張4　R", "RE　R"], ["LTD2"]])
+def test_season5_product_lines(products):
+    # LEVEL:5、魔本拡張シート LEVEL:4、LIMITED EDITION Ⅱ:辨認為收錄產品,不被當成風味文
+    html = _ex_html("M-086", ["魔物　4000", "効果。", "パートナー＝高嶺清麿"], ["風味。"] + products)
+    r = parse_card_page(html, "魔物", "M-086")
+    assert r["flavor_ja"] == "風味。" and r["sets_ja"] == "|".join(products)
+
+
+def test_w_mamodo_header():
+    # W魔物(M-103 等):資料頭「W魔物　4000」;類型仍是魔物,另記 W魔物標記;兩個搭檔照原文整段保留
+    html = _ex_html("M-103", ["W魔物　4000", "自分の「ガッシュ・ベル」か「キャンチョメ」を捨て札にして場に出す。",
+                              "《幸運の持ち主たち》効果。", "パートナー＝高嶺清麿／パルコ・フォルゴレ"], ["風味。", "LEVEL:5　UR自販機"])
+    r = parse_card_page(html, "魔物", "M-103")
+    assert r["w_mamodo"] == "1" and r["power"] == "4000" and r["stone_tablet"] == ""
+    assert r["related_partner_ja"] == "高嶺清麿／パルコ・フォルゴレ"
+    assert r["effect_ja"].endswith("《幸運の持ち主たち》効果。") and r["sets_ja"] == "LEVEL:5　UR自販機"
+    assert parse_card_page(_ex_html("M-091", ["魔物　4000", "パートナー＝高嶺清麿"], ["LEVEL:5"]),
+                           "魔物", "M-091")["w_mamodo"] == ""
+    assert "w_mamodo" in scraper.FIELDNAMES
+
+
+def test_w_mamodo_category_from_header():
+    # 特典卡頁(PR-015)沒有分類,類型取自卡頁資料頭
+    assert scraper.card_page_category(_ex_html("PR-015", ["W魔物　4000"], ["プロモ"]), "PR-015") == "魔物"
+
+
+def test_parse_header_power_multiplication_sign_prefix():
+    # S-160:倍率記號寫在數字前面(「×3000」),照原文保留
+    header, _ = parse_header(["術　中級　MP3　×3000　ダメージ?", "バトル攻撃　バトル防御"], "spell", "S-160")
+    assert header["power"] == "×3000" and header["damage"] == "?" and header["class"] == "intermediate"
+
+
+def test_m106_product_line_split_across_flavor():
+    # M-106:頁面把產品行「LEVEL:5　シク自販機」拆成風味文行尾的「　LEVEL:5」與下一行「シク自販機」
+    html = _ex_html("M-106", ["石版魔物　5000", "効果。", "パートナー＝モヒカン・エース"],
+                    ["華麗なるビクトリーム様だ!!　LEVEL:5", "シク自販機"])
+    r = parse_card_page(html, "魔物", "M-106")
+    assert r["flavor_ja"] == "華麗なるビクトリーム様だ!!" and r["sets_ja"] == "LEVEL:5　シク自販機"
+    fixed = _ex_html("M-106", ["石版魔物　5000", "効果。", "パートナー＝モヒカン・エース"],
+                     ["華麗なるビクトリーム様だ!!", "LEVEL:5　シク自販機"])
+    with pytest.raises(ValueError, match="M-106"):                         # 來源已修正時提醒
+        parse_card_page(fixed, "魔物", "M-106")
+
+
+def test_known_list_name_error():
+    # PR-015:特典卡頁的清單把卡名寫成「ガッシュベル＆ブラゴ」,卡頁是「ガッシュ・ベル＆ブラゴ」
+    assert scraper.fix_list_name("PR-015", "ガッシュベル＆ブラゴ") == "ガッシュ・ベル＆ブラゴ"
+    assert scraper.fix_list_name("M-103", "ガッシュ・ベル＆キャンチョメ") == "ガッシュ・ベル＆キャンチョメ"
+    with pytest.raises(ValueError, match="PR-015"):                        # 來源已修正時提醒
+        scraper.fix_list_name("PR-015", "ガッシュ・ベル＆ブラゴ")
+
+
+# ---------------------------------------------------------------- 戰術編號與 HTML 實體(card-flavor-identity)
+
+@pytest.mark.parametrize("tail, mamodo, no", [
+    ('<a href="//w.example.test/p.html">ガッシュ・ベル</a>第1の術', "ガッシュ・ベル", "1"),
+    ("ウォンレイ第6の術", "ウォンレイ", "6"),
+    ("ゼオン第Xの術", "ゼオン", "X"),
+    ("ゼオン第Ｘの術", "ゼオン", "X"),
+])
+def test_spell_number_kept(tail, mamodo, no):
+    html = _ex_html("S-001", ["術　MP1　＋2000　ダメージ1　雷", "バトル攻撃　バトル防御", "相手の魔本にダメージ。", tail],
+                    ["風味。", "LEVEL:1"])
+    r = parse_card_page(html, "術", "S-001")
+    assert r["related_mamodo_ja"] == mamodo and r["spell_no"] == no and r["effect_ja"] == "相手の魔本にダメージ。"
+    assert "spell_no" in scraper.FIELDNAMES
+
+
+def test_non_spell_has_no_spell_number():
+    r = parse_card_page(_ex_html("M-001", ["魔物　4000", "パートナー＝高嶺清麿"], ["LEVEL:1"]), "魔物", "M-001")
+    assert r["spell_no"] == ""
+
+
+def test_html_entities_unescaped():
+    # E-029 的風味文在頁面上是 &quot;オレの友達&quot;
+    html = _ex_html("E-029", ["イベント　MP4　自分のターン", "効果。"], ["&quot;オレの友達&quot;との遊ぶ約束なんだ･･･。", "LEVEL:2"])
+    r = parse_card_page(html, "イベント", "E-029")
+    assert r["flavor_ja"] == '"オレの友達"との遊ぶ約束なんだ･･･。' and r["sets_ja"] == "LEVEL:2"
+
+
+# ---------------------------------------------------------------- 已知的風味文錯誤(card-flavor-identity,使用者校對)
+
+@pytest.mark.parametrize("number, page, fixed", [
+    ("S-013", "自らの足を石化させ相手に連続発射する。", "自らの尾を石化させ相手に連続発射する。"),        # 原文誤植:尾
+    ("E-051", "フォルゴレ、一緒に戦ってくれるかい?もちろんだ、キャンチョメ!",
+     "フォルゴレ、一緒に戦ってくれるかい?\nもちろんだ、キャンチョメ!"),                                # 兩人的台詞分兩行
+])
+def test_known_flavor_error_corrected(number, page, fixed):
+    head = ["術　MP1　＋2000　ダメージ1", "バトル攻撃", "効果。", "ロップス第1の術"] if number.startswith("S") \
+        else ["イベント　MP0　自分のターン", "効果。"]
+    html = _ex_html(number, head, [page, "LEVEL:1"])
+    r = parse_card_page(html, "術" if number.startswith("S") else "イベント", number)
+    assert r["flavor_ja"] == fixed and r["sets_ja"] == "LEVEL:1"
+    with pytest.raises(ValueError, match=number):                          # 來源已修正時提醒
+        parse_card_page(_ex_html(number, head, ["別の風味文。", "LEVEL:1"]),
+                        "術" if number.startswith("S") else "イベント", number)

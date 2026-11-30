@@ -1,11 +1,20 @@
 """魔物卡(M-xxx)的效果登記。依卡號排序,排版規則見 `cards/__init__.py`。"""
 
 from ...state import (
+    ATTACK_ONCE, NO_EVENTS,
     DUR_BATTLE, DUR_GAME, DUR_TURN, MAMODO_EFFECTS_LOCKED, NO_MAMODO_EFFECTS, NO_PARTNER_EFFECTS, NO_PROTECT_SLOT,
-    NO_SPELLS, NO_STONE_TABLET_EFFECTS,
+    NO_SPELLS, NO_STONE_TABLET_EFFECTS, PARTNER_NO_DISCARD,
 )
 from .. import registry as reg
 from ..tree import (
+    AdjustAttrSpellDamageThisBattle, ProtectorsOfSelfDiscardedThisTurn, ScheduleNoProtectOwnSpellNextBattle,
+    SelfAttackedInPreviousOwnTurn, UsedNonCommandSpellThisTurn,
+    SetBothMp, TurnPagesBack, ReplaceMpGainRecipient, OwnDiscardMamodoNamed, ScheduleEndPhaseTree,
+    SlotsForDiscardPartner, PlayablePartnerInDiscard, AttachPartnerFromDiscard, DeployMamodoFromDiscard,
+    OwnAttackOngoing, OwnBookDamageAtLeast, RefundAttackCost, own_mp_reduced_by_opponent, OpponentTurnedOwnBookBack,
+    DamageOpponentBook, RestrictBothPlayers,
+    AddPowerToOpponentSide, DamageOpponentMamodoWithPowerZero, OpponentDiscardableFieldCards,
+    OpponentFieldCardsAtLeast, DiscardChosenFieldCard,
     DeployableAfterDiscard, DeployableMamodoInOwnBook, DiscardChosenMamodo, OpponentBookAtLastPage,
     OwnMamodoToDiscardKeepingField, PlayMamodoFromBook, can_discard_or_deploy,
     AdjustDefenseDamage, AttackWithOwnBookDamageSpell, EffectOptions, HealSlot, InjureChosenOpponentMamodo,
@@ -17,7 +26,7 @@ from ..tree import (
     SetSelfPowerToChosenThisTurn,
     CanUseSpellCardNamed, CanUseSpellsOfMamodo, RestrictOpponent,
     AttachablePartnerPagesInOwnBook, LockChosenOpponentMamodo, SelfHasPartnerNamed, SlotsForBookPartner,
-    LockOpponentFieldThisBattlePhase, ScheduleBattleLock,
+    LockOpponentFieldCards, ScheduleBattleLock,
     EndThisBattlePhase, ScheduleAnyPageUse, TurnOpponentPagesTurnedByOpponent, turned_by_opponent_this_turn,
     AttachOpponentPartnerToSelf, OpponentDiscardedPartner,
     AttachPartnerFromBookPage, AwaitBookReviewEnd, Bound, CanUseSpellNamed, CanUseSpellsWithAttr,
@@ -30,7 +39,7 @@ from ..tree import (
     OpponentJustGainedMp, GainMpAsOpponentJustGained, OwnOtherMamodo, OwnSideInBattle, PeekOpponentOpenPages, PreventDamageToSelf, ProtectAnyway,
     ReduceOpponentMp, Ref, RestrictOpponent, ScheduleFreeSpell, ReturnDiscardToBook, RevealOpponentBook, ScheduleNextSpellBonus,
     ScheduleSkipEndFlip, ScheduleSpellFromNextSpreads, SelfHasNoPartner, SelfHasPartner,
-    SelfInjured, SelfPowerBonus, Sequence, SpellUsesPerTurnWhileCopies,
+    IgnoreSpellBlock, SelfInjured, SelfPowerBonus, Sequence, SpellUsesPerTurnWhileCopies,
     SwapBookPages, TurnPagesForward, When,
 )
 
@@ -52,14 +61,14 @@ reg.activated("M-005", mode="mp", mp_cost=2, timing="battle",
 
 reg.on_play("M-006", effect=RestrictOpponent(flag=NO_SPELLS, duration=DUR_TURN))
 reg.on_play("M-007", effect=TurnPagesForward(leaves=1, target="opponent"))
-reg.stack_on("M-007", base=("M-006",))
+reg.stack_on("M-007", family="ゴフレ")   # 「自分の『ゴフレ』に重ねる」:依名稱
 
 reg.activated("M-008", mode="declare", timing="nonbattle",
               effect=ScheduleNextSpellBonus(mamodo="スギナ", power_delta=-1000, cost_delta=-1, optional=True))
 
 reg.on_discard("M-009", effect=GainMp(amount=4))
 
-reg.stack_on("M-010", base=("M-009",))
+reg.stack_on("M-010", family="コルル")   # 「自分の『コルル』に重ねる」:依名稱(M-064、M-096 也可以)
 reg.activated("M-010", mode="mp", mp_cost=1, timing="battle", condition=OwnSideInBattle("defense"),
               effect=AddPower(amount=1000, duration=DUR_BATTLE, target=Ref("self_slot")))
 
@@ -213,6 +222,7 @@ reg.mamodo_attack("M-046", mp_cost=1, power=7000, damage=2)
 reg.stack_on("M-047", family="ガッシュ・ベル")
 reg.treated_as("M-047", "ガッシュ・ベル")
 reg.rule_on_play("M-047", effect=ScheduleDetachSelf())
+reg.schedules_own_discard("M-047")
 reg.damage_immunity("M-047", check=AlwaysImmune())
 reg.activated("M-048", mode="declare", timing="nonbattle", effect=ScheduleUndefendableAtTotal(min_total=10000))
 reg.partner_discard_guard("M-049")
@@ -380,6 +390,108 @@ reg.activated("M-084", mode="declare", timing="nonbattle", condition=turned_by_o
 # 「相手は、捨て札のカードを、場や魔本にもどすことができない」:不論是誰的棄牌區(game-engine「不能放回棄牌區的卡」)
 reg.block_discard_return("M-085")
 
+# M-086「魔本をもどす効果を使えない」:整個效果不能使用(與 P-049「もどすことができない」不同),E-005 也算;雙方
+reg.block_turn_back_effects("M-086")
+
+# M-087「相手の場のカード」:疊放的魔物整疊算 1 張(使用者 2026-11-29)、搭檔與 MJ12 各 1 張、石版状態的魔物不數(搭檔照數);
+# 選魔物時整疊連同搭檔棄掉,石版状態的魔物本身不能選(日本玩家回覆 + 使用者,2026-11-24)
+reg.activated("M-087", mode="mp", mp_cost=2, timing="nonbattle", condition=OpponentFieldCardsAtLeast(6),
+              effect=Choose(OpponentDiscardableFieldCards(), bind="choice", prompt="pick_field_card",
+                            then=DiscardChosenFieldCard()))
+
+# 「直前の自分のターンに、自分がこの魔物で攻撃をしていれば」:這隻(槽)開始過攻擊的戰鬥,戰術與魔物效果攻擊都算;
+# 「防御で使うこの魔物の術」依名稱(同 PR-001),不限費用;「できる」→ 宣告防禦戰術時詢問
+reg.activated("M-088", mode="declare", timing="nonbattle", condition=SelfAttackedInPreviousOwnTurn(),
+              effect=ScheduleFreeSpell(max_cost=None, side="defense"))
+
+# バトルフェイズ中、相手のMPがふえるとき:持有者擲硬幣,正面時改成持有者增加(替代先於 P-044 / M-102 等限制;
+# 替代後算持有者自己的效果,P-020 會擋;對手的 M-089 再判斷,可來回替代)
+reg.mp_gain_replacement("M-089", effect=Coin(count=1, then=ReplaceMpGainRecipient()))
+
+# M-090:「ゾフィス」としてあつかう;ジャマー,擲幣正面才無效
+reg.treated_as("M-090", "ゾフィス")
+reg.jammer("M-090", mp_cost=2, on="event", coin=True)
+
+# 「この魔物の術」照名稱判定(使用者確認):ゼオン的ザケル不算;防禦方的保護在那場戰鬥中禁止(同 S-060)
+reg.rule_spell_compat("M-091", check=CanUseSpellNamed(mamodo="ゼオン", name="ザケル"))
+reg.activated("M-091", mode="mp", mp_cost=2, timing="nonbattle", effect=ScheduleNoProtectOwnSpellNextBattle())
+
+# このカードが捨て札になったとき(疊在下層時也算;受「使えない」時不排定)→ 本回合結束階段:
+# 捨て札の「キャンチョメ」1枚まで(可選自己)放出後,「パルコ・フォルゴレ」1枚まで裝上(只列有可裝對象的;多隻時由持有者選)
+FOLGORE = "パルコ・フォルゴレ"
+reg.on_discard("M-092", effect=ScheduleEndPhaseTree())
+reg.end_phase_tree("M-092", effect=Sequence(steps=(
+    Choose(OrSkip(OwnDiscardMamodoNamed(name="キャンチョメ")), bind="card", prompt="pick_card_in_own_discard",
+           then=When(Bound("card", None), otherwise=DeployMamodoFromDiscard())),
+    Choose(OrSkip(PlayablePartnerInDiscard(name=FOLGORE)), bind="choice", prompt="pick_partner_in_discard",
+           then=When(Bound("choice", None), otherwise=Choose(
+               SlotsForDiscardPartner(), bind="slot", prompt="pick_mamodo_for_partner",
+               then=AttachPartnerFromDiscard(spec=PlayablePartnerInDiscard(name=FOLGORE), slot=Ref("slot")),
+           ))),
+)))
+
+# M-093:以實際開始的戰鬥計次,使用前已攻擊的也算;「攻撃」不是 E-045 的三種限制
+reg.activated("M-093", mode="mp", mp_cost=1, timing="nonbattle",
+              effect=RestrictOpponent(flag=ATTACK_ONCE, duration=DUR_TURN))
+# 自己的效果使對手 MP 從 1 以上變 0(E-004 的歸 0、MJ-006 的鏡像減少也算)
+reg.mp_zero_bonus("M-094", 2)
+# 「次の効果の1つを使う」→ 再選「1ふやすか1へらす」;所選一方本場戰鬥的木屬性戰術(攻擊或反擊的傷害),不低於 0
+reg.activated("M-095", mode="mp", mp_cost=1, timing="battle", effect=Choose(
+    EffectOptions((("own", "wood_damage_own", None), ("opponent", "wood_damage_opponent", None))),
+    bind="side", prompt="pick_effect",
+    then=Choose(
+        EffectOptions((("up", "damage_plus_one", None), ("down", "damage_minus_one", None))),
+        bind="delta", prompt="pick_effect",
+        then=AdjustAttrSpellDamageThisBattle(attr="木"),
+    ),
+))
+# 「攻撃のコストとしてへらしていた自分のMPはもどってくる」:退費(同 E-052),含追加費用
+reg.activated("M-096", mode="mp", mp_cost=1, timing="battle", condition=OwnAttackOngoing(),
+              effect=Sequence(steps=(NegateAttack(), RefundAttackCost())))
+reg.stack_on("M-097", family="コルル")
+# 被棄掉時只棄這張、留下下層コルル(狀態與搭檔不變),再回翻自己魔書 1 張;回翻被擋時コルル照樣留下
+reg.keep_under_on_discard("M-097", effect=TurnPagesBack(leaves=1))
+
+reg.opponent_free_event_cost("M-098", 2)
+# 「相手が相手の魔本をもどしたとき」:對手實際回翻對手自己的魔書時當下擲幣(同 P-041)
+reg.trigger("M-099", "pages_turned", effect=When(OpponentTurnedOwnBookBack(),
+                                                  then=Coin(count=1, then=TurnPagesForward(leaves=3, target="opponent"))))
+# 同 P-051:要實際減少過;擲幣正面後才選對手魔物
+reg.activated("M-100", mode="declare", timing="nonbattle", condition=own_mp_reduced_by_opponent, effect=Coin(
+    count=1,
+    then=Choose(OpponentMamodo(), bind="choice", prompt="pick_opponent_mamodo", then=DiscardChosenOpponentMamodo()),
+))
+# 「自分のMPが0のとき」:費用 1 以下(含其他調整後)的事件卡費用 0;MP 0 本來就付不起,不提供「不用」
+reg.free_events_at_zero_mp("M-101", 1)
+
+reg.stack_on("M-102", family="グリサ", spell_only=True)
+# 雙方 MP 6 以上降為 5(對手的部分算「MPをへらす」,比照 Ex-048);在場時雙方 MP 不會因增加或退費超過 5,
+# 已超過 5 時維持原值
+reg.on_play("M-102", effect=SetBothMp(value=5, lower_only=True))
+reg.mp_cap("M-102", 5)
+M104_PARTNERS = ("高嶺清麿", "カフカ・サンビーム")
+# M-103:W 魔物(ガッシュ・ベル＆キャンチョメ)。擲硬幣子階段中重擲自己或對手擲的 1 枚(M-012 + M-019),
+# 兩種用法合計每回合 1 次;重擲對手的硬幣也算對手擲的(比照 M-019,使用者 2026-11-28)
+reg.coin_reflip("M-103", coins="either")
+# M-104:W 魔物(ガッシュ・ベル＆ウマゴン)。對手的「高嶺清麿」「カフカ・サンビーム」(名稱完全相符)由持有者選;
+# M-049 保護的不是對象(比照 M-022);也是「ウマゴン」,受對手的 P-031 擋
+reg.activated("M-104", mode="declare", timing="nonbattle",
+              condition=HasOptions(OpponentPartneredMamodo(discard=True, names=M104_PARTNERS)), effect=Choose(
+    OpponentPartneredMamodo(discard=True, names=M104_PARTNERS), bind="choice", prompt="pick_opponent_partner",
+    then=DiscardChosenPartner(),
+))
+# M-105:W 魔物(ガッシュ・ベル＆ウォンレイ)。【ステイ】同 M-042 的保護與 M-038 範圍的戰術(兩個名稱)
+reg.activated("M-105", mode="mp", mp_cost=1, timing="nonbattle", effect=Sequence(steps=(
+    ProtectAnyway(target=Ref("self_slot")),
+    IgnoreSpellBlock(target=Ref("self_slot")),
+)))
+# 「自分のバトルフェイズに」:自己的回合、不在戰鬥中;魔書在最後一頁;傷害可保護,受 P-053 擋
+reg.activated("M-106", mode="mp", mp_cost=1, timing="nonbattle", own_turn=True, condition=OwnBookAtLastPage(),
+              effect=DamageOpponentBook(amount=5))
+# 雙方場上的搭檔不會被棄掉、雙方不能棄掉搭檔(含以棄掉搭檔為代價的效果);魔物入墓時搭檔照樣一起棄
+reg.activated("M-107", mode="mp", mp_cost=1, timing="nonbattle",
+              effect=RestrictBothPlayers(flag=PARTNER_NO_DISCARD, duration=DUR_TURN))
+
 reg.activated("Ex-002", mode="mp", mp_cost=2, timing="nonbattle", condition=HasOptions(OpponentMamodo()),
               effect=Choose(
     OpponentMamodo(), bind="slot", prompt="pick_opponent_mamodo",
@@ -425,14 +537,37 @@ reg.last_page_lock("Ex-051")
 reg.mamodo_attack("Ex-052", mp_cost=1, power=7000, damage=1, condition=SelfHasPartnerNamed("リィエン"))
 # 「このターン中に捨て札にしたカード」:對手本回合進棄牌區的卡,不分原因(使用者決定)
 reg.block_discarded_names("Ex-053")
-# 放出時選對手場上可被選擇的卡;只鎖當時的那些卡,只在這回合的戰鬥階段
-reg.on_play("Ex-054", effect=LockOpponentFieldThisBattlePhase())
+# 放出時選對手場上可被選擇的卡;只鎖當時的那些卡(之後疊上的新頂層卡不算,同 E-056),只在這回合的戰鬥階段
+reg.on_play("Ex-054", effect=LockOpponentFieldCards(bind_top=True))
 reg.mamodo_attack("Ex-055", mp_cost=1, power=6500, damage=2, condition=SelfHasPartnerNamed("ゴルドー"))
 
 # 石版魔物:「このカードが場にある→」戰術相容(被「魔物の効果を使えない」擋下時不能使用)
 reg.spell_compat("Ex-056", check=CanUseSpellsOfMamodo("マルス"))
 reg.spell_compat("Ex-057", check=CanUseSpellsOfMamodo("エシュロス"))
 reg.spell_compat("Ex-058", check=CanUseSpellCardNamed("ビライツ"))
+
+# Ex-075「術以外による攻撃」:魔物效果攻擊(含賦予的)與場上卡的攻擊
+reg.activated("Ex-075", mode="mp", mp_cost=1, timing="battle", condition=OpponentIsAttacking(non_spell=True),
+              effect=NegateAttack())
+# 「自分が合計3以上のダメージを受けて」:只算自己魔書實際受到的傷害
+reg.activated("Ex-076", mode="declare", timing="nonbattle", condition=OwnBookDamageAtLeast(3),
+              effect=DamageOpponentBook(amount=2))
+# Ex-077:疊放與 1 個行動同 M-046;《金色のたてがみ》ジャマー,對手的行動使自己的 MP 實際減少後詢問,
+# 支付 MP 1 使那個行動無效(判定範圍同 M-065;MP 以減少後判斷,atwiki 卡頁)
+reg.stack_on("Ex-077", family="ウマゴン", spell_only=True)
+reg.action_discard("Ex-077", "top")
+reg.jammer("Ex-077", mp_cost=1, on="mp_reduced")
+# 《見はり》「次の効果の両方を、この順で」:-1000 不指定特定魔物(之後放出的也算);傷害在使用時就解決(日本玩家回覆)
+WATCH = Sequence(steps=(AddPowerToOpponentSide(amount=-1000), DamageOpponentMamodoWithPowerZero()))
+reg.activated("Ex-078", mode="mp", mp_cost=1, timing="nonbattle", effect=WATCH)
+reg.activated("Ex-079", mode="mp", mp_cost=1, timing="nonbattle", effect=WATCH)
+reg.activated("Ex-080", mode="mp", mp_cost=1, timing="nonbattle", effect=WATCH)
+
+reg.activated("Ex-081", mode="mp", mp_cost=3, timing="nonbattle",
+              effect=RestrictBothPlayers(flag=NO_EVENTS, duration=DUR_TURN))
+
+# 「このターンのエンドフェイズに」:雙方的回合都適用;宣告過指令以外的戰術(之後被無效也算)
+reg.end_phase("Ex-082", when=UsedNonCommandSpellThisTurn(), effect=GainMp(amount=2), both_turns=True)
 
 # 「この効果は、自分の場にこの魔物以外の魔物がいないとき使える」:雙方都不能選(含「すべてを選ぶ」,FAQ A1 / A2)
 reg.unselectable("Ex-099", alone=True)
@@ -456,3 +591,14 @@ reg.activated("PR-008", mode="mp", mp_cost=1, timing="nonbattle", condition=HasO
 reg.end_phase("PR-011", when=OwnMpAtMost(1), effect=GainMp(amount=2))
 # 「バトルフェイズに、ダメージ以外の効果で、魔本をめくることはできない」(FAQ:舊「メインフェイズ」讀作バトルフェイズ)
 reg.block_effect_page_turn("PR-012")
+
+# 期間沒寫,依卡頁解說為這回合(Inferred);保護的魔物沒有受到傷害(S-079)也入墓
+reg.activated("PR-017", mode="mp", mp_cost=2, timing="nonbattle", condition=SelfHasPartnerNamed("シェリー"),
+              effect=ProtectorsOfSelfDiscardedThisTurn())
+
+# PR-015:W 魔物(ガッシュ・ベル＆ブラゴ)。攻擊時使用的這兩個名稱的戰術 −1,其他增減(含 P-056)算完後
+# 不低於 2(「1以下にはならない」,atwiki 卡頁;使用者 2026-11-28)
+reg.attack_spell_cost_down("PR-015", names=("ガッシュ・ベル", "ブラゴ"), amount=1, floor=2)
+
+# PR-018:ジャマー;不付費,擲幣正面才無效;「このカードが場にある→」不是對象(同 M-026)
+reg.jammer("PR-018", on="mamodo_effect", coin=True)

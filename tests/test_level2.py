@@ -584,10 +584,9 @@ def test_s031_protecting_mamodo_goes_to_discard():
     assert "M-001" in g.state.players[1].discard
 
 
-def test_s033_weakens_all_opponent_mamodo_after_damage():
+def _s033_hit():
     from gash.engine.state import MamodoSlot
-    b0 = book("M-005", "S-033")
-    g, tp = mk(b0, book("M-001"))
+    g, tp = mk(book("M-005", "S-033"), book("M-001"))
     g.state.players[0].mp = 10
     opp = g.state.players[1]
     opp.slots.append(MamodoSlot(uid=g.state.next_uid(), stack=["M-002"]))
@@ -595,10 +594,37 @@ def test_s033_weakens_all_opponent_mamodo_after_damage():
     _attack_until_damage(g)
     if g.state.pending and g.state.pending.kind == "protect":
         submit(g, {"type": "choose", "player": 1, "value": None})
-    mods = [m for m in g.state.modifiers if m.source == "S-033"]
-    assert sorted(m.target_slot for m in mods) == sorted(s.uid for s in opp.slots)
-    assert all(m.kind == "power" and m.amount == -2000 and m.owner == 0
-               and m.target_player == 1 for m in mods)
+    return g, opp
+
+
+def test_s033_weakens_all_opponent_mamodo_after_damage():
+    # 相手の魔本か魔物にダメージをあたえたとき、次のターンのエンドフェイズまで、相手の魔物すべてを選び、その魔物の魔力を-2000する
+    from gash.engine.engine import slot_power
+    g, opp = _s033_hit()
+    assert [slot_power(g, 1, s) for s in opp.slots] == [4000 - 2000, 3000 - 2000]
+
+
+def test_s033_also_weakens_later_mamodo():
+    # 「相手の魔物すべて」は特定の魔物カードを指さない:之後放出的也 -2000(日本玩家回覆的原則,使用者 2026-11-24)
+    from gash.engine.engine import slot_power
+    from gash.engine.state import MamodoSlot
+    g, opp = _s033_hit()
+    later = MamodoSlot(uid=g.state.next_uid(), stack=["M-004"])
+    opp.slots.append(later)
+    assert slot_power(g, 1, later) == 3000 - 2000
+
+
+def test_s033_skips_unselectable_mamodo():
+    # S-121:對手效果的「すべてを選ぶ」選不到バランシャ(之後放出的也是)
+    from gash.engine.effects.primitives import add_modifier
+    from gash.engine.engine import slot_power
+    from gash.engine.state import DUR_TURN, MamodoSlot
+    g, opp = _s033_hit()
+    add_modifier(g, [], kind="unselectable", source="S-121", owner=1, duration=DUR_TURN, target_player=1,
+                 data={"mamodo": "レイコム"})
+    later = MamodoSlot(uid=g.state.next_uid(), stack=["M-004"])
+    opp.slots.append(later)
+    assert slot_power(g, 1, later) == 3000
 
 
 def test_s038_full_immune_after_damage():

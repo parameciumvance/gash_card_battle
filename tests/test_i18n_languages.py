@@ -19,10 +19,10 @@ KANA_RE = re.compile(r"[぀-ヿ]")
 
 # 規則書中有、但本遊戲(第一、二彈卡池)不存在的機制,依語言的稱呼
 ABSENT = {
-    "zh-TW": ("石版狀態", "W魔物", "VS魔物", "S魔物", "H魔物", "MJ12", "巴爾肯", "飛行"),
-    "zh-CN": ("石版状态", "W魔物", "VS魔物", "S魔物", "H魔物", "MJ12", "巴尔肯", "飞行"),
-    "ja": ("石版状態", "W魔物", "VS魔物", "S魔物", "H魔物", "MJ12", "バルカン", "飛行"),
-    "en": ("stone tablet state", "petrified", "w mamodo", "vs mamodo", "s mamodo", "h mamodo", "mj12", "vulcan", "flying"),
+    "zh-TW": ("W魔物", "VS魔物", "S魔物", "H魔物", "MJ12", "巴爾肯", "飛行"),
+    "zh-CN": ("W魔物", "VS魔物", "S魔物", "H魔物", "MJ12", "巴尔肯", "飞行"),
+    "ja": ("W魔物", "VS魔物", "S魔物", "H魔物", "MJ12", "バルカン", "飛行"),
+    "en": ("petrified", "w mamodo", "vs mamodo", "s mamodo", "h mamodo", "mj12", "vulcan", "flying"),
 }
 # 「攻(A)」「防(D)」的兩種意思:攻防用的戰術(攻擊 / 防禦時)與事件卡、非戰鬥戰術(回合玩家)
 ICON_TERMS = {
@@ -42,6 +42,12 @@ def cards_json():
 
 
 def card_texts(lang):
+    """卡片文字檔的卡片項目(略過 `_comment`、`_names` 等底線開頭的保留鍵)。"""
+    data = json.loads((DATA / f"cards.{lang}.json").read_text(encoding="utf-8"))
+    return {k: v for k, v in data.items() if not k.startswith("_")}
+
+
+def card_text_file(lang):
     return json.loads((DATA / f"cards.{lang}.json").read_text(encoding="utf-8"))
 
 
@@ -111,7 +117,18 @@ def test_rules_no_absent_mechanics(lang):
         assert [w for w in ABSENT[lang] if w in text] == []
 
 
-# 石版魔物(battle-ui「規則頁的內容範圍」;season4-stone-tablets):卡片種類段落說明,石版狀態仍不寫
+# 石版魔物(battle-ui「規則頁的內容範圍」;season4-stone-tablets):卡片種類段落說明;
+# 石版狀態在「傷害、負傷與保護」段落說明(stone-tablet-state)
+STONE_STATE = {"zh-TW": "石版狀態", "zh-CN": "石版状态", "ja": "石版状態", "en": "Stone Tablet state"}
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_rules_damage_section_explains_stone_state(lang):
+    rules = load(f"rules.{lang}.json")
+    damage = json.dumps(next(s for s in rules["sections"] if s["id"] == "damage"), ensure_ascii=False)
+    assert STONE_STATE[lang] in damage
+
+
 STONE_TABLET = {"zh-TW": "石版魔物", "zh-CN": "石版魔物", "ja": "石版魔物", "en": "Stone Tablet MAMODO"}
 
 
@@ -199,7 +216,51 @@ def test_card_text_name_ja_matches_csv(lang):
 
 
 def test_ja_card_texts_are_generated():
-    assert card_texts("ja") == build_ja(load_csv())
+    assert card_text_file("ja") == build_ja(load_csv())
+
+
+# ---------------------------------------------------------------- 風味文與身分行的名字(card-flavor-identity)
+
+def test_ja_flavor_examples():
+    ja = card_texts("ja")
+    assert ja["M-001"]["flavor"] == [{"text": "イギリスの森の中で倒れているところを、清麿の父に助けられた。"}]
+    assert [line.get("src") for line in ja["Ex-077"]["flavor"]] == ["tbb", "file-1"]
+    assert not ja["Ex-077"]["flavor"][0]["text"].startswith("(")
+    assert ja["Ex-020"]["flavor"][1] == {"text": "ちっとも反省しねぇ!!! もう許さねぇ!!!"}      # 空括號去掉
+    assert [line.get("src") for line in ja["E-024"]["flavor"]] == [None, "level-s"]
+    assert [line.get("src") for line in ja["P-052"]["flavor"]] == [None, None]
+    assert [line.get("src") for line in ja["PR-014"]["flavor"]] == ["ps2", "gc"]
+    assert ja["E-029"]["flavor"][0]["text"].startswith('"オレの友達"')
+    assert ja["Ex-013"]["flavor"] == []                                          # 沒有風味文
+
+
+def test_flavor_unknown_mark_raises():
+    from tools.build_card_texts import parse_flavor
+    with pytest.raises(ValueError, match="X-001"):
+        parse_flavor({"number": "X-001", "flavor_ja": "(ポスター)テスト"})
+
+
+@pytest.mark.parametrize("lang", ("en", "zh-TW", "zh-CN"))
+def test_flavor_lines_match_ja(lang):
+    ja, texts = card_texts("ja"), card_texts(lang)
+    shape = lambda t: [line.get("src") for line in t.get("flavor", [])]   # noqa: E731
+    assert [n for n in ja if shape(texts[n]) != shape(ja[n])] == []
+    assert [n for n in ja if any(not line.get("text") for line in texts[n].get("flavor", []))] == []
+    if lang == "en":                                                           # 英文已翻譯,沒有假名
+        assert [n for n in ja if any(KANA_RE.search(line["text"]) for line in texts[n]["flavor"])] == []
+
+
+@pytest.mark.parametrize("lang", ("en", "zh-TW", "zh-CN"))
+def test_identity_names_translated(lang):
+    # 身分行的名字:有同名卡就用卡名,沒有的(只出現在魔物卡上的搭檔)要在 _names
+    texts, names = card_texts(lang), card_text_file(lang).get("_names", {})
+    strip = lambda n: re.sub(r"\s*[（(][^（()）]*[）)]\s*$", "", n)   # noqa: E731  家族名:去掉括號註記
+    by_ja = {t["name_ja"] for t in texts.values()} | {strip(t["name_ja"]) for t in texts.values()}
+    needed = {p for c in cards_json().values() for p in c.get("partners", [])}
+    needed |= {c["related_mamodo"] for c in cards_json().values() if c["type"] in ("spell", "partner")
+               and c["related_mamodo"] != "コマンド"}
+    assert sorted(n for n in needed if n not in by_ja and n not in names) == []
+    assert sorted(set(names) & by_ja) == []                                    # 有卡的名字不重複登記
 
 
 # ---------------------------------------------------------------- 簡體中文(由繁中產生)
@@ -215,14 +276,13 @@ def test_zh_cn_files_are_generated_from_zh_tw():
 def test_zh_cn_converts_script_and_keeps_names():
     zh_tw, zh_cn = card_texts("zh-TW"), card_texts("zh-CN")
     assert zh_cn["M-001"]["name"] == "贾修・贝尔"                     # 譯名只轉字形
-    assert {n: t["name_ja"] for n, t in zh_cn.items() if isinstance(t, dict)} == \
-        {n: t["name_ja"] for n, t in zh_tw.items() if isinstance(t, dict)}   # 日文原名不轉換
+    assert {n: t["name_ja"] for n, t in zh_cn.items()} == {n: t["name_ja"] for n, t in zh_tw.items()}   # 日文原名不轉換
     assert load("zh-CN.json")["app.title"] == load("zh-TW.json")["app.title"]
     assert load("zh-CN.json")["ui.landing.npc"] == "NPC 对战"
 
 
 def test_zh_cn_terms():
-    effects = "".join(t["effect"] for t in card_texts("zh-CN").values() if isinstance(t, dict))
+    effects = "".join(t["effect"] for t in card_texts("zh-CN").values())
     assert "【宣告使用→】" in effects and "声明" not in effects        # 遊戲術語保留
     rules = (I18N / "rules.zh-CN.json").read_text(encoding="utf-8")
     assert "进阶规则" in rules and "高端" not in rules

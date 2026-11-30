@@ -2,11 +2,17 @@
 
 from ...cards import EVENT
 from ...state import (
+    DUR_GAME, MAMODO_EFFECTS_LOCKED, NO_PARTNER_ATTACH,
     DUR_TURN, DUR_UNTIL_END_NEXT_TURN, DUR_UNTIL_END_OWN_NEXT_TURN, EFFECTS_LOCKED, NO_ATTACK, NO_EFFECTS_AND_SPELLS, NO_MAMODO_EFFECTS, NO_PARTNER_EFFECTS,
     NO_SPELLS,
 )
 from .. import registry as reg
 from ..tree import (
+    AnyInjuredMamodo, DeployMamodoFromDiscard, DiscardUpperCards, GainMpPerTalliedHeads, GiveMpThenScheduleReturn,
+    GuardChosenPartnerThisGame, HealAllMamodoBothSides, LockOpponentFieldCards, MamodoDiscardedThisTurn, NoTailsYet,
+    OpponentMamodoWithoutPartner, OpponentStackedMamodo, OwnMpAmounts, ReduceOwnThenOpponentMp, RepeatWhile,
+    ReturnSlotToBook, SetPowerZeroThisTurn, SwappableOwnMamodo, TallyCoin, TalliedHeadsAtLeast, own_three_stone_tablets,
+    OpponentStoneTabletMamodo, OwnPetrifiedMamodo, PetrifyChosenOpponentMamodo, UnpetrifyAllOwnMamodo, by_choice, deploy_any_number,
     GainMpPerCount, OpponentMamodoWithDiscardCostEffect, OwnDiscardMamodoCards, ScheduleEndPhaseMpHalfBattleLoss,
     DiscardChosenOpponentMamodo,
     DiscardChosenOpponentFieldCard, OpponentFieldCards,
@@ -23,8 +29,8 @@ from ..tree import (
     DiscardFromOpponentBook, DiscardFromOpponentBookPayCost, DiscardOtherPartners, EffectOptions, GainMp, GainMpPerHeads,
     GainMpReducedByOpponent, HasOptions, HeadsAtLeast, HeadsCount, HealAllOwnMamodo, HealSlot,
     LockChosenOpponentMamodo, ModifyNamedSpellsThisTurn, NextStartPhase, OpponentBookCards, OpponentBookPagesAround, OpponentMamodo,
-    OpponentPartneredMamodo, OrSkip, OwnEmptyBookPages, OwnHasPartner, OwnInjuredMamodo, OwnMamodo,
-    OwnMamodoAndPartnerCount, OwnPartneredMamodo, PartnerDiscardedThisTurn, PeekOpponentOpenPages, PlayablePartnerInDiscard,
+    OpponentPartneredMamodo, OrSkip, OwnDiscardAllowed, OwnEmptyBookPages, OwnHasPartner, OwnInjuredMamodo, OwnMamodo,
+    OwnMamodoAndPartnerCount, OwnPartneredMamodo, PartnerDiscardedThisTurn, PeekOpponentOpenPages, PlayablePartnerInDiscard, SlotsForDiscardPartner,
     PlayMamodoFromBook, ProtectAnyway, RaiseEventLimitThisTurn, ReduceOpponentMp, ReduceOpponentMpUnlessReducedLastTurn,
     ReduceOwnMp, Ref,
     RemovePowerUps, RemoveRestrictions, RestrictBothPlayers, RestrictOpponent, RestrictOthersThanChosen, RestrictSelf,
@@ -89,7 +95,11 @@ reg.event("E-011", when=HasOptions(PlayablePartnerInDiscard()), effect=CoinWithP
     count=1, on=HeadsAtLeast(1), cost=2, prompt="paid_reflip",
     then=Choose(
         PlayablePartnerInDiscard(), bind="choice", prompt="pick_partner_in_discard",
-        then=AttachPartnerFromDiscard(spec=PlayablePartnerInDiscard()),
+        # 可裝的魔物有多隻時由使用者選(使用者 2026-11-28;原本自動裝在第一隻)
+        then=Choose(
+            SlotsForDiscardPartner(), bind="slot", prompt="pick_mamodo_for_partner",
+            then=AttachPartnerFromDiscard(spec=PlayablePartnerInDiscard(), slot=Ref("slot")),
+        ),
     ),
 ))
 
@@ -138,8 +148,8 @@ reg.event("E-017", effect=Sequence(steps=(
 reg.event("E-018", effect=ReduceOpponentMpUnlessReducedLastTurn(amount=4))
 
 # P-048 作用時沒有可選的魔物(不能棄掉自己場上的魔物)
-reg.event("E-019", when=HasOptions(OwnMamodo(discard=True)), effect=Choose(
-    OwnMamodo(discard=True), bind="slot", prompt="pick_own_mamodo",
+reg.event("E-019", when=HasOptions(OwnMamodo(discard=True, keep_field=True)), effect=Choose(
+    OwnMamodo(discard=True, keep_field=True), bind="slot", prompt="pick_own_mamodo",
     then=DiscardChosenMamodo(),
 ))
 
@@ -190,7 +200,11 @@ reg.event("E-022", when=has_partner_discarded_this_turn, effect=Coin(
     count=1, on=HeadsAtLeast(1),
     then=Choose(
         PartnerDiscardedThisTurn(), bind="choice", prompt="pick_partner_in_discard",
-        then=AttachPartnerFromDiscard(),
+        # 可裝的魔物有多隻時由使用者選(比照 E-011,使用者 2026-11-28)
+        then=Choose(
+            SlotsForDiscardPartner(), bind="slot", prompt="pick_mamodo_for_partner",
+            then=AttachPartnerFromDiscard(slot=Ref("slot")),
+        ),
     ),
 ))
 
@@ -294,8 +308,9 @@ reg.event("E-039", effect=Sequence(steps=(
 reg.event("E-040", when=has_two_or_more_mamodo, effect=HealAllOwnMamodo())
 reg.event("E-041", when=dealt_damage_this_turn, effect=ScheduleEndPhaseTurnOpponent(leaves=1))
 
-# 自己先選自己留下的 1 隻,對手再選對手留下的 1 隻(只有 1 隻時自動);使用時選定,結束階段棄掉
-reg.event("E-042", effect=Sequence(steps=(
+# 自己先選自己留下的 1 隻,對手再選對手留下的 1 隻(只有 1 隻時自動);使用時選定,結束階段棄掉。
+# 自己有 2 隻以上(會選到自己的魔物)時 P-048 作用中整張不能用(使用者 2026-11-29)
+reg.event("E-042", when=OwnDiscardAllowed(min_own=2), effect=Sequence(steps=(
     Choose(OwnMamodo(), bind="keep", prompt="pick_mamodo_to_keep"),
     AsOpponent(then=Choose(OwnMamodo(), bind="keep_opponent", prompt="pick_mamodo_to_keep")),
     ScheduleEndPhaseDiscardExceptKept(),
@@ -433,7 +448,8 @@ reg.event("E-054", when=HasOptions(OpponentMamodoWithDiscardCostEffect()), effec
     then=DiscardChosenOpponentMamodo(),
 ))
 
-# Ex-021「次の効果の両方を使う」:+5000 與結束階段棄掉同一隻;兩個 ● 各自獨立(Ex-070 只取除 +5000)
+# Ex-021「次の効果の両方を使う」:+5000 與結束階段棄掉同一隻;兩個 ● 各自獨立(Ex-070 只取除 +5000)。
+# P-048 作用中不能用(在使用時判斷,使用者 2026-11-29)
 # 兩個 ● 各有條件:條件成立且選得到對手對應魔物的才能選;一般保護流程(比照 Ex-024)
 reg.event("Ex-000", when=HasOptions(EffectOptions((
     ("stone", "damage_opponent_stone_tablet", OpponentMamodoByStone(stone=True)),
@@ -452,8 +468,62 @@ reg.event("Ex-000", when=HasOptions(EffectOptions((
     ),
 ))
 
-reg.event("Ex-021", when=has_own_mamodo, effect=Choose(
-    OwnMamodo(), bind="slot", prompt="pick_own_mamodo",
+# E-055「このゲーム中」:綁在選定的魔物,牠離場就結束;所有裝搭檔的路徑都檢查(engine.partner_attach_blocked)
+reg.event("E-055", when=HasOptions(OpponentMamodoWithoutPartner()), effect=Choose(
+    OpponentMamodoWithoutPartner(), bind="choice", prompt="pick_opponent_mamodo",
+    then=LockChosenOpponentMamodo(flag=NO_PARTNER_ATTACH, duration=DUR_GAME),
+))
+
+# 比照 Ex-054,但為「このターン中」;魔物的封鎖綁在選定時的頂層卡,之後放出 / 裝上 / 疊上的卡不擋
+reg.event("E-056", effect=LockOpponentFieldCards(battle_phase_only=False, bind_top=True))
+
+# 「重なった」不含搭檔(搭檔留著);上層由上而下逐張分離,之後那隻魔物本回合不能用「魔物の効果」
+reg.event("E-057", when=HasOptions(OpponentStackedMamodo()), effect=Choose(
+    OpponentStackedMamodo(), bind="choice", prompt="pick_opponent_mamodo",
+    then=Sequence(steps=(
+        DiscardUpperCards(),
+        LockChosenOpponentMamodo(flag=MAMODO_EFFECTS_LOCKED),
+    )),
+))
+
+# 每一擲都經過擲硬幣子階段;正面 5 次以上翻自己魔書(「自分の魔本をめくる」效果)
+reg.event("E-058", effect=Sequence(steps=(
+    RepeatWhile(cond=NoTailsYet(), body=Coin(count=1, on=Always(), then=TallyCoin())),
+    When(
+        TalliedHeadsAtLeast(5),
+        then=TurnPagesForward(leaves=1, target="self"),
+        otherwise=GainMpPerTalliedHeads(per_head=2),
+    ),
+)))
+
+# 「そうしたなら」:自己 MP 實際減 1 且對手 MP 實際增 1;結束階段「へらした数だけ自分のMPを3ふやす」讀成 +3
+reg.event("E-059", effect=GiveMpThenScheduleReturn(give=1, take=3, leaves=1))
+
+# 「片方または両方を、好きな順で使う」(比照 E-021):●魔本の好きなページから石版魔物を何枚でも場に出す
+# ●自分の「石版状態」の魔物すべてを「健康状態」にする(不限石版魔物)
+E060_EFFECTS = (("deploy", "deploy_stone_tablets", DeployableMamodoInOwnBook(stone_tablet=True)),
+                ("recover", "recover_petrified", OwnPetrifiedMamodo()))
+
+
+reg.event("E-060", when=HasOptions(EffectOptions(E060_EFFECTS)), effect=Sequence(steps=(
+    Choose(
+        EffectOptions(E060_EFFECTS), bind="first", prompt="pick_effect",
+        then=by_choice("first", (
+            ("deploy", deploy_any_number(DeployableMamodoInOwnBook(stone_tablet=True), bind="first_page")),
+            ("recover", UnpetrifyAllOwnMamodo()),
+        )),
+    ),
+    Choose(
+        EffectOptions(E060_EFFECTS, after="first"), bind="second", prompt="pick_effect",
+        then=by_choice("second", (
+            ("deploy", deploy_any_number(DeployableMamodoInOwnBook(stone_tablet=True), bind="second_page")),
+            ("recover", UnpetrifyAllOwnMamodo()),
+        )),
+    ),
+)))
+
+reg.event("Ex-021", when=All(OwnDiscardAllowed(), HasOptions(OwnMamodo(keep_field=True))), effect=Choose(
+    OwnMamodo(keep_field=True), bind="slot", prompt="pick_own_mamodo",
     then=SeparateEffects(steps=(
         AddPower(amount=5000, duration=DUR_TURN, target=Ref("slot")),
         ScheduleEndPhaseDiscardSlot(target=Ref("slot")),
@@ -549,6 +619,39 @@ reg.event("Ex-074", when=HasOptions(OpponentFieldCards(card_type="mj12")), effec
     then=DiscardChosenOpponentFieldCard(),
 ))
 
+# 「両方を、好きな順で」:使用者選順序(防範未來有差異的情況);沒有負傷魔物時省略回復(同 PR-005)
+reg.event("Ex-093", effect=UseAllInChosenOrder(entries=(
+    ("heal", "heal_all_injured_both", AnyInjuredMamodo(), HealAllMamodoBothSides()),
+    ("mp", "both_mp_plus_2", None, Sequence(steps=(GainMp(amount=2), GainMp(amount=2, target="opponent")))),
+)))
+
+# 放出規則同 E-012;M-085、Ex-053 照常
+reg.event("Ex-094", when=MamodoDiscardedThisTurn(), effect=Choose(
+    MamodoDiscardedThisTurn(), bind="card", prompt="pick_card_in_own_discard",
+    then=DeployMamodoFromDiscard(),
+))
+
+# 「石版魔物」是卡片類別,石版状態的不算;沒有可選的對手魔物時不能使用
+reg.event("Ex-095", when=All(own_three_stone_tablets, opponent_has_mamodo), effect=Choose(
+    OpponentMamodo(), bind="choice", prompt="pick_opponent_mamodo",
+    then=SetPowerZeroThisTurn(),
+))
+
+# Ex-096:干擾圖示的事件卡;對手的行動使自己場上的卡因傷害以外的原因被棄掉後,從可使用的頁提供(費用 0、計入事件卡張數)。
+# 1 張時整個行動無效;2 張以上時選 1 張留下、其餘棄掉(engine「事件卡的干擾」;使用者 2026-11-29)
+reg.jammer("Ex-096", on="field_discard", per_turn=None)
+
+reg.event("Ex-097", when=HasOptions(OpponentStoneTabletMamodo()), effect=Choose(
+    OpponentStoneTabletMamodo(), bind="choice", prompt="pick_opponent_mamodo",
+    then=PetrifyChosenOpponentMamodo(),
+))
+
+# 「好きなだけ」:0〜自己 MP;0 時沒有效果
+reg.event("Ex-098", effect=Choose(
+    OwnMpAmounts(), bind="amount", prompt="pick_mp_amount", auto_single=False,
+    then=ReduceOwnThenOpponentMp(),
+))
+
 reg.event("Ex-100", effect=Coin(
     count=2, on=HeadsAtLeast(2),
     then=GainMp(amount=5),
@@ -599,3 +702,17 @@ reg.event("PR-013", effect=AsOpponent(then=Sequence(steps=(
         otherwise=AwaitBookReviewEnd(),
     ),
 ))))
+
+# PR-014:綁那張搭檔,離場就結束;事件的效果,不受「パートナーの効果を使えない」影響
+reg.event("PR-014", when=HasOptions(OwnPartneredMamodo()), effect=Choose(
+    OwnPartneredMamodo(), bind="slot", prompt="pick_own_partner",
+    then=GuardChosenPartnerThisGame(),
+))
+
+# PR-016「次の効果の両方を、この順で」:整疊放回空頁(搭檔棄掉)後,從魔書放出 1 隻;放回的不能再放出(Inferred);
+# 場上只有 1 隻時,魔書中要有可放出的其他魔物才能選牠(不能自己讓場上變成 0 體)
+reg.event("PR-016", when=SwappableOwnMamodo(), effect=Sequence(steps=(
+    Choose(SwappableOwnMamodo(), bind="slot", prompt="pick_own_mamodo", then=ReturnSlotToBook()),
+    Choose(DeployableMamodoInOwnBook(exclude="returned_pages"), bind="page", prompt="pick_mamodo_in_own_book",
+           then=DeployMamodoFromBook()),
+)))

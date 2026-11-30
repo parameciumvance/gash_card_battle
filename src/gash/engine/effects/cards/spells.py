@@ -6,10 +6,14 @@ from ...state import (
 )
 from .. import registry as reg
 from ..tree import (
+    AnyAttack, ScheduleOnOpponentAttack, SlotsForDiscardPartner,
+    AttackIsMamodoEffect, CounterDamageAttackingMamodo,
+    PetrifyRememberedOpponentMamodo, DamageByAttackTotalTiers, NamedSpellsCostZeroThisTurn, NegateOpponentAttacksUpTo,
+    Recall, ReduceOwnMp, ZeroOpponentAttrSpellPowerInBattle,
     GuardBookAndNamedMamodo, LockOpponentMamodoPerHeads, OpponentMamodoCount, OpponentUsedAttrLastTurn,
     RestrictOwnNamedSpells, ScheduleAnyPageUse, ScheduleAttackSpellBoost, opponent_has_mamodo,
     AddSpellPowerPerHeads, AddSpellSelfBonus, CounterBookDamage, EndBattleWithoutCounter, TurnPagesForward, AddAttackSelfBonus, AddDefenseSelfBonus, AddPowerToAllOpponentMamodo,
-    AdjustDefenseDamage, All, Always, AttachPartnerFromDiscard, AnyOf, AttackBookDamage, BattleRemembered, Bound, CanStackFromBook, Choose,
+    AdjustDefenseDamage, All, Always, AttachPartnerFromDiscard, AnyOf, AttackBookDamage, BattleRemembered, Bound, CanStackFromBook, CanStackFromBookNamed, Choose,
     Coin, DamageBonusIfAttackTotalAtLeast, DamageOpponentBookOutsideBattle, DamageOpponentBookAndAllMamodo, DisableProtection,
     DiscardChosenPartner, DiscardFromOpponentBook, DiscardOwnMamodoByNumber, EffectOptions,
     FinishAttackWithoutDamage, GainMpPerDamage, GrantFullImmune, GrantGuardImmune, HasOptions,
@@ -17,7 +21,7 @@ from ..tree import (
     LockChosenOpponentMamodo, MakeAttackUndefendable, MakeNextAttackUndefendable,
     MarkInjuredMamodoDiscarded, NegateAttack, NextStartPhase, AttackNotNegated,
     OpponentMamodo, OpponentOpenPageCards, OpponentOpenPagesLackSpell, OpponentPartneredMamodo,
-    OrSkip, OwnBookCopiesOf, PlayablePartnerInDiscard, ScheduleNextBattleStandby, OwnFieldHas, OwnInjuredMamodo, PeekOpponentOpenPages,
+    OrSkip, OwnBookCopiesNamed, OwnBookCopiesOf, PlayablePartnerInDiscard, ScheduleNextBattleStandby, OwnFieldHas, OwnInjuredMamodo, PeekOpponentOpenPages,
     PlayMamodoFromBook, ReduceOpponentMp, Ref, RememberInBattle, RememberOpponentMamodo,
     RestrictBothPlayers, RestrictOpponent, RobnosTransformMode, ScheduleAfterBattleAttrPower,
     ScheduleAfterBattleRestriction, ScheduleInjureInsteadNextWin, ScheduleSpellReuse, Sequence,
@@ -28,6 +32,8 @@ from ..tree import (
     RestrictInBattle, ReturnableOwnMamodo, ReturnSlotToBook, StealOpponentMp, UserPowerExceedsOpponentsBy,
     DeployableMamodoInOwnBook, DeployMamodoFromBook, FamilyNoDamage, FamilyUnselectable, GrantFamilyFighting,
     LockUserSlot, ScheduleSpellFromNextSpreads,
+    AddToBattleList, DiscardPicksRemain, DiscardRememberedOpponentCards, GrantFamilyAttack, OpponentNonMamodoCards,
+    PartnerCardsInOpponentDiscard, ProtectAnyway, ProtectionCostsMp, RepeatWhile, UnhandledOpponentMamodo,
 )
 
 # S-022 セウシル / S-024 マ・セシルド / S-028 伏せろ!:防禦獲勝時將攻擊無效 = 防方獲勝本就使攻方
@@ -360,9 +366,10 @@ reg.spell_rider("S-084", on_declare=When(
     ),
 ))
 
-# 魔書中選得到 M-046、且場上有它的疊放對象(ウマゴン)才能使用(比照 S-048)
-reg.spell_nonbattle("S-086", when=CanStackFromBook("M-046"), effect=Choose(
-    OwnBookCopiesOf("M-046"), bind="page", prompt="pick_mamodo_in_own_book",
+# 「『ウマゴン(シュドルク形態)』1枚を選び」依卡名(M-046、Ex-077),由使用者選;
+# 魔書中有可疊放到場上ウマゴン的才能使用(比照 S-048)
+reg.spell_nonbattle("S-086", when=CanStackFromBookNamed("ウマゴン（シュドルク形態）"), effect=Choose(
+    OwnBookCopiesNamed("ウマゴン（シュドルク形態）"), bind="page", prompt="pick_mamodo_in_own_book",
     then=StackFromBookOnto(),
 ))
 
@@ -385,7 +392,11 @@ reg.spell_nonbattle("S-090", when=HasOptions(PlayablePartnerInDiscard()), effect
     count=1, on=HeadsAtLeast(1),
     then=Choose(
         PlayablePartnerInDiscard(), bind="choice", prompt="pick_partner_in_discard",
-        then=AttachPartnerFromDiscard(spec=PlayablePartnerInDiscard(), until_turn_end=True),
+        # 可裝的魔物有多隻時由使用者選(比照 E-011,使用者 2026-11-28)
+        then=Choose(
+            SlotsForDiscardPartner(), bind="slot", prompt="pick_mamodo_for_partner",
+            then=AttachPartnerFromDiscard(spec=PlayablePartnerInDiscard(), until_turn_end=True, slot=Ref("slot")),
+        ),
     ),
 ))
 
@@ -520,7 +531,7 @@ reg.spell_rider("S-112", on_protected=TurnPagesForward(leaves=1, target="opponen
 reg.spell_nonbattle("S-113", effect=GrantFamilyFighting(family="ガッシュ・ベル", power=10000, damage=1,
                                                          duration=DUR_UNTIL_END_OWN_NEXT_TURN))
 
-# 「次の効果の両方を、この順で使う」:攻擊宣告時擲幣、正面時選對手 1 隻魔物;獲勝時魔書傷害 + 選定魔物的傷害
+# 「次の効果の両方を、この順で使う」:攻擊宣告時擲幣、正面時選對手 1 隻魔物;獲勝時先結算魔書傷害,再處理選定魔物的傷害
 # (魔物傷害不以魔書受到傷害為條件;S-057 只改變魔書傷害)
 reg.spell_rider("S-115", on_declare=Sequence(steps=(
     RememberInBattle(key="declared_targets", value=()),
@@ -531,7 +542,7 @@ reg.spell_rider("S-115", on_declare=Sequence(steps=(
             then=RememberDeclaredTarget(ref=Ref("slot")),
         ),
     ),
-)), on_win=DamageOpponentBookAndAllMamodo(), on_win_owns_damage=True)
+)), on_win=DamageOpponentBookAndAllMamodo(book_first=True), on_win_owns_damage=True)
 
 reg.spell_rider("S-116", on_win=RestrictOpponent(flag=NO_EFFECTS_AND_SPELLS, duration=DUR_UNTIL_END_NEXT_TURN))
 
@@ -627,7 +638,7 @@ reg.spell_rider("S-134", on_declare=When(
     ),
 ), fixed_total={"attack": 7000, "defense": 7000})
 
-# 比照 S-086:「自分の魔本の好きなページから」重疊在(非疊放型的)ウマゴン上
+# 比照 S-086:「自分の魔本の好きなページから」重疊在ウマゴン上(頂層是其他型態也可以)
 reg.spell_nonbattle("S-135", when=CanStackFromBook("M-074"), effect=Choose(
     OwnBookCopiesOf("M-074"), bind="page", prompt="pick_mamodo_in_own_book",
     then=StackFromBookOnto(),
@@ -692,6 +703,215 @@ reg.spell_rider("S-146", declare_condition=UserPowerExceedsOpponentsBy(gap=5000)
     FinishAttackWithoutDamage(),
 )), on_win_owns_damage=True)
 
+# 相手の魔物1体を選び、「石版状態」にする:任何魔物;宣告時選對象,攻擊獲勝時生效(戰鬥戰術的預設),沒有魔書傷害
+# ---------------------------------------------------------------- 第 5 賽季(第 1 批,season5-spells-basic)
+# 香草戰術:S-151 S-156 S-161 S-178 Ex-087〜Ex-091;S-147 為防禦獲勝時無效(資料驅動)。
+
+reg.spell_rider("S-148", on_damage=RestrictOpponent(flag=NO_SPELLS, duration=DUR_UNTIL_END_NEXT_TURN))
+
+# 【カウンター】魔力勝負で勝ったとき、相手のMPを2へらす:取代反擊傷害
+reg.spell_rider("S-149", counter=True, on_counter=Sequence(steps=(
+    ReduceOpponentMp(amount=2),
+    EndBattleWithoutCounter(),
+)))
+
+# 正面 1 次:魔力 +2000;正面 2 次:魔力 +2000、傷害 +1(不累加)
+reg.spell_rider("S-150", on_declare=Coin(
+    count=2, on=HeadsAtLeast(1),
+    then=Sequence(steps=(
+        AddSpellSelfBonus(amount=2000),
+        When(
+            HeadsAtLeast(2),
+            then=IncreaseThisSpellDamage(amount=1),
+        ),
+    )),
+))
+
+reg.spell_rider("S-152", extra_cost=(1, 3, 2000, 0))
+
+# 攻擊成功時(同 S-019)排定:次のターン中に、相手が攻撃するとき、相手はコインを投げる(擲幣者是對手);
+# ウラなら、相手の攻撃は無効になり(費用不退)、相手の魔本を2枚めくる。每次攻擊都擲(使用者 2026-11-28)
+reg.spell_rider("S-153", on_win=ScheduleOnOpponentAttack(), no_book_damage=True)
+reg.on_attack("S-153", when=AnyAttack(), effect=Coin(
+    count=1, flipper="opponent",
+    otherwise=Sequence(steps=(NegateAttack(), TurnPagesForward(leaves=2, target="opponent"))),
+))
+
+# AD:魔力在防禦也有意義,攻防都擲
+reg.spell_rider("S-154", on_declare=Coin(
+    count=2, on=HeadsAtLeast(2),
+    then=Sequence(steps=(
+        AddSpellSelfBonus(amount=2000),
+        IncreaseThisSpellDamage(amount=2),
+    )),
+))
+
+# 「『かばうことができない』ときにも、自分の魔本や自分の『コルル』へのダメージを、自分の場の他の魔物で『かばう』」:
+# 這場戰鬥中、「効果の使用」的最後起(勝敗にかかわらず);保護者限コルル以外的自己魔物
+reg.spell_rider("S-155", on_effects_end=ProtectAnyway(duration=DUR_BATTLE, family="コルル"))
+
+# 【カウンター】「相手が『魔物の効果』で攻撃していれば、相手が攻撃で使った魔物にダメージ」:取代魔書的反擊傷害;
+# 戰術或場上卡(MJ-007)的攻擊時沒有反擊傷害。傷害照一般流程,可以被保護
+reg.spell_rider("S-157", counter=True, on_counter=When(
+    AttackIsMamodoEffect(),
+    then=CounterDamageAttackingMamodo(),
+    otherwise=EndBattleWithoutCounter(),
+))
+
+reg.spell_rider("S-158", on_declare=When(
+    SideIs("attack"),
+    then=Coin(
+        count=1, on=HeadsAtLeast(1),
+        then=MakeAttackUndefendable(),
+    ),
+))
+
+reg.spell_rider("S-159", on_damage=NamedSpellsCostZeroThisTurn(names=("ゴウ・レドルク", "ガル・レドルク")))
+
+reg.spell_rider("S-160", on_declare=Coin(
+    count=3, on=Always(),
+    then=Sequence(steps=(
+        AddSpellPowerPerHeads(per_head=3000),
+        IncreaseThisSpellDamagePerHeads(per_head=1),
+    )),
+))
+
+reg.spell_rider("S-162", on_win=Sequence(steps=(
+    PeekOpponentOpenPages(),
+    When(
+        OpponentOpenPagesLackSpell(),
+        then=IncreaseThisSpellDamage(amount=2),
+    ),
+)))
+
+reg.spell_rider("S-163", on_declare=When(
+    SideIs("defense"),
+    then=AddDefenseSelfBonus(amount=2000),
+))
+
+# 宣告防禦時擲 2 次;於「効果の使用」的最後:至少 1 次正面使攻擊無效,2 次反面自己 MP -1(防禦被無效時都不生效)
+reg.spell_rider("S-164", on_declare=When(
+    SideIs("defense"),
+    then=Coin(
+        count=2, on=HeadsAtLeast(1),
+        then=RememberInBattle(key="defense_coin_heads"),
+        otherwise=RememberInBattle(key="defense_two_tails"),
+    ),
+), on_effects_end=Sequence(steps=(
+    When(
+        BattleRemembered(key="defense_coin_heads"),
+        then=NegateAttack(),
+    ),
+    When(
+        BattleRemembered(key="defense_two_tails"),
+        then=ReduceOwnMp(amount=1),
+    ),
+)))
+
+# 「次の自分のターンのエンドフェイズまで、自分の『キッド』は、以下の『魔物の効果』を持つ」:攻擊專用,比照 S-113
+reg.spell_nonbattle("S-165", effect=GrantFamilyAttack(family="キッド", power=6000, damage=2,
+                                                      duration=DUR_UNTIL_END_OWN_NEXT_TURN))
+
+# 「相手の魔物1体を選ぶ。コインを投げてオモテなら、その魔物にダメージ。これを相手の魔物すべてについておこなう」:
+# 攻擊宣告時由攻擊方逐隻選、各擲 1 次;選不到對手魔物時不能宣告
+reg.spell_rider("S-166", on_declare=Sequence(steps=(
+    RememberInBattle(key="declared_targets", value=()),
+    RepeatWhile(
+        cond=HasOptions(UnhandledOpponentMamodo()),
+        body=Choose(
+            UnhandledOpponentMamodo(), bind="slot", prompt="pick_opponent_mamodo",
+            then=Sequence(steps=(
+                AddToBattleList(key="handled_targets"),
+                Coin(
+                    count=1, on=HeadsAtLeast(1),
+                    then=AddToBattleList(key="declared_targets"),
+                ),
+            )),
+        ),
+    ),
+)), on_win=DamageOpponentBookAndAllMamodo(), on_win_owns_damage=True, targets_opponent_mamodo=True)
+
+# 「コインを3回投げる。オモテの数×1枚まで、相手の魔物以外のカードを選び、捨て札にする」:擲幣後才選(卡頁),可少選
+reg.spell_rider("S-167", on_declare=Coin(
+    count=3, on=Always(),
+    then=RepeatWhile(
+        cond=DiscardPicksRemain(),
+        body=Choose(
+            OrSkip(OpponentNonMamodoCards()), bind="pick", prompt="pick_opponent_non_mamodo_card",
+            then=AddToBattleList(key="discard_targets", ref=Ref("pick")),
+        ),
+    ),
+), on_win=DiscardRememberedOpponentCards(), no_book_damage=True)
+
+# 「次の効果の両方を、この順で使う。●相手の魔本にダメージ。●(S-166 と同じ)」:宣告時逐隻擲幣,
+# 獲勝時先結算魔書傷害,再結算魔物傷害
+reg.spell_rider("S-168", on_declare=Sequence(steps=(
+    RememberInBattle(key="declared_targets", value=()),
+    RepeatWhile(
+        cond=HasOptions(UnhandledOpponentMamodo()),
+        body=Choose(
+            UnhandledOpponentMamodo(), bind="slot", prompt="pick_opponent_mamodo",
+            then=Sequence(steps=(
+                AddToBattleList(key="handled_targets"),
+                Coin(
+                    count=1, on=HeadsAtLeast(1),
+                    then=AddToBattleList(key="declared_targets"),
+                ),
+            )),
+        ),
+    ),
+)), on_win=DamageOpponentBookAndAllMamodo(book_first=True), on_win_owns_damage=True)
+
+reg.spell_rider("S-169", on_declare=ZeroOpponentAttrSpellPowerInBattle(attr="雷"))
+
+reg.spell_rider("S-170", on_declare=Sequence(steps=(
+    RestrictInBattle(flag=NO_PARTNER_EFFECTS, who="opponent"),
+    RestrictInBattle(flag=NO_EVENTS, who="opponent"),
+)))
+
+reg.spell_nonbattle("S-171", effect=GrantFamilyAttack(family="パティ", power=6000, damage=1,
+                                                      duration=DUR_UNTIL_END_OWN_NEXT_TURN))
+
+# 「相手は、相手自身のMPを3へらさなければ、このダメージを『かばう』ことができない」:可付代價解除的「かばうことができない」
+# 限制(比照 S-035 於攻擊宣告時設定);MP 3 是代價,不是效果讓 MP 減少
+reg.spell_rider("S-172", on_declare=When(
+    SideIs("attack"),
+    then=ProtectionCostsMp(amount=3),
+))
+
+# 「この術のダメージは、相手の捨て札のパートナーカードの数×1になる」
+reg.spell_rider("S-173", damage_bonus=PartnerCardsInOpponentDiscard())
+
+reg.spell_rider("S-174", damage_bonus=DamageByAttackTotalTiers(tiers=((6000, 2), (8000, 3), (10000, 4))))
+
+# 比照 S-086:「自分の魔本の好きなページから」重疊在自己的グリサ上
+reg.spell_nonbattle("S-175", when=CanStackFromBook("M-102"), effect=Choose(
+    OwnBookCopiesOf("M-102"), bind="page", prompt="pick_mamodo_in_own_book",
+    then=StackFromBookOnto(),
+))
+
+reg.spell_rider("S-176", on_declare=When(
+    SideIs("attack"),
+    then=ScheduleAfterBattleAttrPower(attr="火", amount=2000, duration=DUR_UNTIL_END_OWN_NEXT_TURN),
+))
+
+# 宣告時選對手 1 隻魔物(選不到時不能宣告),獲勝時到下一回合結束鎖住它的魔物效果與戰術
+reg.spell_rider("S-177", on_declare=Choose(
+    OpponentMamodo(), bind="choice", prompt="pick_opponent_mamodo",
+    then=RememberInBattle(key="lock_target", ref=Ref("choice")),
+), on_win=Recall(
+    key="lock_target", bind="choice",
+    then=LockChosenOpponentMamodo(duration=DUR_UNTIL_END_NEXT_TURN),
+), targets_opponent_mamodo=True)
+
+reg.spell_rider("S-179", on_declare=Choose(
+    OpponentMamodo(), bind="choice", prompt="pick_opponent_mamodo",
+    then=RememberInBattle(key="stone_target", ref=Ref("choice")),
+), on_win=Sequence(steps=(
+    PetrifyRememberedOpponentMamodo(key="stone_target"),
+    FinishAttackWithoutDamage(),
+)), on_win_owns_damage=True, targets_opponent_mamodo=True)
+
 reg.spell_rider("Ex-014", counter=True)
 # Ex-015:攻擊獲勝時(防方獲勝時攻方的效果不解決)
 reg.spell_rider("Ex-015", on_win=RestrictOpponent(flag=NO_EFFECTS_AND_SPELLS, duration=DUR_UNTIL_END_NEXT_TURN))
@@ -741,6 +961,22 @@ reg.spell_rider("Ex-068", on_declare=When(
     SideIs("defense"),
     then=AddDefenseSelfBonus(amount=2000),
 ))
+
+# 「魔力勝負の勝敗にかかわらず」:於「効果の使用」的最後(防禦沒被無效)起,本回合對手合計魔力 8000 以下的攻擊無效
+reg.spell_rider("Ex-086", on_effects_end=NegateOpponentAttacksUpTo(threshold=8000, duration=DUR_TURN))
+
+# 攻擊時宣告時擲幣,獲勝且正面才造成傷害(比照 S-069 的攻擊);防禦時不擲(擲幣只影響傷害)
+reg.spell_rider("Ex-092", on_declare=When(
+    SideIs("attack"),
+    then=Coin(
+        count=1, on=HeadsAtLeast(1),
+        then=RememberInBattle(key="coin_heads"),
+    ),
+), on_win=When(
+    BattleRemembered(key="coin_heads"),
+    then=AttackBookDamage(),
+    otherwise=FinishAttackWithoutDamage(),
+), on_win_owns_damage=True)
 
 # PR-006:下一場戰鬥的攻擊戰術可從任意頁使用;加成不論來自哪一頁,魔物效果攻擊沒有加成
 reg.spell_nonbattle("PR-006", effect=Sequence(steps=(

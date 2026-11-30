@@ -1,6 +1,33 @@
 {
   "releases": [
   {
+    "version": "v1.5.0",
+    "date": "2026-12-01",
+    "title": "LEVEL:5 Silver Spiral Flash (Part 2)",
+    "images": [
+      {"src": "/static/products/level-5.webp", "alt": "LEVEL:5 Silver Spiral Flash (Part 2)"},
+      {"src": "/static/products/limited-2.webp", "alt": "LIMITED EDITION II"},
+      {"src": "/static/products/ex-sheet-4.webp", "alt": "Spell Book Expansion Sheet LEVEL:4"}
+    ],
+    "items": [
+      {"kind": "new", "text": "Season 5 cards are here. Products: \"LEVEL:5 Silver Spiral Flash (Part 2)\", \"LIMITED EDITION II\", \"Spell Book Expansion Sheet LEVEL:4\", plus promo cards PR-014 to PR-018. New rooms and tables now default to Season 5"},
+      {"kind": "new", "text": "New W MAMODO cards: play one in place of your matching MAMODO, which is discarded. One card counts as two MAMODO and can use the spells of both"},
+      {"kind": "new", "text": "New Stone Tablet state: a MAMODO in this state is not counted when effects count MAMODO. In your own END PHASE you can pay 2 MP to make it Healthy, discard it, or leave it"},
+      {"kind": "new", "text": "Card details now follow the printed cards, showing identity (spell number, matching Partner or MAMODO, etc.) and flavor text"},
+      {"kind": "change", "text": "P-048 is now checked when a card is used or played: while it applies, you cannot use Ex-021, play M-047, or use E-042 with 2 or more MAMODO of your own. Discards already scheduled still happen"},
+      {"kind": "change", "text": "Transformed MAMODO can be stacked on other forms of the same MAMODO (unless the card names are identical). MAMODO whose names differ only inside ( ) count as having the same name"},
+      {"kind": "change", "text": "P-041 now takes effect as soon as the opponent turns their Spell Book back, instead of after the whole effect ends"},
+      {"kind": "change", "text": "The END PHASE no longer counts as \"during the BATTLE PHASE\" (affects P-020, PR-012, P-049, Ex-054 and Ex-101)"},
+      {"kind": "change", "text": "When E-011, S-090 or E-022 attaches a Partner from the Discard Pile, the player now chooses which MAMODO to attach it to"},
+      {"kind": "change", "text": "Attacks that must choose an opponent's MAMODO, such as S-058 and S-064, cannot be declared when there is none to choose"},
+      {"kind": "fix", "text": "Fixed E-019, Ex-021 and similar effects being able to discard your only MAMODO in play"},
+      {"kind": "fix", "text": "Fixed S-033's -2000 power not applying to MAMODO played later"},
+      {"kind": "fix", "text": "Fixed S-115's damage order: the Spell Book first, then the MAMODO"},
+      {"kind": "fix", "text": "Fixed Ex-054 not blocking the activated effects of MJ12 cards"},
+      {"kind": "fix", "text": "Fixed spell names in active effects not being shown in the selected language"}
+    ]
+  },
+  {
     "version": "v1.4.0",
     "date": "2026-11-15",
     "title": "LEVEL:4 Silver Spiral Flash (Part 1)",

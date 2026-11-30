@@ -52,7 +52,7 @@ def known_opponent_pages(game: Game, npc: int) -> dict[int, str]:
     for page in in_use_pages(game, opp):
         known[page] = ps.card_at(page)
     rec = interrupted_attack(game, opp)     # 被插入行動打斷的宣告:宣告時已公開,當回合仍翻開時記得
-    if rec is not None and not rec["mamodo_attack"]:
+    if rec is not None and not rec["mamodo_attack"] and not rec.get("field_attack"):
         known[rec["page"]] = ps.card_at(rec["page"])
     if reveals_open_pages(game, npc, opp):   # P-024:對手翻開的頁對 NPC 公開
         for page in ps.open_pages():
@@ -98,7 +98,15 @@ class Determinizer:
             snap = copy.deepcopy(jammer["snapshot"])
             _apply(snap, opp, book)
             jammer["snapshot"] = snap
-        return Game(state=st, rng=random.Random(seed), db=self.game.db, jammer=jammer,
+            if "field_keep" in jammer:   # Ex-096 被 Ex-034 重新解決時的基準狀態
+                keep = copy.deepcopy(jammer["field_keep"])
+                _apply(keep["base"], opp, book)
+                jammer["field_keep"] = keep
+        suspended = None
+        if self.game.suspended is not None:   # 中止中的誘發:重跑用的快照也替換對手魔書(以頁碼對應)
+            suspended = copy.deepcopy(self.game.suspended)
+            _apply(suspended["snapshot"]["state"], opp, book)
+        return Game(state=st, rng=random.Random(seed), db=self.game.db, jammer=jammer, suspended=suspended,
                     previewing=True)   # 模擬用:不算保護的後果預告
 
 

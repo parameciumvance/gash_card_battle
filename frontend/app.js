@@ -14,7 +14,8 @@ let PENDING = new Set();   // 資料已收錄、效果尚未實作的卡號(data
 function openCards() { return Object.values(CARDS).filter((c) => !PENDING.has(c.number)); }
 // 卡池可列出的卡(deck-builder「卡池的尚未開放卡片」):構築器含尚未開放的卡(顯示但不可選),金手指只有開放的卡
 function poolCards(withPending) { return withPending ? Object.values(CARDS) : openCards(); }
-let TEXT = {};        // 卡片文字(目前語言的 data/cards.<lang>.json)
+let TEXT = {};        // 卡片文字(目前語言的 data/cards.<lang>.json;底線開頭的保留鍵已移出)
+let TEXT_NAMES = {};  // 沒有對應卡片的名字的譯名(文字檔的 _names,如只出現在魔物卡上的搭檔)
 let PRESETS = [];     // 探索得到的預組清單 [{id, name}]
 let META = { assets: null, version: null };  // /api/meta:卡圖安裝狀態、版本號
 let RULES = null;     // 規則頁內容(i18n/rules.<lang>.json)
@@ -954,6 +955,82 @@ function resetLog() {
 // 卡圖一律是 WebP;卡片元件、聚焦展示(anim.js)、規則頁共用
 function artUrl(num) { return `/static/assets/cards/${num}.webp`; }
 
+// 名字(日文)→ 目前語言的譯名:同名卡的卡名,沒有卡的名字查 TEXT_NAMES,都沒有時用原文
+let NAME_INDEX = null;
+function localName(nameJa) {
+  if (!NAME_INDEX || NAME_INDEX.text !== TEXT) {
+    const map = {};
+    for (const z of Object.values(TEXT)) if (z.name_ja && !(z.name_ja in map)) map[z.name_ja] = z.name;
+    for (const z of Object.values(TEXT)) {   // 家族名(「バルトロ（アーマー体）」→「バルトロ」):沒有同名卡時用去掉括號註記的卡名
+      const base = familyLabel(z.name_ja || "");
+      if (base && !(base in map)) map[base] = familyLabel(z.name);
+    }
+    NAME_INDEX = { text: TEXT, map };
+  }
+  return NAME_INDEX.map[nameJa] || TEXT_NAMES[nameJa] || nameJa;
+}
+
+// 英文序數(1st、2nd、3rd、11th…);其他語言直接用數字,未公開的編號為 X
+function spellOrdinal(n) {
+  if (LANG !== "en") return String(n);
+  if (n === "X") return "Xth";
+  const v = n % 100;
+  const suffix = v >= 11 && v <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" }[n % 10] || "th");
+  return `${n}${suffix}`;
+}
+
+// 卡面的身分行(battle-ui「身分行的寫法」):戰術「〇〇第N の術」、指令戰術、魔物的搭檔、搭檔的魔物
+function cardIdentity(def) {
+  if (def.type === "spell") {
+    if (def.related_mamodo === COMMAND_MAMODO) return t("card.identity.command");
+    if (def.spell_no === undefined) return null;
+    return t("card.identity.spell", { mamodo: localName(def.related_mamodo), n: spellOrdinal(def.spell_no) });
+  }
+  if (def.type === "mamodo" && def.partners && def.partners.length) {
+    return t("card.identity.mamodo", { names: def.partners.map(localName).join(t("card.identity.sep")) });
+  }
+  if (def.type === "partner" && def.related_mamodo) {
+    return t("card.identity.partner", { name: localName(def.related_mamodo) });
+  }
+  return null;
+}
+
+// 風味文:逐行,帶版本標記的行在行首標出商品名(card-data「卡片風味文」)
+function flavorEl(lines) {
+  const box = document.createElement("div");
+  box.className = "cflavor";
+  for (const line of lines) {
+    const row = document.createElement("div");
+    row.className = "cflavor-line";
+    if (line.src) {
+      const src = document.createElement("span");
+      src.className = "cflavor-src";
+      src.textContent = t(`card.flavor_src.${line.src}`);
+      row.appendChild(src);
+    }
+    const text = document.createElement("span");
+    text.className = "cflavor-text";
+    text.textContent = line.text;
+    row.appendChild(text);
+    box.appendChild(row);
+  }
+  return box;
+}
+
+// 魔物頭像:卡圖插圖區的裁切(與構築器魔物篩選同一套);卡圖無法載入時以名稱代替
+function mamodoAvatarEl(num) {
+  const holder = el("span", "stone-avatar", cname(num));
+  probeArt(num).then((ok) => { if (ok) holder.replaceChildren(artCrop(num, MAMODO_ART, "stone-avatar-crop")); });
+  return holder;
+}
+
+// 石版状態的卡面覆蓋:卡背、魔物頭像與「石版状態」字樣(battle-ui「石版状態的魔物呈現」)
+function stoneCoverEl(num) {
+  const cover = el("div", "stone-cover");
+  cover.append(mamodoAvatarEl(num), el("span", "stone-label", t("card.state.petrified")));
+  return cover;
+}
+
 function cardEl(num, opts = {}) {
   const def = CARDS[num] || {};
   const z = TEXT[num] || { name: num };
@@ -1010,6 +1087,13 @@ function cardEl(num, opts = {}) {
     tag.textContent = t("card.icon.jammer");
     meta.appendChild(tag);
   }
+  // 場上這隻魔物目前是石版状態(放大檢視與詳情面板;battle-ui「石版状態的魔物呈現」)
+  if (opts.stoneState) {
+    const tag = document.createElement("span");
+    tag.className = "cclass ctag-petrified";
+    tag.textContent = t("card.state.petrified");
+    meta.appendChild(tag);
+  }
   // 石版魔物(battle-ui「資訊列的石版標籤」)
   if (def.stone_tablet) {
     const tag = document.createElement("span");
@@ -1023,6 +1107,17 @@ function cardEl(num, opts = {}) {
   eff.className = "ceffect";
   eff.textContent = z.effect || "";
   el.appendChild(eff);
+
+  if (opts.fullName) {   // 放大檢視與詳情面板:比照實體卡,效果文下方先身分行、再風味文
+    const idText = cardIdentity(def);
+    if (idText) {
+      const idEl = document.createElement("div");
+      idEl.className = "cidentity";
+      idEl.textContent = idText;
+      el.appendChild(idEl);
+    }
+    if (z.flavor && z.flavor.length) el.appendChild(flavorEl(z.flavor));
+  }
 
   // 魔力與費用一律以角落徽章呈現(所有卡面;缺卡圖時也是);傳入目前數值時與卡面不同依有利 / 不利著色
   if (cost) {    // 費用:只寫數值,蓋在卡圖原本的費用格上
@@ -1049,6 +1144,8 @@ function cardEl(num, opts = {}) {
   numEl.className = "cnum";
   numEl.textContent = num;
   el.appendChild(numEl);   // 卡號放在徽章之後:放大檢視以它為詳情內容的最後一項
+
+  if (opts.petrified) el.appendChild(stoneCoverEl(num));   // 石版状態:卡背加魔物頭像
 
   if (opts.badges) {
     for (const b of opts.badges) {
@@ -1223,6 +1320,7 @@ function renderDetailPanel() {
   const ps = ctx ? S.players[ctx.p] : null;
   const slot = ctx && (ctx.kind === "slot" || ctx.kind === "partner") ? ps.slots.find((x) => x.uid === ctx.uid) : null;
   if (ctx && ctx.kind === "slot" && slot && slot.top === num) opts.power = slot.power;
+  if (ctx && ctx.kind === "slot" && slot && slot.top === num && slot.petrified) opts.stoneState = true;
   const entry = ctx && ctx.kind === "page" ? ps.open_pages.find((e) => e.page === ctx.page)
     : ctx && ctx.kind === "any_page" ? (ps.any_page_spells || []).find((e) => e.page === ctx.page) : null;
   if (entry) opts.cost = entry.cost;
@@ -1453,6 +1551,7 @@ function renderZoom() {
     if (ZOOM.ctx.kind === "slot") {
       const zs = S.players[ZOOM.ctx.p].slots.find((x) => x.uid === ZOOM.ctx.uid);
       if (zs && zs.top === ZOOM.num) opts.power = zs.power;
+      if (zs && zs.top === ZOOM.num && zs.petrified) opts.stoneState = true;
     }
   }
 
@@ -1514,10 +1613,10 @@ document.addEventListener("keydown", (ev) => {
 function inNonBattle() { return S.phase === "battle" && !S.battle && !S.battle_in && !S.pending; }
 
 // 目前的時機(時機指示、行動欄摘要與提示共用):start / nonbattle / battle_in / defense / effects / end / over。
-// 結束階段沒有自己的 phase 值,只在魔物消失處理等待選頁時停下
+// 結束階段(phase "end")只在等待決策時停下:效果排序、石版魔物回復、魔物消失處理的選頁等
 function currentTiming() {
   if (S.phase === "game_over") return "over";
-  if (S.pending && S.pending.kind === "deploy_page") return "end";
+  if (S.phase === "end") return "end";
   if (S.phase === "start") return "start";
   if (S.battle_in) return "battle_in";
   if (S.battle) return S.battle.step === "defense" ? "defense" : "effects";
@@ -1582,6 +1681,8 @@ function spellUsable(p, entry, forAttack) {
   const icon = forAttack ? ["A", "AD"] : ["D", "AD"];
   if (!icon.includes(def.ad)) return { ok: false };
   if ((ps.used_spell_pages || []).includes(entry.page)) return { ok: false, reason: t("ui.used") };
+  // 攻擊時要選對手魔物的戰術(S-058 等)選不到對象:不能宣告
+  if (forAttack && entry.condition_ok === false) return { ok: false, reason: t("ui.condition") };
   return { ...spellUsersCheck(p, entry), isCommand: isCommandSpell(def) };
 }
 
@@ -2387,6 +2488,7 @@ function slotEl(p, slot) {
   const ctx = { kind: "slot", p, uid: slot.uid };
   return markPickable(markUsable(cardEl(slot.top, {
     injured: slot.injured,
+    petrified: slot.petrified,
     power: slot.power,
     badges: blockedBadges(slot, slot.top),
     zoomCtx: ctx,
@@ -2425,13 +2527,29 @@ function partnerButtons(p, slot) {
 // 獨立卡區的卡(MJ12)的效果按鈕:與搭檔效果相同的標籤與停用原因(battle-ui「MJ12 的放出與效果操作」)
 function fieldCardButtons(p, fc) {
   const ab = fc.ability;
-  if (!ab || !iControl(p)) return [];
+  if (!ab || !iControl(p)) return fieldAttackButtons(p, fc);
   const label = ab.mode === "discard" ? t("ui.ability_discard")
     : ab.mode === "mp" ? t("ui.ability_mp", { n: ab.mp_cost }) : t("ui.ability");
   const usable = abilityUsableNow(p, ab, fc.ability_used, fc.ability_block);
   return [{
     label, disabled: !usable.ok, reason: usable.reason,
     onclick: () => send({ type: "use_field_ability", player: p, zone: "field", field_uid: fc.uid }),
+  }];
+}
+
+// 場上卡的效果攻擊(MJ-007):回合玩家、非戰鬥、非決策時可宣告;停用原因依快照的 attack_block
+function fieldAttackButtons(p, fc) {
+  const spec = fc.attack;
+  if (!spec || !iControl(p) || p !== S.turn_player) return [];
+  const block = fc.attack_block;
+  const reason = block === "used" ? t("ui.ability.used_turn")
+    : block === "mp" ? mpReason(p, spec.mp_cost)
+    : block ? t(`error.attack.${block}`)
+    : !canActNow(p) ? nonbattleWaitReason() : null;
+  return [{
+    label: t("ui.field_attack", { power: spec.power, dam: spec.damage }), primary: true,
+    disabled: !!reason, reason,
+    onclick: () => send({ type: "declare_attack", player: p, mode: "field", field_uid: fc.uid }),
   }];
 }
 
@@ -2450,6 +2568,7 @@ function blockedBadges(slot, num) {
 // 效果已使用(快照的 *_used:"turn" 本回合已用、"game" 一場限 1 次已用)時的停用原因;未使用回傳 null
 function usedReason(used) {
   if (used === "condition") return t("ui.condition");   // 魔物效果攻擊的使用條件(Ex-052 / Ex-055)
+  if (used === "book_damage_blocked") return t("error.attack.book_damage_blocked");   // P-053
   return used === "game" ? t("ui.ability.used_game") : used ? t("ui.ability.used_turn") : null;
 }
 
@@ -2482,7 +2601,9 @@ function nonbattleWaitReason() {
 
 // block:快照的使用可否(持有者才有;undefined 時退回以已使用與規格判斷)。卡本身的原因優先,其次是時機
 function abilityUsableNow(p, ab, used, block) {
-  if (block) return { ok: false, reason: block === "mp" ? mpReason(p, ab.mp_cost) : t(ABILITY_BLOCK_KEYS[block]) };
+  // 沒有另外對應的原因碼用引擎的錯誤字串(error.ability.<code>,如 last_mamodo、petrified)
+  if (block) return { ok: false, reason: block === "mp" ? mpReason(p, ab.mp_cost)
+    : t(ABILITY_BLOCK_KEYS[block] || `error.ability.${block}`) };
   if (block === undefined && usedReason(used)) return { ok: false, reason: usedReason(used) };
   if (S.pending || S.phase !== "battle") return { ok: false, reason: waitReason() };
   if (S.battle) {
@@ -2557,8 +2678,9 @@ function pageButtons(p, entry) {
           : send({ type: "play_card", player: p, page: entry.page })),
       });
     } else if (def.type === "event") {
-      // 有戰鬥圖示的事件卡(E-053)只能在戰鬥中的「効果の使用」使用
-      buttons.push(eventButton(p, entry, def, def.effect_icon === "battle" ? t("ui.why.battle_only") : null));
+      // 有戰鬥圖示的事件卡(E-053)只能在戰鬥中的「効果の使用」使用;干擾圖示的(Ex-096)只能在對手的行動後回應
+      buttons.push(eventButton(p, entry, def, def.effect_icon === "battle" ? t("ui.why.battle_only")
+        : def.effect_icon === "jammer" ? t("ui.why.jammer_only") : null));
     }
     // 非戰鬥戰術:非戰鬥中輪到自己,或確認進入戰鬥時非回合玩家插入的 1 個行動(由 canActNow 判斷)
     if (def.type === "spell" && def.effect_icon === "nonbattle") {
@@ -2769,13 +2891,15 @@ function renderBattleStage() {
     const bi = S.battle_in;
     const label = bi.spell
       ? t("ui.battle_in_hint", { player: pname(bi.attacker), spell: cname(bi.spell) })
-      : t("ui.battle_in_hint_mamodo", { player: pname(bi.attacker),
-          mamodo: attackerName(bi.attacker, bi.slot) });
+      : bi.card   // 場上卡的效果攻擊(MJ-007)
+        ? t("ui.battle_in_hint_field", { player: pname(bi.attacker), card: cname(bi.card) })
+        : t("ui.battle_in_hint_mamodo", { player: pname(bi.attacker),
+            mamodo: attackerName(bi.attacker, bi.slot) });
     const att = document.createElement("div");
     att.className = "stage-side attack";
-    att.appendChild(stageCards(bi.attacker, bi.slot, bi.spell || null, null, false));
+    att.appendChild(stageCards(bi.attacker, bi.slot, bi.spell || bi.card || null, null, false));
     content.appendChild(att);
-    content.appendChild(mkLabel("stage-hint", label, bi.spell ? [bi.spell] : []));
+    content.appendChild(mkLabel("stage-hint", label, bi.spell ? [bi.spell] : bi.card ? [bi.card] : []));
     return;
   }
   const b = S.battle;
@@ -2783,7 +2907,7 @@ function renderBattleStage() {
   const attackLabel = b.attack_spell
     ? t("ui.battle_attack", { player: pname(b.attacker), spell: cname(b.attack_spell) })
     : t("ui.battle_attack_mamodo", { player: pname(b.attacker),
-        mamodo: attackerName(b.attacker, b.attack_slot) });
+        mamodo: b.attack_card ? cname(b.attack_card) : attackerName(b.attacker, b.attack_slot) });
   const att = document.createElement("div");
   att.className = "stage-side attack";
   att.appendChild(stageCards(b.attacker, b.attack_slot, b.attack_spell, b.attacker_breakdown, b.attack_negated));
@@ -3200,6 +3324,10 @@ function pickState() {
   }
   if (!S || !S.pending || !S.pending.options || !iControl(S.pending.player)) return null;
   const pd = S.pending;
+  if (pd.kind === "stone_recovery") {   // 一次決定每體的處理,由提示中的列操作,不在盤面點選
+    return { player: pd.player, slot: new Map(), book: new Map(), discard: new Map(), field: new Map(),
+             buttons: [], cards: [], books: new Set(), discards: new Set(), stone: true };
+  }
   const results = (pd.info && pd.info.results) || [];
   const pick = { player: pd.player, slot: new Map(), book: new Map(), discard: new Map(), field: new Map(),
                  buttons: [], cards: [], books: new Set(), discards: new Set() };
@@ -3250,8 +3378,8 @@ function choiceLabel(opt, results) {
     case "stop": return t("choice.stop");
     case "skip": return t("choice.skip");
     case "jammer_use": {   // 多張ジャマー可用時同時列出(named):前面加上ジャマー的卡名
-      const text = t(opt.redo ? "choice.jammer_use.redo" : opt.coin ? "choice.jammer_use.coin"
-        : opt.discard ? "choice.jammer_use.discard" : "choice.jammer_use",
+      const text = t(opt.event ? "choice.jammer_use.event" : opt.redo ? "choice.jammer_use.redo"
+        : opt.coin ? "choice.jammer_use.coin" : opt.discard ? "choice.jammer_use.discard" : "choice.jammer_use",
       { card: cname(opt.card), cost: opt.cost, redo: opt.redo });
       return opt.named ? t("choice.jammer_use.named", { jammer: cname(opt.jammer), text }) : text;
     }
@@ -3264,10 +3392,16 @@ function choiceLabel(opt, results) {
     case "s043_split": return t("choice.s043_split");
     case "heal_injured": return t("choice.heal_injured");
     case "heal_all_injured": return t("choice.heal_all_injured");
+    case "heal_all_injured_both": return t("choice.heal_all_injured_both");   // Ex-093
+    case "mp_amount": return t("choice.mp_amount", { n: opt.amount });        // Ex-098
     case "restrict_both_effects_spells": return t("choice.restrict_both_effects_spells");
     case "coin_redirect_damage": return t("choice.coin_redirect_damage");
     case "opponent_no_defense_spell": return t("choice.opponent_no_defense_spell");
     case "opponent_no_protect": return t("choice.opponent_no_protect");
+    case "wood_damage_own": return t("choice.wood_damage_own");             // M-095
+    case "wood_damage_opponent": return t("choice.wood_damage_opponent");
+    case "damage_plus_one": return t("choice.damage_plus_one");
+    case "damage_minus_one": return t("choice.damage_minus_one");
     case "gain_mp_2": return t("choice.gain_mp_2");
     case "gain_mp_3": return t("choice.gain_mp_3");
     case "reduce_opponent_mp_3": return t("choice.reduce_opponent_mp_3");
@@ -3337,10 +3471,15 @@ function pickWarning(ctx) {
   const value = pickValue(ctx);
   if (value === undefined || !S.pending) return null;
   const opt = (S.pending.options || []).find((o) => o.value === value);
-  if (!opt || !opt.leaves) return null;
-  const reason = opt.leave_reason === "injured" ? t("ui.leave_reason.injured")
-    : `${cname(opt.leave_reason)} ${opt.leave_reason}`;
-  return t("ui.protect_leaves", { reason });
+  if (!opt) return null;
+  const parts = [];
+  if (opt.mp_cost) parts.push(t("ui.protect_mp_cost", { n: opt.mp_cost }));   // S-172:以這隻保護要付 MP
+  if (opt.leaves) {
+    const reason = opt.leave_reason === "injured" ? t("ui.leave_reason.injured")
+      : `${cname(opt.leave_reason)} ${opt.leave_reason}`;
+    parts.push(t("ui.protect_leaves", { reason }));
+  }
+  return parts.length ? parts.join(t("ui.sep.list")) : null;
 }
 
 function warningEl(text, cls) {
@@ -3351,13 +3490,14 @@ function warningEl(text, cls) {
 }
 
 function protectDamageText(d) {
+  const cost = d.protect_mp_cost ? t("choice.protect_damage.mp_cost", { n: d.protect_mp_cost }) : "";   // S-172
   if (d.kind === "book") {
     const text = t("choice.protect_damage.book", { player: pname(d.player), amount: d.amount });
-    return d.lethal ? text + t("choice.protect_damage.lethal") : text;
+    return (d.lethal ? text + t("choice.protect_damage.lethal") : text) + cost;
   }
   const slot = S.players[d.player]?.slots.find((s) => s.uid === d.slot);
   const name = slot ? cname(slot.top) : "";
-  return t(d.injured ? "choice.protect_damage.slot_injured" : "choice.protect_damage.slot", { card: name });
+  return t(d.injured ? "choice.protect_damage.slot_injured" : "choice.protect_damage.slot", { card: name }) + cost;
 }
 
 // 前端場上選擇的提示:標題、來源卡、「在場上選擇」提示與「取消」
@@ -3469,6 +3609,7 @@ function choicePromptEl() {
   }
   for (const b of PICK.buttons) addBtn(b.label, () => choosePick(b.value));
   box.appendChild(row);
+  if (PICK.stone) box.appendChild(stoneRecoveryEl(pd));
   if (PICK.cards.length) {
     const cards = document.createElement("div");
     cards.className = "choice-cards";
@@ -3479,6 +3620,50 @@ function choicePromptEl() {
     }
     box.appendChild(cards);
   }
+  return box;
+}
+
+// 結束階段的石版魔物回復(battle-ui「結束階段的石版魔物回復對話框」):逐體選回復 / 捨棄 / 不處理,按「完成」一次送出。
+// 回復受 MP 限制、捨棄不能讓場上變成 0 體,超出時按鈕停用並寫出原因
+let STONE_PLAN = { key: null, plan: {} };
+function stoneRecoveryEl(pd) {
+  const key = JSON.stringify([pd.player, pd.options.map((o) => o.slot)]);
+  if (STONE_PLAN.key !== key) STONE_PLAN = { key, plan: {} };
+  const plan = STONE_PLAN.plan;
+  const cost = (pd.info && pd.info.cost) || 2;
+  const mp = pd.info ? pd.info.mp : S.players[pd.player].mp;
+  const total = S.players[pd.player].slots.length;
+  const count = (action) => Object.values(plan).filter((v) => v === action).length;
+  const box = el("div", "stone-recovery");
+  for (const opt of pd.options) {
+    const current = plan[opt.slot] || "keep";
+    const r = el("div", "stone-recovery-row");
+    r.dataset.slot = opt.slot;
+    r.append(mamodoAvatarEl(opt.card), el("span", "stone-recovery-name", cname(opt.card)));
+    const reasons = [];
+    const recoverOk = opt.can_recover && (current === "recover" || (count("recover") + 1) * cost <= mp);
+    const discardOk = opt.can_discard && (current === "discard" || count("discard") + 1 < total);
+    if (!recoverOk) reasons.push(t("ui.stone.why_mp"));
+    if (!discardOk) reasons.push(t("ui.stone.why_last"));
+    for (const [action, label, ok] of [["recover", t("ui.stone.recover", { n: cost }), recoverOk],
+                                       ["discard", t("ui.stone.discard"), discardOk],
+                                       ["keep", t("ui.stone.keep"), true]]) {
+      const btn = el("button", current === action ? "selected" : "", label);
+      btn.dataset.action = action;
+      btn.disabled = !ok;
+      btn.setAttribute("aria-pressed", String(current === action));
+      btn.onclick = () => { plan[opt.slot] = action; render(); };
+      r.appendChild(btn);
+    }
+    if (reasons.length) r.appendChild(el("span", "stone-recovery-why", reasons.join(t("ui.sep.list"))));
+    box.appendChild(r);
+  }
+  const done = el("button", "primary stone-recovery-done", t("ui.stone.done"));
+  done.onclick = () => {
+    const value = Object.fromEntries(Object.entries(plan).filter(([, v]) => v !== "keep").map(([k, v]) => [String(k), v]));
+    choosePick(value);
+  };
+  box.appendChild(done);
   return box;
 }
 
@@ -3716,6 +3901,8 @@ function effectText(e) {
   if (e.used && DICT[`${key}.used`] !== undefined) key += ".used";          // E-010 借用的效果已使用
   if (e.copy_card && DICT[`${key}.copy`] !== undefined) key += ".copy";    // M-035 魔力等於選定的魔物
   if (e.side && DICT[`${key}.${e.side}`] !== undefined) key += `.${e.side}`;   // MJ-002 / MJ-005 攻擊 / 防禦
+  if (e.phase && DICT[`${key}.${e.phase}`] !== undefined) key += `.${e.phase}`;   // Ex-054 只在戰鬥階段(E-056 整回合)
+  if (e.opponent_attack && DICT[`${key}.opponent`] !== undefined) key += ".opponent";   // S-153 對手每次攻擊時
   if (DICT[key] === undefined) return (TEXT[e.source] && TEXT[e.source].effect) || e.source;
   const changes = [];
   if (e.base_zero) changes.push(t("effect.piece.base_zero"));
@@ -3725,7 +3912,9 @@ function effectText(e) {
   if (e.optional) changes.push(t("effect.piece.optional"));
   return t(key, { target: effectTarget(e), amount: signed(e.amount || 0),
     mamodo: e.mamodo ? mamodoName(e.mamodo) : t("effect.any_mamodo"),
-    card: e.card ? cname(e.card) : "", changes: changes.join(t("ui.sep.list")), name: e.name || "",
+    card: e.card ? cname(e.card) : "", changes: changes.join(t("ui.sep.list")),
+    // 戰術名稱(引擎以日文名稱完全相符比對,PR-010 / S-159)以該語言的卡名顯示
+    name: (e.names || (e.name ? [e.name] : [])).map(localName).join(t("ui.sep.list")),
     attr: e.attr ? t(`attr.${e.attr}`) : "", page: e.page ?? "",
     value: e.value ?? 0, copy: e.copy_card ? cname(e.copy_card) : "", turn: e.turn ?? "",
     min_total: e.min_total ?? "", count: e.count ?? "" });
@@ -4213,7 +4402,11 @@ function logLine(ev) {
         ? t("log.restrictions_removed", { ...P, cards: ev.sources.map((n) => t("ui.quoted_card", { card: cname(n) })).join(t("ui.sep.list")) })
         : t("log.restrictions_removed_none", P);
     case "mp_reduction_prevented": return t("log.mp_reduction_prevented", { ...P, source: cname(ev.source) || ev.source });
-    case "mp_gain_prevented": return t("log.mp_gain_prevented", { ...P, source: cname(ev.source) || ev.source });
+    case "mp_gain_prevented": {
+      // why:no_gain(P-044)/ start_cap(M-076)/ cap(M-102);沒有 why 的是 P-020(source 為想增加 MP 的效果)
+      const key = { no_gain: "log.mp_gain_blocked", start_cap: "log.mp_gain_start_capped", cap: "log.mp_gain_capped" }[ev.why];
+      return t(key || "log.mp_gain_prevented", { ...P, source: cname(ev.source) || ev.source, cap: ev.cap });
+    }
     case "opp_mp_reduction_restricted": return t("log.opp_mp_reduction_restricted", { ...P, source: cname(ev.source) || ev.source });
     case "mp_changed":
       return ev.delta >= 0 ? t("log.mp_changed_gain", { ...P, delta: ev.delta, mp: ev.mp })
@@ -4237,11 +4430,15 @@ function logLine(ev) {
     case "battle_in_check":
       return ev.spell
         ? t("log.battle_in_check", { player: pname(ev.attacker), spell: cname(ev.spell) })
+        : ev.card ? t("log.battle_in_check_field", { player: pname(ev.attacker), card: cname(ev.card) })
         : t("log.battle_in_check_mamodo", { player: pname(ev.attacker), mamodo: cname(ev.mamodo) });
     case "battle_in_voided": return t("log.battle_in_voided");
+    case "field_attack_declared": return t("log.field_attack_declared", { player: pname(ev.player), card: cname(ev.card) });
+    case "field_attack_failed": return t("log.field_attack_failed", { player: pname(ev.player), card: cname(ev.card) });
     case "battle_started":
       return ev.spell
         ? t("log.battle_started", { player: pname(ev.attacker), spell: cname(ev.spell) })
+        : ev.card ? t("log.battle_started_field", { player: pname(ev.attacker), card: cname(ev.card) })
         : t("log.battle_started_mamodo", { player: pname(ev.attacker), mamodo: cname(ev.mamodo) });
     case "card_returned_to_book": return t("log.card_returned_to_book", { ...P, card: cname(ev.card) });
     case "stack_detached": return t("log.stack_detached", { ...P, card: cname(ev.detached) });
@@ -4281,7 +4478,14 @@ function logLine(ev) {
     case "attack_redirected": return t("log.attack_redirected", { card: cname(ev.card), source: cname(ev.source) });
     case "mamodo_discarded": return t("log.mamodo_discarded", { ...P, card: cname(ev.cards[ev.cards.length - 1]) });
     case "mamodo_healed": return t("log.mamodo_healed", { ...P, card: cname(ev.card) });
+    case "mamodo_petrified": return t("log.mamodo_petrified", { ...P, card: cname(ev.card) });
+    case "mamodo_unpetrified": return t("log.mamodo_unpetrified", { ...P, card: cname(ev.card) });
     case "card_discarded": return t("log.card_discarded", { ...P, card: cname(ev.card) });
+    case "mp_gain_replaced":   // M-089:MP 增加的對象被替代
+      return t("log.mp_gain_replaced", { from: pname(ev.from_player), to: pname(ev.to_player), n: ev.amount,
+        source: cname(ev.source) });
+    case "partner_discard_prevented":   // M-107:搭檔不會被棄掉
+      return t("log.partner_discard_prevented", { ...P, card: cname(ev.card), source: cname(ev.source) });
     case "field_card_effect": return t("log.field_card_effect", { ...P, card: cname(ev.card), n: ev.amount });
     case "first_player_set":
       return t(ev.reason === "tutorial" ? "log.first_player_set_tutorial" : "log.first_player_set", { player: pname(ev.player) });
@@ -4599,6 +4803,11 @@ function filterFamily(fam) {
   return (FILTER_CFG.mamodo_merge || {})[fam] || fam;
 }
 
+// 卡片在魔物篩選中屬於的家族:W魔物屬於名字中的兩隻魔物(不自成家族),其餘為 related_mamodo
+function filterFamilies(def) {
+  return (def.w_mamodo ? def.w_names : [def.related_mamodo]).map(filterFamily);
+}
+
 // 魔物名稱去掉括號註記(「ロブノス(分身体)」→「ロブノス」)
 function familyLabel(name) {
   return name.replace(/\s*[（(][^（()）]*[）)]\s*$/, "");
@@ -4608,10 +4817,12 @@ function familyLabel(name) {
 function mamodoFilterItems(withPending) {
   const reps = {};   // 家族 → 代表卡(卡號最小的魔物卡;卡池沒有該家族的魔物卡時為 null,只顯示名稱)
   for (const c of poolCards(withPending)) {
-    const fam = filterFamily(c.related_mamodo);
-    if (!fam || fam === COMMAND_MAMODO) continue;
-    if (!(fam in reps)) reps[fam] = null;
-    if (c.type === "mamodo" && (!reps[fam] || compareCardNumbers(c.number, reps[fam]) < 0)) reps[fam] = c.number;
+    for (const fam of filterFamilies(c)) {
+      if (!fam || fam === COMMAND_MAMODO) continue;
+      if (!(fam in reps)) reps[fam] = null;
+      if (c.type === "mamodo" && !c.w_mamodo                                  // W魔物不當代表卡
+          && (!reps[fam] || compareCardNumbers(c.number, reps[fam]) < 0)) reps[fam] = c.number;
+    }
   }
   const order = FILTER_CFG.mamodo || [];
   const rank = (fam) => (order.includes(fam) ? order.indexOf(fam) : order.length);
@@ -4659,7 +4870,7 @@ function poolCardMatches(def, filters) {
   if (filters.ftypes.size && !filters.ftypes.has(poolType(def))) return false;
   if (filters.ftags && POOL_TAGS.some((tag) => filters.ftags.has(tag.key) && !tag.has(def))) return false;   // 各組都要符合
   if (filters.fmamodo && !mamodoFilterPaused(filters)
-      && filters.fmamodo !== (isCommandSpell(def) ? MAMODO_NONE : filterFamily(def.related_mamodo))) return false;   // 事件沒有對應魔物,不符合
+      && !(isCommandSpell(def) ? [MAMODO_NONE] : filterFamilies(def)).includes(filters.fmamodo)) return false;   // 事件沒有對應魔物,不符合
   if (filters.fproduct && !productHas(def, filters.fproduct)) return false;
   if (filters.fseason) {
     const season = cardSeason(def.number);
@@ -5749,6 +5960,8 @@ async function loadLanguage() {
     LANG = FALLBACK_LANG;
     [DICT, TEXT] = await files(LANG);
   }
+  TEXT_NAMES = TEXT._names || {};
+  TEXT = Object.fromEntries(Object.entries(TEXT).filter(([k]) => !k.startsWith("_")));
   RULES = await fetchJson(`/static/i18n/rules.${LANG}.json`)
     .catch(() => fetchJson(`/static/i18n/rules.${FALLBACK_LANG}.json`)).catch(() => null);
   const releases = await fetchJson(`/static/i18n/releases.${LANG}.json`)

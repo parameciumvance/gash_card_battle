@@ -35,7 +35,7 @@ Scope:節點與直譯器的約束(副作用恰好一次、續體為純資料、�
 - **THEN** 效果照常繼續,結果與未經序列化相同
 
 ### Requirement: 停點完成後上溯續行外層節點
-停點節點完成後,直譯器 SHALL 沿 `path` 由深往淺上溯:父節點為 `Sequence` 時,依序解決該節點之後尚未執行的兄弟節點,再繼續上溯;上溯途中再次遇到停點時,MUST 存入新續體並停止。每個節點的副作用 MUST 恰好執行一次,不得漏做或重做。擲幣的同步 callback(無 M-012 / M-019 時立即回呼)MUST NOT 造成外層 `Sequence` 重複續行。
+停點節點完成後,直譯器 SHALL 沿 `path` 由深往淺上溯:父節點為 `Sequence` 時,依序解決該節點之後尚未執行的兄弟節點,再繼續上溯;父節點為 `RepeatWhile` 時,重新判斷條件、成立則繼續迴圈,不成立才繼續上溯;上溯途中再次遇到停點時,MUST 存入新續體並停止。每個節點的副作用 MUST 恰好執行一次,不得漏做或重做。擲幣的同步 callback(無 M-012 / M-019 時立即回呼)MUST NOT 造成外層 `Sequence` 重複續行。
 
 #### Scenario: Choose 之後的兄弟節點仍會執行
 - **WHEN** `Sequence(A, Choose(…, then=B), C)` 在 `Choose` 停下,玩家回應
@@ -56,6 +56,10 @@ Scope:節點與直譯器的約束(副作用恰好一次、續體為純資料、�
 #### Scenario: Coin 進入確認鏈時外層節點只執行一次
 - **WHEN** `Sequence(A, Coin(…), B)` 執行時自己場上有可用 M-012,玩家於確認 pending 選擇保留
 - **THEN** A 只在停點之前執行一次,Coin 分支與 B 在確認結束後各執行一次
+
+#### Scenario: RepeatWhile 的 body 停下後繼續迴圈
+- **WHEN** `Sequence(A, RepeatWhile(條件, Choose(…, then=B)), C)` 的 `Choose` 停下,玩家回應
+- **THEN** 執行 B 後重新判斷條件:成立時進入下一輪的 `Choose`,不成立時才執行 C;A 不會重做
 
 ### Requirement: 決策回應依建立來源分派
 系統 SHALL 只把由效果樹節點建立的決策(`Choose`、`CoinWithPaidReflip` 的詢問)的玩家回應交回效果樹,由建立該決策的節點續行。擲硬幣子階段的內部決策(`coin_confirm`:擲幣者的機會;`opp_coin_redo`:擲幣者對手的機會)MUST 依決策種類交給子階段的處理(M-012、M-034、M-019),子階段結束後才回到效果樹;擲幣確認結束與待命觸發時的續行 MUST NOT 被當成玩家對樹內決策的回應。任何節點的 `prompt` MUST NOT 與引擎保留的決策種類或既有 resolver key 相同,註冊時檢查並拒絕。

@@ -24,7 +24,7 @@ def test_rules_page_lists_season_ranges_and_products(page):
     assert section_in_view(page, "seasons")
     head = headers(page)
     rows = season_rows(page)
-    assert set(rows) == {"1", "2", "3", "4"}
+    assert set(rows) == {"1", "2", "3", "4", "5"}
     col = {h: i for i, h in enumerate(head)}
     s1, s3 = rows["1"], rows["3"]
     assert s1[col["M"]] == "001–015" and s1[col["S"]] == "001–028" and s1[col["PR"]] == "001–002"
@@ -41,6 +41,10 @@ def test_rules_page_lists_season_ranges_and_products(page):
     s4 = rows["4"]
     assert s4[col["M"]] == "001–085" and s4[col["PR"]] == "001–013"
     assert page.evaluate("(k) => t(k)", "product.level-4") in s4[-1]
+    s5 = rows["5"]                                                          # 第 5 賽季(season5-open)
+    assert s5[col["M"]] == "001–107" and s5[col["PR"]] == "001–018" and s5[col["Ex"]] == "001–098"
+    for code in ("level-5", "limited-2", "ex-sheet-4"):
+        assert page.evaluate("(k) => t(k)", f"product.{code}") in s5[-1]
 
 
 def test_unselectable_season_hidden_until_opened(page):

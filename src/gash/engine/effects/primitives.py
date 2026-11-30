@@ -13,8 +13,40 @@ from . import registry as reg
 # ---------------------------------------------------------------- modifier / standby
 
 def family(game, slot) -> str:
-    """場上魔物的家族名(戰術使用者、搭檔對應、家族限定效果的判定);視為另一魔物的卡依 reg.TREATED_AS(M-047)。"""
+    """場上魔物的家族名(戰術使用者、搭檔對應、家族限定效果的判定);視為另一魔物的卡依 reg.TREATED_AS(M-047)。
+    W 魔物是兩個名稱以「＆」相連的字串(card-data「W魔物的標記」);比對一律經 names_of / families / shares_name。"""
     return reg.TREATED_AS.get(slot.top) or game.db[slot.top].related_mamodo
+
+
+W_NAME_SEP = "＆"
+
+
+def names_of(name) -> frozenset:
+    """名稱(家族名或記下的魔物名)代表的魔物名稱集合:W 魔物拆成兩個(game-engine「W魔物視為兩隻魔物」)。"""
+    return frozenset(name.split(W_NAME_SEP)) if name else frozenset()
+
+
+def families(game, slot) -> frozenset:
+    """場上魔物的名稱集合:W 魔物為兩個名稱,其他魔物為 {family}。"""
+    return names_of(family(game, slot))
+
+
+def shares_name(a, b) -> bool:
+    """兩個名稱(可能是 W 魔物的合併名稱)代表的魔物有沒有重疊。"""
+    return bool(names_of(a) & names_of(b))
+
+
+def acting_names(game, battle, slot) -> frozenset:
+    """戰鬥中這隻魔物以哪些名稱行動(game-engine「W魔物以哪一方行動」):W 魔物以戰術攻擊或防禦時,
+    只有那張戰術所屬的一方;魔物效果的攻防、指令戰術與其他魔物都是 families。"""
+    names = families(game, slot)
+    if len(names) > 1 and battle is not None:
+        spell = (battle.attack_spell if slot.uid == battle.attack_slot
+                 else battle.defense_spell if slot.uid == battle.defense_slot else None)
+        card = game.db.get(spell) if spell else None
+        if card is not None and not card.is_command_spell and card.related_mamodo in names:
+            return frozenset((card.related_mamodo,))
+    return names
 
 
 def spell_names(game, card, slot) -> frozenset:
@@ -32,15 +64,21 @@ def mamodo_name(game, slot) -> str:
 
 
 def can_stack_on(game, number, slot) -> bool:
-    """疊放魔物 number 可疊在 slot 上:卡號相符,或家族相符且 slot 頂層不是疊放型魔物(M-047)。"""
+    """疊放魔物 number 可疊在 slot 上:卡號相符,或家族相符(頂層是其他型態也可以);
+    頂層與 number 卡名完全相同時不能疊(card-effects「依家族疊放只看名字」)。"""
+    if game.db[slot.top].name_ja == game.db[number].name_ja:
+        return False
     if slot.top in reg.STACK_ON.get(number, ()):
         return True
     fam = reg.STACK_ON_FAMILY.get(number)
-    return fam is not None and slot.top not in reg.STACK_ON and family(game, slot) == fam
+    return fam is not None and fam in families(game, slot)
 
 
 def stack_base(game, player, number):
-    """player 場上第一隻可疊放 number 的魔物;沒有時 None。"""
+    """player 場上第一隻可疊放 number 的魔物;沒有時 None。P-048 擋下 M-047 的放出時也是 None(所有放出途徑)。"""
+    from ..engine import schedule_own_discard_blocked
+    if schedule_own_discard_blocked(game, player, number):
+        return None
     return next((s for s in game.state.players[player].slots if can_stack_on(game, number, s)), None)
 
 
@@ -122,7 +160,7 @@ def turn_back_pages(game, batch, player, leaves, source) -> int:
     """效果造成的回翻,最多回到第 1 頁(pos 0:左邊是封面內側、右邊第 1 頁;1 張 = 2 頁,第 2、3 頁回翻 1 張即到
     第 1 頁);回傳實際回翻的張數,沒有回翻時不發事件(P-019 依實際張數計)。
     P-049 在對手場上時,戰鬥階段中不回翻(回翻自己魔書的效果)。"""
-    lock = _page_lock(game, reg.BLOCK_TURN_BACK, (1 - player,))
+    lock = _page_lock(game, reg.BLOCK_TURN_BACK, (1 - player,)) or _page_lock(game, reg.BLOCK_TURN_BACK_EFFECTS, (0, 1))
     if lock:
         game.emit(batch, "page_turn_restricted", player=player, count=-leaves, source=lock)
         return 0
@@ -180,10 +218,21 @@ def reduce_opponent_mp(game, batch, player, amount, source, _counter_level=0) ->
     if amount > 0 and mp_guarded(game, 1 - player):
         game.emit(batch, "mp_reduction_prevented", player=1 - player, source=source)
         return 0
+    before = game.state.players[1 - player].mp
     actual = reduce_mp(game, batch, 1 - player, amount, source)
     game.state.players[1 - player].mp_reduced_by_opponent += actual   # E-028 / E-035
+    mp_zero_bonus(game, batch, player, before)
     mp_counter_after_reduction(game, batch, 1 - player, actual, _counter_level)
     return actual
+
+
+def mp_zero_bonus(game, batch, player, opponent_mp_before) -> None:
+    """M-094:player 的效果使對手 MP 從 1 以上變成 0 時,player 場上未被擋下的這類卡使 player 的 MP 增加。"""
+    from ..engine import _field_cards, gain_mp
+    if opponent_mp_before < 1 or game.state.players[1 - player].mp != 0:
+        return
+    for number, _s in _field_cards(game, player, reg.MP_ZERO_BONUS):
+        gain_mp(game, batch, player, reg.MP_ZERO_BONUS[number], number, by=player)
 
 
 def mp_counter_after_reduction(game, batch, victim, amount, level=0) -> None:
@@ -197,6 +246,23 @@ def mp_counter_after_reduction(game, batch, victim, amount, level=0) -> None:
         return
     game.emit(batch, "field_card_effect", player=victim, card=card, amount=amount)
     reduce_opponent_mp(game, batch, victim, amount, card, _counter_level=level + 1)
+
+
+def petrify_slot(game, batch, player, slot, source):
+    """讓魔物進入石版状態(game-engine「石版状態」):與負傷互斥,進入時不再負傷。"""
+    if slot.petrified:
+        return
+    slot.petrified = True
+    slot.injured = False
+    game.emit(batch, "mamodo_petrified", player=player, slot=slot.uid, card=slot.top, source=source)
+
+
+def unpetrify_slot(game, batch, player, slot, source):
+    """石版状態的魔物回到健康状態(只由指定「石版状態の魔物」的效果或結束階段的回復呼叫)。"""
+    if not slot.petrified:
+        return
+    slot.petrified = False
+    game.emit(batch, "mamodo_unpetrified", player=player, slot=slot.uid, card=slot.top, source=source)
 
 
 def heal_slot(game, batch, player, slot, source):
@@ -270,8 +336,9 @@ def run_on_play(game, batch, player, slot, number):
 
 
 def attach_partner_from_book(game, batch, player, page, slot):
-    """效果指示:自魔書任意頁取搭檔卡裝備到指定魔物(已有搭檔時無效果)。"""
-    if slot.partner is not None:
+    """效果指示:自魔書任意頁取搭檔卡裝備到指定魔物(已有搭檔或 E-055 選定時無效果)。"""
+    from ..engine import partner_attach_blocked
+    if slot.partner is not None or partner_attach_blocked(game, player, slot):
         return False
     number = take_from_book(game, batch, player, page)
     slot.partner = number
@@ -293,17 +360,37 @@ def discard_from_book(game, batch, owner, page, source):
 
 
 def partner_discard_guarded(game, player, slot) -> bool:
-    """player 的這隻魔物身上的搭檔不會被對手的效果棄掉(M-049;魔物的效果被禁止時不生效)。"""
-    from ..engine import mamodo_effect_block
+    """player 的這隻魔物身上的搭檔不會被對手的效果棄掉(M-049;魔物的效果被禁止時不生效)。
+    PR-014 選定的搭檔(partner_guard,綁在那張搭檔)也是;事件的效果,不受「使えない」影響。
+    M-107 作用中時 player 場上的搭檔都不會被棄掉(不論誰的效果;【ステイ】,不受「使えない」影響)。"""
+    from ..engine import mamodo_effect_block, partner_discard_blocked
+    if slot.partner and partner_discard_blocked(game, player):
+        return True
+    if slot.partner and any(m.kind == "partner_guard" and m.target_player == player and m.target_slot == slot.uid
+                            and m.data.get("card") == slot.partner for m in game.state.modifiers):
+        return True
     return slot.top in reg.PARTNER_DISCARD_GUARD and not mamodo_effect_block(game, player, slot)
 
 
 def discard_partner(game, batch, player, slot, source):
-    """把場上魔物所裝的搭檔卡棄掉。"""
+    """把場上魔物所裝的搭檔卡棄掉。M-107 作用中(player 場上的搭檔不會被棄掉)時不棄,回傳 None。"""
     from ..engine import discard_attached_partner
     if not slot.partner:
         return None
+    if partner_discard_prevented(game, batch, player, slot, source):
+        return None
     return discard_attached_partner(game, batch, player, slot, reason=source)
+
+
+def partner_discard_prevented(game, batch, player, slot, source) -> bool:
+    """M-107:player 場上的搭檔不會被棄掉;擋下時發 partner_discard_prevented 並回傳 True。"""
+    from ..engine import partner_discard_blocked
+    if not partner_discard_blocked(game, player):
+        return False
+    if batch is not None:
+        game.emit(batch, "partner_discard_prevented", player=player, slot=slot.uid, card=slot.partner,
+                  source=source)
+    return True
 
 
 # ---------------------------------------------------------------- 「自分の魔本をめくる/もどす」効果(P-010/P-018 條款)
@@ -358,7 +445,7 @@ def unselectable_by(game, chooser, owner, slot) -> bool:
     from ..engine import card_effect_blocked
     st = game.state
     if chooser != owner and any(m.kind == "unselectable" and m.target_player == owner and m.active(st.turn_no)
-                                and m.data.get("mamodo") == family(game, slot) for m in st.modifiers):
+                                and shares_name(m.data.get("mamodo"), family(game, slot)) for m in st.modifiers):
         return True
     spec = reg.UNSELECTABLE.get(slot.top)
     if spec is None:
@@ -368,16 +455,31 @@ def unselectable_by(game, chooser, owner, slot) -> bool:
     return not card_effect_blocked(game, owner, slot, slot.top)
 
 
-def selectable_opponent_slots(game, chooser) -> list:
+def selectable_opponent_slots(game, chooser, *, discard: bool = False) -> list:
     """chooser 的效果「選ぶ」時可選的對手魔物(game-engine「不能被對手選擇的魔物」「雙方都不能選擇的魔物」)。
-    所有「由效果選對手魔物」的地方都用它。"""
+    所有「由效果選對手魔物」的地方都用它。石版状態的魔物不能選;discard(選來棄掉)時可以
+    (game-engine「石版状態與效果的選擇」)。"""
     owner = 1 - chooser
-    return [s for s in game.state.players[owner].slots if not unselectable_by(game, chooser, owner, s)]
+    return [s for s in game.state.players[owner].slots
+            if (discard or not s.petrified) and not unselectable_by(game, chooser, owner, s)]
 
 
-def selectable_own_slots(game, player) -> list:
-    """player 的效果「選ぶ」時可選的自己魔物(M-075 / Ex-099 雙方都不能選)。"""
-    return [s for s in game.state.players[player].slots if not unselectable_by(game, player, player, s)]
+def empties_own_field(game, player, slot) -> bool:
+    """棄掉 slot 會讓 player 自己場上變成 0 體(game-engine「不能自己讓場上變成 0 體」):它是唯一的魔物槽
+    (石版状態也算在場上),且不是棄掉時留下下層卡的疊放頂層(M-027;M-097 的效果沒被擋下時)。"""
+    from ..engine import card_effect_blocked
+    slots = game.state.players[player].slots
+    if len(slots) != 1 or slots[0] is not slot:
+        return False
+    keeps = slot.top in reg.DETACH_KEEP_UNDER or (
+        slot.top in reg.KEEP_UNDER_ON_DISCARD and not card_effect_blocked(game, player, slot, slot.top))
+    return not (len(slot.stack) > 1 and keeps)
+
+
+def selectable_own_slots(game, player, *, discard: bool = False) -> list:
+    """player 的效果「選ぶ」時可選的自己魔物(M-075 / Ex-099 雙方都不能選);石版状態同上。"""
+    return [s for s in game.state.players[player].slots
+            if (discard or not s.petrified) and not unselectable_by(game, player, player, s)]
 
 
 def slot_option(player, slot, card=None, **extra):
@@ -414,15 +516,25 @@ def choose_or_auto(game, batch, *, kind, player, options, data=None, source=None
 
 # ---------------------------------------------------------------- 互動式硬幣
 
+def coin_change_blocked(game, player) -> bool:
+    """Ex-084:player 不能使用「投げたコインをふりなおす / オモテにする / ウラにする」效果(重擲含 M-019 的令對手重擲);
+    E-011「投げなおす」不是這類效果,不受影響(card-effects design「第 5 賽季搭檔卡的解讀」)。"""
+    from ..engine import _field_cards
+    return bool(_field_cards(game, 1 - player, reg.BLOCK_OPPONENT_COIN_CHANGE))
+
+
 def _reflip_slots(game, player, coins):
-    """player 場上可用的擲幣重擲魔物槽(coins:"self" 重擲自己擲的 / "opponent" 令對手重擲),依場上順序。
+    """player 場上可用的擲幣重擲魔物槽(coins:"self" 重擲自己擲的 / "opponent" 令對手重擲;登記為 "either"
+    的兩者都算),依場上順序。重擲一律由擲幣者擲(_reflip_one),M-103 重擲對手的硬幣也算對手擲的(比照 M-019)。
     重擲是「魔物の効果」:受「魔物の効果」全體限制(E-025)與個別封鎖(E-024);每回合次數與 MP 依登記
     (M-012 / M-019 免費 1 次、Ex-026 MP 1 共 2 次)。"""
     from ..engine import mamodo_effect_block, uses_this_turn
     ps = game.state.players[player]
     out = []
+    if coin_change_blocked(game, player):
+        return out
     for s in ps.slots:
-        if reg.COIN_REFLIP.get(s.top) != coins:
+        if reg.COIN_REFLIP.get(s.top) not in (coins, "either"):
             continue
         mp_cost, per_turn = reg.COIN_REFLIP_COST.get(s.top, (0, 1))
         if (uses_this_turn(ps, f"mamodo:{s.top}") < per_turn and ps.mp >= mp_cost
@@ -500,26 +612,28 @@ def _set_heads_sources(game, player, data=None):
     """player 場上可用的「把自己擲的硬幣改成正面」來源 (卡號, 魔物槽, zone):魔物卡(M-034,「魔物の効果」)
     與搭檔卡(P-039,「パートナーの効果」),各自受對應的「使えない」限制。同一張卡只列一次。
     限定戰術使用者的來源(P-045)只在這次擲幣是該家族使用的戰術時列出。"""
-    from ..engine import mamodo_effect_block, partner_effects_blocked, restricted
+    from ..engine import mamodo_effect_block, partner_discard_blocked, partner_effects_blocked, restricted
     from ..state import NO_DISCARD_COST_EFFECTS
     out, seen = [], set()
-    if restricted(game, player, NO_DISCARD_COST_EFFECTS):   # S-144:登記的都是「このカードを捨て札にする→」
-        return out
+    if restricted(game, player, NO_DISCARD_COST_EFFECTS) or coin_change_blocked(game, player):
+        return out   # S-144:登記的都是「このカードを捨て札にする→」;Ex-084
     user = _coin_spell_user_family(game, data)
 
     def applies(number):
         need = reg.COIN_SET_HEADS_USER.get(number)
-        return need is None or need == user
+        return need is None or shares_name(need, user)
 
     from ..engine import own_mamodo_discard_blocked
     own_block = own_mamodo_discard_blocked(game, player)   # P-048:魔物卡改正面要棄掉自己
     for s in game.state.players[player].slots:
         if (s.top in reg.COIN_SET_HEADS and s.top not in seen and applies(s.top) and not own_block
-                and not mamodo_effect_block(game, player, s)):
+                and not mamodo_effect_block(game, player, s)
+                and not empties_own_field(game, player, s)):     # 不能自己讓場上變成 0 體
             out.append((s.top, s, "mamodo"))
             seen.add(s.top)
         if (s.partner in reg.COIN_SET_HEADS and s.partner not in seen and applies(s.partner)
-                and not partner_effects_blocked(game, player, s)):
+                and not partner_effects_blocked(game, player, s)
+                and not partner_discard_blocked(game, player)):          # M-107:不能棄掉搭檔(P-039)
             out.append((s.partner, s, "partner"))
             seen.add(s.partner)
     return out

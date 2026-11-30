@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from ..engine.cards import EVENT, MAMODO, MJ12, PARTNER, SPELL
 from ..engine.effects import registry as reg
-from ..engine.effects.primitives import family
+from ..engine.effects.primitives import families
 from ..engine.engine import _spell_any_page_standby, _spell_usable_by, mamodo_attack_spec, mamodo_defense_spec
 from ..engine.state import BOOK_SIZE, GAME_OVER, START, STEP_DEFENSE, Game
 
@@ -26,6 +26,8 @@ def candidates(game: Game, player: int) -> list[dict]:
         if st.pending.player != player:
             return []
         opts = st.pending.options
+        if st.pending.kind == "stone_recovery":
+            return _stone_recovery_choices(game, player)
         return [{"type": "choose", "value": choice_value(opts, i)} for i in range(len(opts))]
     if st.phase == START:
         return [{"type": "flip_pages", "count": n} for n in range(4)]
@@ -37,7 +39,20 @@ def candidates(game: Game, player: int) -> list[dict]:
     if st.battle_in is not None:
         return [{"type": "battle_in_response", "allow": True}] + _actions(game, player)
     return ([{"type": "pass"}] + _actions(game, player)
-            + _spell_declarations(game, player, "declare_attack") + _mamodo_attacks(game, player))
+            + _spell_declarations(game, player, "declare_attack") + _mamodo_attacks(game, player)
+            + _field_attacks(game, player))
+
+
+def _stone_recovery_choices(game: Game, player: int) -> list[dict]:
+    """石版魔物の回復:全部不處理,或依魔力由高到低回復 MP 付得起的數量(不捨棄)。"""
+    from ..engine.engine import STONE_RECOVERY_MP, power_breakdown
+    ps = game.state.players[player]
+    stones = sorted((s for s in ps.slots if s.petrified), key=lambda s: -power_breakdown(game, player, s)[0])
+    count = min(len(stones), ps.mp // STONE_RECOVERY_MP)
+    out = [{"type": "choose", "value": {}}]
+    if count:
+        out.insert(0, {"type": "choose", "value": {str(s.uid): "recover" for s in stones[:count]}})
+    return out
 
 
 def _actions(game: Game, player: int) -> list[dict]:
@@ -50,7 +65,7 @@ def _actions(game: Game, player: int) -> list[dict]:
             out.append({"type": "play_card", "page": page})
         elif card.type == PARTNER:   # 對應的魔物各一個(兩隻對應魔物時由 NPC 選擇裝備對象)
             out += [{"type": "play_card", "page": page, "slot_uid": s.uid} for s in ps.slots
-                    if family(game, s) == card.related_mamodo and s.partner is None]
+                    if card.related_mamodo in families(game, s) and s.partner is None]
         elif card.type == EVENT or (card.type == SPELL and card.effect_icon == "nonbattle"):
             out.append({"type": "use_book_card", "page": page})
     # 待命允許從任意頁使用的非戰鬥戰術(P-025)
@@ -122,6 +137,13 @@ def _mamodo_defenses(game: Game, player: int) -> list[dict]:
 def _mamodo_attacks(game: Game, player: int) -> list[dict]:
     return [{"type": "declare_attack", "mode": "mamodo", "slot_uid": slot.uid}
             for slot in game.state.players[player].slots if mamodo_attack_spec(game, player, slot)]
+
+
+def _field_attacks(game: Game, player: int) -> list[dict]:
+    """場上卡的效果攻擊(MJ-007)。"""
+    from ..engine.effects import registry as reg
+    return [{"type": "declare_attack", "mode": "field", "field_uid": f.uid}
+            for f in game.state.players[player].field_cards if f.card in reg.FIELD_ATTACK]
 
 
 def other_actions_available(game: Game, player: int) -> bool:

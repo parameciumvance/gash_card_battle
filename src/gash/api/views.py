@@ -9,8 +9,8 @@ viewer 取值:0 / 1 / "spectator" / "all"(本機模式全視角)。
 from __future__ import annotations
 
 from ..engine.engine import (
-    _spell_any_page_standby, _spell_usable_by, ability_block, attack_undefendable, effect_block_sources, end_flip_loses, start_flip_end_loses,
-    event_cost_breakdown,
+    _spell_any_page_standby, _spell_usable_by, ability_block, attack_target_condition_ok, field_attack_block, field_attack_spec, attack_undefendable, effect_block_sources, end_flip_loses, start_flip_end_loses,
+    display_attack, event_cost_breakdown,
     event_limit, exhausted_spell_pages, mamodo_attack_spec, mamodo_defense_spec, partner_targets, play_block,
     power_breakdown, restriction_live,
     reveals_open_pages,
@@ -59,13 +59,16 @@ def _slot_view(game: Game, player: int, slot, viewer=None) -> dict:
         "stack": list(slot.stack),
         "top": slot.top,
         "injured": slot.injured,
+        "petrified": slot.petrified,   # 石版状態(公開)
         "partner": slot.partner,
         "partner_owner": slot.partner_owner,   # 借來的搭檔(M-058)的持有者;None 為魔物槽的玩家
         "power": power,
         "power_breakdown": power_items,   # 逐項加總等於 power(公開)
         # 失效中的常駐效果:頂層與搭檔中被「使えない」擋下者與限制來源(限制是公開的)
-        "blocked_effects": [{"card": n, "by": by} for n in (slot.top, slot.partner)
-                            if reg.has_passive(n) and (by := effect_block_sources(game, player, slot, n))],
+        # 石版状態的魔物另有石版標示,不列(效果全部不能用)
+        "blocked_effects": [] if slot.petrified else [
+            {"card": n, "by": by} for n in (slot.top, slot.partner)
+            if reg.has_passive(n) and (by := effect_block_sources(game, player, slot, n))],
         "ability": _ability_view(slot.top),
         "partner_ability": _ability_view(slot.partner),
         "mamodo_attack": _public_spec(mamodo_attack_spec(game, player, slot)),   # 魔物效果攻擊規格(M-027 / S-113)
@@ -92,8 +95,13 @@ def _field_card_view(game: Game, player: int, fc, viewer=None) -> dict:
     ps = game.state.players[player]
     view = {"uid": fc.uid, "card": fc.card, "ability": _ability_view(fc.card),
             "ability_used": _used(ps, "field", fc.card, bool(spec and spec.per_game))}
+    attack = field_attack_spec(game, player, fc)   # 場上卡的效果攻擊(MJ-007)
+    if attack is not None:
+        view["attack"] = {k: attack[k] for k in ("mp_cost", "power", "damage")}
     if can_see_player(viewer, player):
-        view["ability_block"] = ability_block(game, player, "field", None, fc.card)
+        view["ability_block"] = ability_block(game, player, "field", fc, fc.card)
+        if attack is not None:
+            view["attack_block"] = field_attack_block(game, player, fc)
     return view
 
 
@@ -107,10 +115,12 @@ def _borrowed_block(game: Game, p: int):
 
 def _attack_used(game, player, ps, slot):
     """魔物效果攻擊本回合已用滿次數(M-068 每回合 2 次)時為 "turn"。"""
-    from ..engine.engine import _ability_reuse_standby, mamodo_attack_condition_ok
+    from ..engine.engine import _ability_reuse_standby, book_damage_effects_blocked, mamodo_attack_condition_ok
     spec = mamodo_attack_spec(game, player, slot)
     if spec and not mamodo_attack_condition_ok(game, player, slot, spec):
         return "condition"                                                  # Ex-052 / Ex-055
+    if spec and book_damage_effects_blocked(game, player):
+        return "book_damage_blocked"                                        # P-053
     if spec and uses_this_turn(ps, spec["key"]) >= spec["per_turn"] and _ability_reuse_standby(game, player, slot) is None:
         return "turn"
     return False
@@ -146,7 +156,8 @@ def _spell_users(game: Game, p: int, page: int, card) -> list[dict]:
     for s in game.state.players[p].slots:
         if not (card.is_command_spell or _spell_usable_by(game, p, s, card)):
             continue
-        user = {"slot_uid": s.uid, "cost": spell_cost(game, p, page, card, slot=s),
+        user = {"slot_uid": s.uid, "cost": spell_cost(game, p, page, card, slot=s,
+                                                           attack=display_attack(game, p, card)),
                 "locked": spell_block(game, p, s, card=card) == "spell.mamodo_locked"}
         if side:
             user["power"], user["power_breakdown"] = spell_power_preview(game, p, s, card.number, side)
@@ -183,16 +194,16 @@ def _any_page_spells(game: Game, p: int) -> list[dict]:
         card = game.db[ps.card_at(page)]
         entry = {"page": page, "card": card.number}
         if card.type == "event":
-            cost, items = event_cost_breakdown(game, p, card)
-            delta = sb.data.get("cost_delta", 0)
-            if delta:
-                items = items + [{"kind": "any_page_cost", "source": sb.source, "amount": delta}]
-            entry.update(cost=cost + delta, cost_breakdown=items, condition_ok=_condition_ok(game, p, card))
+            cost, items = event_cost_breakdown(game, p, card, sb.data.get("cost_delta", 0), sb.source)
+            entry.update(cost=cost, cost_breakdown=items, condition_ok=_condition_ok(game, p, card))
         else:
-            entry["cost"], entry["cost_breakdown"] = spell_cost_breakdown(game, p, page, card)
+            entry["cost"], entry["cost_breakdown"] = spell_cost_breakdown(
+                game, p, page, card, attack=display_attack(game, p, card))
             entry["users"] = _spell_users(game, p, page, card)
             if card.effect_icon == "nonbattle":
                 entry["condition_ok"] = _condition_ok(game, p, card)
+            elif card.can_attack():
+                entry["condition_ok"] = attack_target_condition_ok(game, p, card)
         out.append(entry)
     return out
 
@@ -208,7 +219,8 @@ def _player_view(game: Game, p: int, viewer) -> dict:
             card = game.db[number]
             entry = {"page": page, "card": number}
             if card.type == "spell":
-                entry["cost"], entry["cost_breakdown"] = spell_cost_breakdown(game, p, page, card)
+                entry["cost"], entry["cost_breakdown"] = spell_cost_breakdown(
+                game, p, page, card, attack=display_attack(game, p, card))
                 if can_see_player(viewer, p):
                     entry["users"] = _spell_users(game, p, page, card)
             elif card.type == "event":
@@ -219,6 +231,8 @@ def _player_view(game: Game, p: int, viewer) -> dict:
                     entry["targets"] = [s.uid for s in partner_targets(game, p, card)]
             if can_see_player(viewer, p) and (card.type == "event" or card.effect_icon == "nonbattle"):
                 entry["condition_ok"] = _condition_ok(game, p, card)
+            elif can_see_player(viewer, p) and card.type == "spell" and card.can_attack():
+                entry["condition_ok"] = attack_target_condition_ok(game, p, card)   # 攻擊時選得到對手魔物
             if page in in_use:
                 entry["in_use"] = True  # 持有者視角亦附標,供前端高亮
         else:
@@ -273,6 +287,7 @@ def snapshot(game: Game, viewer) -> dict:
             "step": b.step,
             "attack_spell": b.attack_spell,
             "attack_slot": b.attack_slot,
+            "attack_card": b.data.get("attack_field_card"),   # 場上卡的攻擊(MJ-007):沒有攻擊的魔物
             "attack_negated": b.attack_negated,
             "attack_undefendable": attack_undefendable(game, b),
             "defense_spell": b.defense_spell,
@@ -357,6 +372,8 @@ def _effects_view(game: Game) -> list[dict]:
 _PUBLIC_EFFECT_DATA = {"mamodo": str, "card": str, "power_delta": int, "cost_delta": int, "optional": bool,
                        "used": bool,   # used:E-010 借用的效果本回合是否已使用
                        "side": str,    # side:MJ-002 / MJ-005 加成的是攻擊或防禦
+                       "phase": str,   # phase:Ex-054 的封鎖只在戰鬥階段("battle");E-056 沒有
+                       "opponent_attack": bool,   # opponent_attack:S-153 在持有者的對手的回合、對手每次攻擊時解決
                        "attr": str,    # attr:P-029 可使用的戰術屬性(日文元素名)
                        "amount": int,  # amount:E-038 待命的 MP 增加量(持續效果另有同名欄位)
                        "page": int,    # page:S-098 選定要重用的戰術頁(本回合已使用、已公開)

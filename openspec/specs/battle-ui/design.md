@@ -86,6 +86,11 @@
 - 放大檢視疊放中的魔物(`stack` ≥ 2)時,`renderZoom` 在行動區上方加 `.zoom-stack`,列出疊在下方的卡(由上而下);點小卡以 `ZOOM = {num, ctx: null, back}` 改為純展示,`back` 存在時加「返回」按鈕(`keepOpen`,不關閉檢視)回到原魔物。疊放是公開資訊,雙方都可看。
 - 頁位 `bookPageSlotEl` 的移除:只有牌組編輯器傳入 `actions.remove`。選中的有卡頁位顯示 `.slot-remove`「移除」按鈕,Delete / Backspace 同效;再點已選中的頁只取消選取,不移除(避免連點誤刪)。金手指不傳 `remove`,魔書不能有空頁。
 - 篩選列 `renderCardPoolFilters`、卡池 `renderCardPool`、頁位 `bookPageSlotEl` 由牌組編輯器與金手指共用,差異以參數(`detail`)傳入,不在函式內判斷呼叫端。篩選的設計(類型多選、魔物與產品單選、彈出網格、事件規則)見 `deck-builder/design.md`;金手指是 `<dialog>`,篩選網格的 Esc 只收起網格(`stopPropagation`),不關閉視窗。
+- 身分行與風味文(card-flavor-identity,2026-11-15):`opts.fullName`(放大檢視與詳情面板)時,效果文之後依實體卡順序加 `.cidentity` 與 `.cflavor`(每行 `.cflavor-line`,版本標記 `.cflavor-src`、本文 `.cflavor-text`);小卡面不加。
+  - 身分行由 `cardIdentity(def)` 依 `cards.json` 的 `spell_no` / `partners` / `related_mamodo` 與介面字串 `card.identity.*` 組成(使用者決定的寫法:ja「〇〇第1の術」、zh-TW「〇〇第1咒語」、en「〇〇's 1st Spell」;指令戰術、魔物的搭檔、搭檔的魔物各一個樣板)。不存成文字,改譯名時自動跟著變。英文序數由 `spellOrdinal` 產生,其他語言直接用數字;所有語言的樣板參數相同(i18n 測試要求)。
+  - 名字由 `localName(name_ja)` 查目前語言:同 `name_ja` 的卡名 → 去掉括號註記後的家族名(バルトロ、ロブノス 的戰術對應的是家族名,卡名都帶「（アーマー体）」之類)→ 文字檔的 `_names`(沒有卡的搭檔,如 ヘンリカ・アボット)→ 原文。載入文字檔時把底線開頭的保留鍵移出 `TEXT`,`_names` 存到 `TEXT_NAMES`。
+  - 風味文斜體、較淡,上方以虛線與效果文 / 身分行分隔;版本標記用介面字串 `card.flavor_src.<src>`(含括號,如「【零食】」),粗體、不斜體。
+- 石版状態(stone-tablet-state):場上卡面以 `stoneCoverEl` 覆蓋卡背、魔物頭像(`artCrop` + `MAMODO_ART`,卡圖無法載入時用卡名)與「石版狀態」字樣,不橫放(使用者決定:卡背但顯示小頭像)。放大檢視與詳情面板顯示正面,資訊列加 `.ctag-petrified` 標籤。結束階段的回復在行動列的決策提示中逐體選擇(`stoneRecoveryEl`),按「完成」一次送出;石版魔物不標成盤面可點選的目標。規則頁「傷害、負傷與保護」段落加入石版狀態的說明。
 
 ## 對決舞台的攻防卡面
 
@@ -119,6 +124,15 @@
 - 決策選項 `zone: "field"` 對到 `PICK.field`(`玩家:uid`),獨立卡區的卡 / 小圖示以 `markPickable` 發光;對應不到時照舊直接列在決策提示中。
 - 動畫:`card_played` 的 `zone: "field"` 飛到 `[data-field-uid]`(手機為小圖示,找不到時飛到獨立卡區);`card_discarded` 的 `zone: "field"` 從該卡飛向棄牌區格。卡號正則(`CARD_NO` 等)加入 `MJ-`。
 - MJ-006 觸發時的事件 `field_card_effect` 有自己的行動記錄文字;MJ-002 / MJ-005 的作用中效果依 `side` 顯示攻擊或防禦,魔力明細項為 `breakdown.side_power`。
+
+## 場上卡的效果攻擊(season5-mj12)
+
+- 獨立卡區的卡有 `attack`(快照 `field_cards[].attack` / `attack_block`)時,`fieldCardButtons` 經 `fieldAttackButtons` 提供「攻擊」(`ui.field_attack`),停用原因:`used` → `ui.ability.used_turn`、`mp` → `mpReason`、其他 → `error.attack.<code>`、不能行動 → `nonbattleWaitReason`。
+- 對決舞台:`battle_in.card` 時提示用 `ui.battle_in_hint_field`、卡圖用該卡;戰鬥中 `battle.attack_card` 代替攻擊魔物名(卡圖沿用明細的固定魔力來源)。記錄:`battle_in_check` / `battle_started` 帶 `card` 時用 `*_field`,另有 `field_attack_declared`、`field_attack_failed`。
+
+## 作用中效果中的戰術名稱(season5-spells-basic)
+
+- 依戰術名稱比對的持續效果(PR-010 `spell_named` 的 `data["name"]`、S-159 `spell_cost_zero_named` 的 `data["names"]`)由引擎以日文名稱完全相符比對;`effectText` 的 `{name}` 經 `localName` 換成該語言的卡名,多個名稱以 `ui.sep.list` 連接。原本 PR-010 直接顯示日文原名(使用者發現,2026-11-21)。
 
 ## 借用效果入口(E-010)
 

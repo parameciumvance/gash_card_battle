@@ -955,6 +955,111 @@
   ]
  },
  {
+  "number": "E-055",
+  "type": "event",
+  "name_ja": "金山",
+  "related_mamodo": null,
+  "cost": 4,
+  "ad": "A",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "【ステイ】相手のパートナーのついていない魔物1体を選ぶ。このゲーム中、相手はその魔物にパートナーカードをつけられない。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "level-5"
+  ]
+ },
+ {
+  "number": "E-056",
+  "type": "event",
+  "name_ja": "およしになっておとのさま",
+  "related_mamodo": null,
+  "cost": 1,
+  "ad": "AD",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "【ステイ】相手の場のカードをすべて選ぶ。このターン中、相手はそのカードの効果を使えない。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "level-5",
+   "level-s",
+   "re"
+  ]
+ },
+ {
+  "number": "E-057",
+  "type": "event",
+  "name_ja": "コック",
+  "related_mamodo": null,
+  "cost": 0,
+  "ad": "A",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "相手の、2枚以上のカードが重なった魔物1体を選ぶ。その魔物の一番下のカードを残し、上のカードすべてを捨て札にする。【ステイ】このターン中、相手はその魔物の「魔物の効果」を使えない。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "level-5"
+  ]
+ },
+ {
+  "number": "E-058",
+  "type": "event",
+  "name_ja": "これが恋というものなのね",
+  "related_mamodo": null,
+  "cost": 1,
+  "ad": "A",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "コインをウラが出るまで投げ続ける。オモテの回数×2、自分のMPをふやす。オモテが5回以上のときは、自分のMPをふやさず、自分の魔本を1枚めくる。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "level-5"
+  ]
+ },
+ {
+  "number": "E-059",
+  "type": "event",
+  "name_ja": "プレゼント",
+  "related_mamodo": null,
+  "cost": 0,
+  "ad": "A",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "自分のMPを1へらし、へらした数だけ相手のMPをふやす。【スタンバイ】そうしたなら、次のターンのエンドフェイズに、相手のMPを3へらし、へらした数だけ自分のMPを3ふやす。相手のMPを3へらせないとき(MPがへらせないとき、MPが2以下のとき)、相手のMPをへらさず、相手の魔本を1枚めくる。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "level-5"
+  ]
+ },
+ {
+  "number": "E-060",
+  "type": "event",
+  "name_ja": "目覚めよ！石版魔物！",
+  "related_mamodo": null,
+  "cost": 1,
+  "ad": "A",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "次の効果の、片方または両方を、好きな順で使う。●自分の魔本の好きなページから石版魔物を何枚でも選び、場に出す。●自分の「石版状態」の魔物すべてを選び、「健康状態」にする。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "level-5",
+   "re"
+  ]
+ },
+ {
   "number": "Ex-000",
   "type": "event",
   "name_ja": "１０００年に１度の戦い",
@@ -989,6 +1094,9 @@
   "damage": null,
   "sets": [
    "ex-sheet-1"
+  ],
+  "partners": [
+   "高嶺清麿"
   ]
  },
  {
@@ -1009,6 +1117,9 @@
   "sets": [
    "ex-sheet-1",
    "tbb1"
+  ],
+  "partners": [
+   "詞音"
   ]
  },
  {
@@ -1029,6 +1140,9 @@
   "sets": [
    "ex-sheet-1",
    "tbb1"
+  ],
+  "partners": [
+   "遠藤喜一郎"
   ]
  },
  {
@@ -1048,6 +1162,9 @@
   "damage": null,
   "sets": [
    "ex-sheet-1"
+  ],
+  "partners": [
+   "窪塚泳太"
   ]
  },
  {
@@ -1067,6 +1184,9 @@
   "damage": null,
   "sets": [
    "ex-sheet-1"
+  ],
+  "partners": [
+   "大海恵"
   ]
  },
  {
@@ -1086,6 +1206,9 @@
   "damage": null,
   "sets": [
    "ex-sheet-1"
+  ],
+  "partners": [
+   "清兵衛"
   ]
  },
  {
@@ -1211,7 +1334,8 @@
   "damage": 2,
   "sets": [
    "ex-sheet-1"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "Ex-014",
@@ -1230,7 +1354,8 @@
   "damage": 1,
   "sets": [
    "ex-sheet-1"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "Ex-015",
@@ -1249,7 +1374,8 @@
   "damage": null,
   "sets": [
    "ex-sheet-1"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "Ex-016",
@@ -1268,7 +1394,8 @@
   "damage": 1,
   "sets": [
    "ex-sheet-1"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "Ex-017",
@@ -1287,7 +1414,8 @@
   "damage": 1,
   "sets": [
    "ex-sheet-1"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "Ex-018",
@@ -1306,7 +1434,8 @@
   "damage": null,
   "sets": [
    "ex-sheet-1"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "Ex-019",
@@ -1325,7 +1454,8 @@
   "damage": null,
   "sets": [
    "ex-sheet-1"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "Ex-020",
@@ -1344,7 +1474,8 @@
   "damage": 3,
   "sets": [
    "ex-sheet-1"
-  ]
+  ],
+  "spell_no": 4
  },
  {
   "number": "Ex-021",
@@ -1435,6 +1566,9 @@
   "sets": [
    "ex-sheet-2",
    "tbb2"
+  ],
+  "partners": [
+   "高嶺清麿"
   ]
  },
  {
@@ -1455,6 +1589,9 @@
   "sets": [
    "ex-sheet-2",
    "tbb1"
+  ],
+  "partners": [
+   "パルコ・フォルゴレ"
   ]
  },
  {
@@ -1475,6 +1612,9 @@
   "sets": [
    "ex-sheet-2",
    "tbb1"
+  ],
+  "partners": [
+   "ハカセ"
   ]
  },
  {
@@ -1494,6 +1634,9 @@
   "damage": null,
   "sets": [
    "ex-sheet-2"
+  ],
+  "partners": [
+   "シェリー"
   ]
  },
  {
@@ -1513,6 +1656,9 @@
   "damage": null,
   "sets": [
    "ex-sheet-2"
+  ],
+  "partners": [
+   "デュフォー"
   ]
  },
  {
@@ -1532,6 +1678,9 @@
   "damage": null,
   "sets": [
    "ex-sheet-2"
+  ],
+  "partners": [
+   "リィエン"
   ]
  },
  {
@@ -1553,6 +1702,9 @@
    "ex-sheet-2",
    "tbb2",
    "re"
+  ],
+  "partners": [
+   "ウルル"
   ]
  },
  {
@@ -1573,6 +1725,9 @@
   "sets": [
    "ex-sheet-2",
    "tbb1"
+  ],
+  "partners": [
+   "ナゾナゾ博士"
   ]
  },
  {
@@ -1685,7 +1840,8 @@
   "damage": 1,
   "sets": [
    "ex-sheet-2"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "Ex-039",
@@ -1704,7 +1860,8 @@
   "damage": 2,
   "sets": [
    "ex-sheet-2"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "Ex-040",
@@ -1723,7 +1880,8 @@
   "damage": 2,
   "sets": [
    "ex-sheet-2"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "Ex-041",
@@ -1742,7 +1900,8 @@
   "damage": 2,
   "sets": [
    "ex-sheet-2"
-  ]
+  ],
+  "spell_no": 5
  },
  {
   "number": "Ex-042",
@@ -1761,7 +1920,8 @@
   "damage": 2,
   "sets": [
    "ex-sheet-2"
-  ]
+  ],
+  "spell_no": 4
  },
  {
   "number": "Ex-043",
@@ -1780,7 +1940,8 @@
   "damage": 1,
   "sets": [
    "ex-sheet-2"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "Ex-044",
@@ -1799,7 +1960,8 @@
   "damage": null,
   "sets": [
    "ex-sheet-2"
-  ]
+  ],
+  "spell_no": 6
  },
  {
   "number": "Ex-045",
@@ -1889,6 +2051,9 @@
   "sets": [
    "festa-2004-spring",
    "tbb2"
+  ],
+  "partners": [
+   "モーリス"
   ]
  },
  {
@@ -1931,6 +2096,9 @@
   "sets": [
    "ex-sheet-3",
    "tbb1"
+  ],
+  "partners": [
+   "高嶺清麿"
   ]
  },
  {
@@ -1950,6 +2118,9 @@
   "damage": null,
   "sets": [
    "ex-sheet-3"
+  ],
+  "partners": [
+   "リィエン"
   ]
  },
  {
@@ -1970,6 +2141,9 @@
   "sets": [
    "ex-sheet-3",
    "tbb1"
+  ],
+  "partners": [
+   "ウルル"
   ]
  },
  {
@@ -1991,6 +2165,9 @@
    "ex-sheet-3",
    "tbb2",
    "re"
+  ],
+  "partners": [
+   "ナゾナゾ博士"
   ]
  },
  {
@@ -2010,6 +2187,9 @@
   "damage": null,
   "sets": [
    "ex-sheet-3"
+  ],
+  "partners": [
+   "ゴルドー"
   ]
  },
  {
@@ -2030,7 +2210,10 @@
   "sets": [
    "ex-sheet-3"
   ],
-  "stone_tablet": true
+  "stone_tablet": true,
+  "partners": [
+   "ヘンリカ・アボット"
+  ]
  },
  {
   "number": "Ex-057",
@@ -2050,7 +2233,10 @@
   "sets": [
    "ex-sheet-3"
   ],
-  "stone_tablet": true
+  "stone_tablet": true,
+  "partners": [
+   "ポール・カーン"
+  ]
  },
  {
   "number": "Ex-058",
@@ -2070,7 +2256,10 @@
   "sets": [
    "ex-sheet-3"
   ],
-  "stone_tablet": true
+  "stone_tablet": true,
+  "partners": [
+   "フランソワーズ・カルダン"
+  ]
  },
  {
   "number": "Ex-059",
@@ -2145,7 +2334,8 @@
   "damage": 2,
   "sets": [
    "ex-sheet-3"
-  ]
+  ],
+  "spell_no": 5
  },
  {
   "number": "Ex-063",
@@ -2164,7 +2354,8 @@
   "damage": null,
   "sets": [
    "ex-sheet-3"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "Ex-064",
@@ -2183,7 +2374,8 @@
   "damage": null,
   "sets": [
    "ex-sheet-3"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "Ex-065",
@@ -2203,7 +2395,8 @@
   "sets": [
    "ex-sheet-3",
    "tbb2"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "Ex-066",
@@ -2222,7 +2415,8 @@
   "damage": 2,
   "sets": [
    "ex-sheet-3"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "Ex-067",
@@ -2241,7 +2435,8 @@
   "damage": 2,
   "sets": [
    "ex-sheet-3"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "Ex-068",
@@ -2260,7 +2455,8 @@
   "damage": 1,
   "sets": [
    "ex-sheet-3"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "Ex-069",
@@ -2370,6 +2566,497 @@
   ]
  },
  {
+  "number": "Ex-075",
+  "type": "mamodo",
+  "name_ja": "ガッシュ・ベル",
+  "related_mamodo": "ガッシュ・ベル",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《ここは通さぬ!》MPを1へらす→このバトルの、相手の、術以外による攻撃1つを無効にする。",
+  "effect_icon": "battle",
+  "power": {
+   "base": 4000
+  },
+  "damage": null,
+  "sets": [
+   "ex-sheet-4",
+   "re"
+  ],
+  "partners": [
+   "高嶺清麿"
+  ]
+ },
+ {
+  "number": "Ex-076",
+  "type": "mamodo",
+  "name_ja": "ゾフィス（ロード）",
+  "related_mamodo": "ゾフィス",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《焦燥》使用を宣言する→この効果は、このターン中に、自分が合計3以上のダメージを受けていれば使える。相手の魔本に2ダメージ。",
+  "effect_icon": null,
+  "power": {
+   "base": 5500
+  },
+  "damage": null,
+  "sets": [
+   "ex-sheet-4",
+   "tbb2"
+  ],
+  "partners": [
+   "ココ"
+  ]
+ },
+ {
+  "number": "Ex-077",
+  "type": "mamodo",
+  "name_ja": "ウマゴン（シュドルク形態）",
+  "related_mamodo": "ウマゴン",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "「シュドルク」を使わないと場に出せない。1アクションを使って、下のカードを残してこのカードを捨て札にできる。《金色のたてがみ》MPを1へらす→相手が直前に使った、自分(このカードの持ち主)のMPをへらす効果1つを無効にする。",
+  "effect_icon": "jammer",
+  "power": {
+   "base": 5000
+  },
+  "damage": null,
+  "sets": [
+   "ex-sheet-4",
+   "tbb2",
+   "re",
+   "file-1"
+  ],
+  "partners": [
+   "カフカ・サンビーム"
+  ]
+ },
+ {
+  "number": "Ex-078",
+  "type": "mamodo",
+  "name_ja": "アルム",
+  "related_mamodo": "アルム",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《見はり》MPを1へらす→次の効果の両方を、この順で使う。●【ステイ】このターン中、相手の魔物すべての魔力を-1000する(0より小さくはならない)。●相手の、魔力0の魔物すべてを選び、その魔物にダメージをあたえる。",
+  "effect_icon": null,
+  "power": {
+   "base": 5000
+  },
+  "damage": null,
+  "sets": [
+   "ex-sheet-4",
+   "tbb2"
+  ],
+  "stone_tablet": true,
+  "partners": [
+   "高橋真美子"
+  ]
+ },
+ {
+  "number": "Ex-079",
+  "type": "mamodo",
+  "name_ja": "ゲリュオス",
+  "related_mamodo": "ゲリュオス",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《見はり》MPを1へらす→次の効果の両方を、この順で使う。●【ステイ】このターン中、相手の魔物すべての魔力を-1000する(0より小さくはならない)。●相手の、魔力0の魔物すべてを選び、その魔物にダメージをあたえる。",
+  "effect_icon": null,
+  "power": {
+   "base": 5000
+  },
+  "damage": null,
+  "sets": [
+   "ex-sheet-4",
+   "tbb2"
+  ],
+  "stone_tablet": true,
+  "partners": [
+   "ジョン・オーエン"
+  ]
+ },
+ {
+  "number": "Ex-080",
+  "type": "mamodo",
+  "name_ja": "ガンツ",
+  "related_mamodo": "ガンツ",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《見はり》MPを1へらす→次の効果の両方を、この順で使う。●【ステイ】このターン中、相手の魔物すべての魔力を-1000する(0より小さくはならない)。●相手の、魔力0の魔物すべてを選び、その魔物にダメージをあたえる。",
+  "effect_icon": null,
+  "power": {
+   "base": 5000
+  },
+  "damage": null,
+  "sets": [
+   "ex-sheet-4",
+   "tbb2"
+  ],
+  "stone_tablet": true,
+  "partners": [
+   "ビリー・フェリス"
+  ]
+ },
+ {
+  "number": "Ex-081",
+  "type": "mamodo",
+  "name_ja": "ビクトリーム",
+  "related_mamodo": "ビクトリーム",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《バカだが強い!》MPを3へらす→【ステイ】このターン中、自分も相手も、イベントカードを使えない。",
+  "effect_icon": null,
+  "power": {
+   "base": 5000
+  },
+  "damage": null,
+  "sets": [
+   "ex-sheet-4",
+   "tbb2"
+  ],
+  "stone_tablet": true,
+  "partners": [
+   "モヒカン・エース"
+  ]
+ },
+ {
+  "number": "Ex-082",
+  "type": "mamodo",
+  "name_ja": "レイラ",
+  "related_mamodo": "レイラ",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《微かな笑み》このカードが場にある→この効果は、このターン中に、自分の魔物がコマンド以外の術を使っていれば使える。このターンのエンドフェイズに、自分のMPを2ふやす。",
+  "effect_icon": null,
+  "power": {
+   "base": 4000
+  },
+  "damage": null,
+  "sets": [
+   "ex-sheet-4",
+   "tbb2"
+  ],
+  "stone_tablet": true,
+  "partners": [
+   "アルベール"
+  ]
+ },
+ {
+  "number": "Ex-083",
+  "type": "partner",
+  "name_ja": "カフカ・サンビーム",
+  "related_mamodo": "ウマゴン",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《絆の変身》このカードを捨て札にする→【スタンバイ】このターン中に１回、自分の魔本の好きなページにある術カード「シュドルク」または「ゴウ・シュドルク」１枚を使うことができる。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "ex-sheet-4",
+   "tbb2"
+  ]
+ },
+ {
+  "number": "Ex-084",
+  "type": "partner",
+  "name_ja": "ココ",
+  "related_mamodo": "ゾフィス",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《裏表のない姿》このカードが場にある→相手は、投げたコインをふりなおす効果や、投げたコインをオモテにする効果や、投げたコインをウラにする効果を使えない。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "ex-sheet-4",
+   "tbb2"
+  ]
+ },
+ {
+  "number": "Ex-085",
+  "type": "partner",
+  "name_ja": "モヒカン・エース",
+  "related_mamodo": "ビクトリーム",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《力の放出》このカードを捨て札にする→この効果は、このターン中に、自分の魔本が相手のダメージ以外の効果でめくられていれば使える。相手の魔本を２枚めくる。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "ex-sheet-4",
+   "tbb2"
+  ]
+ },
+ {
+  "number": "Ex-086",
+  "type": "spell",
+  "name_ja": "ラウザルク",
+  "related_mamodo": "ガッシュ・ベル",
+  "cost": 1,
+  "ad": "D",
+  "class": "intermediate",
+  "attr_name": null,
+  "effect_ja": "魔力勝負の勝敗にかかわらず、このターン中、相手の合計魔力8000以下の攻撃は無効になる(【ステイ】)。",
+  "effect_icon": null,
+  "power": {
+   "special": true
+  },
+  "damage": null,
+  "sets": [
+   "ex-sheet-4",
+   "tbb2"
+  ],
+  "spell_no": 6
+ },
+ {
+  "number": "Ex-087",
+  "type": "spell",
+  "name_ja": "シュドルク",
+  "related_mamodo": "ウマゴン",
+  "cost": 2,
+  "ad": "AD",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "相手の魔本にダメージ。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 2000
+  },
+  "damage": 2,
+  "sets": [
+   "ex-sheet-4"
+  ],
+  "spell_no": 1
+ },
+ {
+  "number": "Ex-088",
+  "type": "spell",
+  "name_ja": "ラドム",
+  "related_mamodo": "ゾフィス",
+  "cost": 2,
+  "ad": "AD",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "相手の魔本にダメージ。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 4000
+  },
+  "damage": 2,
+  "sets": [
+   "ex-sheet-4",
+   "tbb2"
+  ],
+  "spell_no": 1
+ },
+ {
+  "number": "Ex-089",
+  "type": "spell",
+  "name_ja": "ネシル",
+  "related_mamodo": "アルム",
+  "cost": 2,
+  "ad": "AD",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "相手の魔本にダメージ。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 2000
+  },
+  "damage": 2,
+  "sets": [
+   "ex-sheet-4"
+  ],
+  "spell_no": 1
+ },
+ {
+  "number": "Ex-090",
+  "type": "spell",
+  "name_ja": "デガルク",
+  "related_mamodo": "ゲリュオス",
+  "cost": 2,
+  "ad": "AD",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "相手の魔本にダメージ。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 2000
+  },
+  "damage": 2,
+  "sets": [
+   "ex-sheet-4"
+  ],
+  "spell_no": 1
+ },
+ {
+  "number": "Ex-091",
+  "type": "spell",
+  "name_ja": "アムルク",
+  "related_mamodo": "ガンツ",
+  "cost": 2,
+  "ad": "AD",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "相手の魔本にダメージ。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 2000
+  },
+  "damage": 2,
+  "sets": [
+   "ex-sheet-4"
+  ],
+  "spell_no": 1
+ },
+ {
+  "number": "Ex-092",
+  "type": "spell",
+  "name_ja": "マグルガ",
+  "related_mamodo": "ビクトリーム",
+  "cost": 2,
+  "ad": "AD",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "コインを投げてオモテなら、相手の魔本にダメージ。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 4000
+  },
+  "damage": 3,
+  "sets": [
+   "ex-sheet-4"
+  ],
+  "spell_no": 1
+ },
+ {
+  "number": "Ex-093",
+  "type": "event",
+  "name_ja": "恵のＣＤ",
+  "related_mamodo": null,
+  "cost": 0,
+  "ad": "A",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "次の効果の両方を、好きな順で使う。●自分と相手の「負傷状態」の魔物すべてを選び、「健康状態」にする。●自分と相手のMPを2ふやす。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "ex-sheet-4"
+  ]
+ },
+ {
+  "number": "Ex-094",
+  "type": "event",
+  "name_ja": "ヒーローショー",
+  "related_mamodo": null,
+  "cost": 4,
+  "ad": "AD",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "自分の捨て札の、このターン中に捨て札になった魔物カード1枚を選び、場に出す。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "ex-sheet-4"
+  ]
+ },
+ {
+  "number": "Ex-095",
+  "type": "event",
+  "name_ja": "千年前の戦士",
+  "related_mamodo": null,
+  "cost": 1,
+  "ad": "A",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "この効果は、自分の場に石版魔物が3体以上いるときに使える。【ステイ】相手の魔物1体を選ぶ。このターン中、その魔物の魔力を0にする。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "ex-sheet-4",
+   "tbb2"
+  ]
+ },
+ {
+  "number": "Ex-096",
+  "type": "event",
+  "name_ja": "大切な人",
+  "related_mamodo": null,
+  "cost": 0,
+  "ad": "AD",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "相手が直前に使った、自分の場のカード1枚を捨て札にする効果(ダメージ以外)1つを無効にする。2枚以上のカードが捨て札になるときは、捨て札になるカードを1枚選び、そのカードを残して残りのカードを捨て札にする。",
+  "effect_icon": "jammer",
+  "power": {},
+  "damage": null,
+  "sets": [
+   "ex-sheet-4",
+   "re"
+  ]
+ },
+ {
+  "number": "Ex-097",
+  "type": "event",
+  "name_ja": "謎の石版",
+  "related_mamodo": null,
+  "cost": 2,
+  "ad": "A",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "相手の石版魔物1体を選び、「石版状態」にする。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "ex-sheet-4"
+  ]
+ },
+ {
+  "number": "Ex-098",
+  "type": "event",
+  "name_ja": "フォルゴレのＣＤ",
+  "related_mamodo": null,
+  "cost": 0,
+  "ad": "A",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "自分のMPを好きなだけへらす。へらした数と同じ数、相手のMPをへらす。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "ex-sheet-4"
+  ]
+ },
+ {
   "number": "Ex-099",
   "type": "mamodo",
   "name_ja": "ガッシュ・ベル",
@@ -2388,6 +3075,9 @@
    "festa-2004-spring",
    "tbb2",
    "re"
+  ],
+  "partners": [
+   "高嶺清麿"
   ]
  },
  {
@@ -2443,6 +3133,9 @@
   "damage": null,
   "sets": [
    "level-1"
+  ],
+  "partners": [
+   "高嶺清麿"
   ]
  },
  {
@@ -2462,6 +3155,9 @@
   "damage": null,
   "sets": [
    "level-1"
+  ],
+  "partners": [
+   "高嶺清麿"
   ]
  },
  {
@@ -2482,6 +3178,9 @@
   "sets": [
    "level-1",
    "tbb1"
+  ],
+  "partners": [
+   "高嶺清麿"
   ]
  },
  {
@@ -2501,6 +3200,9 @@
   "damage": null,
   "sets": [
    "level-1"
+  ],
+  "partners": [
+   "細川"
   ]
  },
  {
@@ -2520,6 +3222,9 @@
   "damage": null,
   "sets": [
    "level-1"
+  ],
+  "partners": [
+   "シェリー"
   ]
  },
  {
@@ -2539,6 +3244,9 @@
   "damage": null,
   "sets": [
    "level-1"
+  ],
+  "partners": [
+   "連次"
   ]
  },
  {
@@ -2558,6 +3266,9 @@
   "damage": null,
   "sets": [
    "level-1"
+  ],
+  "partners": [
+   "連次"
   ]
  },
  {
@@ -2577,6 +3288,9 @@
   "damage": null,
   "sets": [
    "level-1"
+  ],
+  "partners": [
+   "春彦"
   ]
  },
  {
@@ -2596,6 +3310,9 @@
   "damage": null,
   "sets": [
    "level-1"
+  ],
+  "partners": [
+   "しおり"
   ]
  },
  {
@@ -2615,6 +3332,9 @@
   "damage": null,
   "sets": [
    "level-1"
+  ],
+  "partners": [
+   "しおり"
   ]
  },
  {
@@ -2635,6 +3355,9 @@
   "sets": [
    "level-1",
    "tbb1"
+  ],
+  "partners": [
+   "清兵衛"
   ]
  },
  {
@@ -2654,6 +3377,9 @@
   "damage": null,
   "sets": [
    "level-1"
+  ],
+  "partners": [
+   "パルコ・フォルゴレ"
   ]
  },
  {
@@ -2674,6 +3400,9 @@
   "sets": [
    "level-1",
    "tbb1"
+  ],
+  "partners": [
+   "パルコ・フォルゴレ"
   ]
  },
  {
@@ -2693,6 +3422,9 @@
   "damage": null,
   "sets": [
    "level-1"
+  ],
+  "partners": [
+   "大海恵"
   ]
  },
  {
@@ -2712,6 +3444,9 @@
   "damage": null,
   "sets": [
    "level-1"
+  ],
+  "partners": [
+   "大海恵"
   ]
  },
  {
@@ -2733,6 +3468,9 @@
    "level-2",
    "tbb2",
    "file-1"
+  ],
+  "partners": [
+   "高嶺清麿"
   ]
  },
  {
@@ -2752,6 +3490,9 @@
   "damage": null,
   "sets": [
    "level-2"
+  ],
+  "partners": [
+   "シェリー"
   ]
  },
  {
@@ -2772,6 +3513,9 @@
   "sets": [
    "level-2",
    "tbb1"
+  ],
+  "partners": [
+   "シェリー"
   ]
  },
  {
@@ -2791,6 +3535,9 @@
   "damage": null,
   "sets": [
    "level-2"
+  ],
+  "partners": [
+   "パルコ・フォルゴレ"
   ]
  },
  {
@@ -2810,6 +3557,9 @@
   "damage": null,
   "sets": [
    "level-2"
+  ],
+  "partners": [
+   "大海恵"
   ]
  },
  {
@@ -2829,6 +3579,9 @@
   "damage": null,
   "sets": [
    "level-2"
+  ],
+  "partners": [
+   "窪塚泳太"
   ]
  },
  {
@@ -2848,6 +3601,9 @@
   "damage": null,
   "sets": [
    "level-2"
+  ],
+  "partners": [
+   "ココ"
   ]
  },
  {
@@ -2867,6 +3623,9 @@
   "damage": null,
   "sets": [
    "level-2"
+  ],
+  "partners": [
+   "ペリコ"
   ]
  },
  {
@@ -2887,6 +3646,9 @@
   "sets": [
    "level-2",
    "tbb1"
+  ],
+  "partners": [
+   "リュック"
   ]
  },
  {
@@ -2907,6 +3669,9 @@
   "sets": [
    "level-2",
    "tbb1"
+  ],
+  "partners": [
+   "リュック"
   ]
  },
  {
@@ -2928,6 +3693,9 @@
    "level-2",
    "tbb1",
    "re"
+  ],
+  "partners": [
+   "レンブラント"
   ]
  },
  {
@@ -2947,6 +3715,9 @@
   "damage": null,
   "sets": [
    "level-2"
+  ],
+  "partners": [
+   "ステング"
   ]
  },
  {
@@ -2966,6 +3737,9 @@
   "damage": null,
   "sets": [
    "level-2"
+  ],
+  "partners": [
+   "ステング"
   ]
  },
  {
@@ -2986,6 +3760,9 @@
   "sets": [
    "level-2",
    "tbb1"
+  ],
+  "partners": [
+   "デュフォー"
   ]
  },
  {
@@ -3006,6 +3783,9 @@
   "sets": [
    "level-2",
    "tbb2"
+  ],
+  "partners": [
+   "ジェム"
   ]
  },
  {
@@ -3025,6 +3805,9 @@
   "damage": null,
   "sets": [
    "level-2"
+  ],
+  "partners": [
+   "イギリス紳士"
   ]
  },
  {
@@ -3044,6 +3827,9 @@
   "damage": null,
   "sets": [
    "mahon-file"
+  ],
+  "partners": [
+   "高嶺清麿"
   ]
  },
  {
@@ -3063,6 +3849,9 @@
   "damage": null,
   "sets": [
    "mahon-file"
+  ],
+  "partners": [
+   "シェリー"
   ]
  },
  {
@@ -3082,6 +3871,9 @@
   "damage": null,
   "sets": [
    "mahon-file"
+  ],
+  "partners": [
+   "パルコ・フォルゴレ"
   ]
  },
  {
@@ -3101,6 +3893,9 @@
   "damage": null,
   "sets": [
    "level-3"
+  ],
+  "partners": [
+   "高嶺清麿"
   ]
  },
  {
@@ -3120,6 +3915,9 @@
   "damage": null,
   "sets": [
    "level-3"
+  ],
+  "partners": [
+   "ゲルハルト"
   ]
  },
  {
@@ -3139,6 +3937,9 @@
   "damage": null,
   "sets": [
    "level-3"
+  ],
+  "partners": [
+   "秋山進一"
   ]
  },
  {
@@ -3159,6 +3960,9 @@
   "sets": [
    "level-3",
    "tbb1"
+  ],
+  "partners": [
+   "アポロ"
   ]
  },
  {
@@ -3178,6 +3982,9 @@
   "damage": null,
   "sets": [
    "level-3"
+  ],
+  "partners": [
+   "ゴルドー"
   ]
  },
  {
@@ -3198,6 +4005,9 @@
   "sets": [
    "level-3",
    "tbb1"
+  ],
+  "partners": [
+   "ルーパー"
   ]
  },
  {
@@ -3218,6 +4028,9 @@
   "sets": [
    "level-3",
    "tbb1"
+  ],
+  "partners": [
+   "ヒゲ"
   ]
  },
  {
@@ -3238,6 +4051,9 @@
   "sets": [
    "level-3",
    "re"
+  ],
+  "partners": [
+   "リィエン"
   ]
  },
  {
@@ -3258,6 +4074,9 @@
   "sets": [
    "level-3",
    "re"
+  ],
+  "partners": [
+   "ガリオント"
   ]
  },
  {
@@ -3277,6 +4096,9 @@
   "damage": null,
   "sets": [
    "level-3"
+  ],
+  "partners": [
+   "フリト"
   ]
  },
  {
@@ -3296,6 +4118,9 @@
   "damage": null,
   "sets": [
    "level-3"
+  ],
+  "partners": [
+   "カフカ・サンビーム"
   ]
  },
  {
@@ -3315,6 +4140,9 @@
   "damage": null,
   "sets": [
    "level-3"
+  ],
+  "partners": [
+   "カフカ・サンビーム"
   ]
  },
  {
@@ -3334,6 +4162,9 @@
   "damage": null,
   "sets": [
    "level-3"
+  ],
+  "partners": [
+   "高嶺清麿"
   ]
  },
  {
@@ -3354,6 +4185,9 @@
   "sets": [
    "cardset-gash-nakama",
    "file-1"
+  ],
+  "partners": [
+   "高嶺清麿"
   ]
  },
  {
@@ -3373,6 +4207,9 @@
   "damage": null,
   "sets": [
    "cardset-gash-nakama"
+  ],
+  "partners": [
+   "パルコ・フォルゴレ"
   ]
  },
  {
@@ -3392,6 +4229,9 @@
   "damage": null,
   "sets": [
    "cardset-gash-nakama"
+  ],
+  "partners": [
+   "大海恵"
   ]
  },
  {
@@ -3411,6 +4251,9 @@
   "damage": null,
   "sets": [
    "cardset-zeon"
+  ],
+  "partners": [
+   "デュフォー"
   ]
  },
  {
@@ -3430,6 +4273,9 @@
   "damage": null,
   "sets": [
    "cardset-zeon"
+  ],
+  "partners": [
+   "グスタフ"
   ]
  },
  {
@@ -3449,6 +4295,9 @@
   "damage": null,
   "sets": [
    "cardset-zeon"
+  ],
+  "partners": [
+   "シェリー"
   ]
  },
  {
@@ -3468,6 +4317,9 @@
   "damage": null,
   "sets": [
    "limited-1"
+  ],
+  "partners": [
+   "高嶺清麿"
   ]
  },
  {
@@ -3487,6 +4339,9 @@
   "damage": null,
   "sets": [
    "limited-1"
+  ],
+  "partners": [
+   "シェリー"
   ]
  },
  {
@@ -3506,6 +4361,9 @@
   "damage": null,
   "sets": [
    "limited-1"
+  ],
+  "partners": [
+   "パルコ・フォルゴレ"
   ]
  },
  {
@@ -3526,6 +4384,9 @@
   "sets": [
    "limited-1",
    "re"
+  ],
+  "partners": [
+   "大海恵"
   ]
  },
  {
@@ -3545,6 +4406,9 @@
   "damage": null,
   "sets": [
    "limited-1"
+  ],
+  "partners": [
+   "カフカ・サンビーム"
   ]
  },
  {
@@ -3564,6 +4428,9 @@
   "damage": null,
   "sets": [
    "mahon-file-2"
+  ],
+  "partners": [
+   "デュフォー"
   ]
  },
  {
@@ -3583,6 +4450,9 @@
   "damage": null,
   "sets": [
    "mahon-file-2"
+  ],
+  "partners": [
+   "カフカ・サンビーム"
   ]
  },
  {
@@ -3602,6 +4472,9 @@
   "damage": null,
   "sets": [
    "mahon-file-2"
+  ],
+  "partners": [
+   "ココ"
   ]
  },
  {
@@ -3623,6 +4496,9 @@
    "special-box",
    "tbb1",
    "re"
+  ],
+  "partners": [
+   "高嶺清麿"
   ]
  },
  {
@@ -3643,6 +4519,9 @@
   "sets": [
    "special-box",
    "tbb1"
+  ],
+  "partners": [
+   "シェリー"
   ]
  },
  {
@@ -3663,6 +4542,9 @@
   "sets": [
    "special-box",
    "tbb1"
+  ],
+  "partners": [
+   "しおり"
   ]
  },
  {
@@ -3684,6 +4566,9 @@
    "special-box",
    "tbb1",
    "re"
+  ],
+  "partners": [
+   "パルコ・フォルゴレ"
   ]
  },
  {
@@ -3704,6 +4589,9 @@
   "sets": [
    "special-box",
    "tbb1"
+  ],
+  "partners": [
+   "大海恵"
   ]
  },
  {
@@ -3725,6 +4613,9 @@
    "special-box",
    "tbb2",
    "file-1"
+  ],
+  "partners": [
+   "カフカ・サンビーム"
   ]
  },
  {
@@ -3746,6 +4637,9 @@
    "special-box",
    "tbb1",
    "re"
+  ],
+  "partners": [
+   "ゴルドー"
   ]
  },
  {
@@ -3766,6 +4660,9 @@
   "sets": [
    "special-box",
    "tbb1"
+  ],
+  "partners": [
+   "リィエン"
   ]
  },
  {
@@ -3787,6 +4684,9 @@
    "level-4",
    "tbb1",
    "re"
+  ],
+  "partners": [
+   "高嶺清麿"
   ]
  },
  {
@@ -3806,6 +4706,9 @@
   "damage": null,
   "sets": [
    "level-4"
+  ],
+  "partners": [
+   "シェリー"
   ]
  },
  {
@@ -3825,6 +4728,9 @@
   "damage": null,
   "sets": [
    "level-4"
+  ],
+  "partners": [
+   "パルコ・フォルゴレ"
   ]
  },
  {
@@ -3844,6 +4750,9 @@
   "damage": null,
   "sets": [
    "level-4"
+  ],
+  "partners": [
+   "大海恵"
   ]
  },
  {
@@ -3864,6 +4773,9 @@
   "sets": [
    "level-4",
    "tbb1"
+  ],
+  "partners": [
+   "カフカ・サンビーム"
   ]
  },
  {
@@ -3884,6 +4796,9 @@
   "sets": [
    "level-4",
    "tbb1"
+  ],
+  "partners": [
+   "秋山進一"
   ]
  },
  {
@@ -3904,6 +4819,9 @@
   "sets": [
    "level-4",
    "tbb1"
+  ],
+  "partners": [
+   "ガルザ"
   ]
  },
  {
@@ -3925,6 +4843,9 @@
    "level-4",
    "tbb1",
    "re"
+  ],
+  "partners": [
+   "ゴーマン"
   ]
  },
  {
@@ -3945,6 +4866,9 @@
   "sets": [
    "level-4",
    "tbb1"
+  ],
+  "partners": [
+   "ナゾナゾ博士"
   ]
  },
  {
@@ -3964,6 +4888,9 @@
   "damage": null,
   "sets": [
    "level-4"
+  ],
+  "partners": [
+   "ウルル"
   ]
  },
  {
@@ -3988,6 +4915,9 @@
   "effect_icons": [
    "jammer",
    "battle"
+  ],
+  "partners": [
+   "アルヴィン"
   ]
  },
  {
@@ -4008,6 +4938,9 @@
   "sets": [
    "level-4",
    "re"
+  ],
+  "partners": [
+   "ココ"
   ]
  },
  {
@@ -4027,6 +4960,9 @@
   "damage": null,
   "sets": [
    "level-4"
+  ],
+  "partners": [
+   "遠藤喜一郎"
   ]
  },
  {
@@ -4046,6 +4982,9 @@
   "damage": null,
   "sets": [
    "level-4"
+  ],
+  "partners": [
+   "詞音"
   ]
  },
  {
@@ -4065,6 +5004,9 @@
   "damage": null,
   "sets": [
    "level-4"
+  ],
+  "partners": [
+   "ウルル"
   ]
  },
  {
@@ -4084,6 +5026,537 @@
   "damage": null,
   "sets": [
    "level-4"
+  ],
+  "partners": [
+   "モーリス"
+  ]
+ },
+ {
+  "number": "M-086",
+  "type": "mamodo",
+  "name_ja": "ガッシュ・ベル",
+  "related_mamodo": "ガッシュ・ベル",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《前進あるのみ!》このカードが場にある→バトルフェイズ中、自分も相手も、魔本をもどす効果を使えない。",
+  "effect_icon": null,
+  "power": {
+   "base": 4000
+  },
+  "damage": null,
+  "sets": [
+   "limited-2"
+  ],
+  "partners": [
+   "高嶺清麿"
+  ]
+ },
+ {
+  "number": "M-087",
+  "type": "mamodo",
+  "name_ja": "ゼオン",
+  "related_mamodo": "ゼオン",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《殲滅》MPを2へらす→この効果は、相手の場のカードが6枚以上のとき使える。相手の場のカード1枚を選び、捨て札にする。",
+  "effect_icon": null,
+  "power": {
+   "base": 6000
+  },
+  "damage": null,
+  "sets": [
+   "limited-2"
+  ],
+  "partners": [
+   "デュフォー"
+  ]
+ },
+ {
+  "number": "M-088",
+  "type": "mamodo",
+  "name_ja": "ウォンレイ",
+  "related_mamodo": "ウォンレイ",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《攻守一体》使用を宣言する→この効果は、直前の自分のターンに、自分がこの魔物で攻撃をしていれば使える。【スタンバイ】このターン中に1回、自分は、防御で使うこの魔物の術1つを、コスト0で使うことができる。",
+  "effect_icon": null,
+  "power": {
+   "base": 4000
+  },
+  "damage": null,
+  "sets": [
+   "limited-2"
+  ],
+  "partners": [
+   "リィエン"
+  ]
+ },
+ {
+  "number": "M-089",
+  "type": "mamodo",
+  "name_ja": "パティ",
+  "related_mamodo": "パティ",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《ケーキ強奪!》このカードが場にある→バトルフェイズ中、相手のMPがふえるとき、自分がコインを投げてオモテなら、相手のMPではなく自分のMPがふえる。",
+  "effect_icon": null,
+  "power": {
+   "base": 4000
+  },
+  "damage": null,
+  "sets": [
+   "limited-2"
+  ],
+  "partners": [
+   "ウルル"
+  ]
+ },
+ {
+  "number": "M-090",
+  "type": "mamodo",
+  "name_ja": "ロード",
+  "related_mamodo": "ロード",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "このカードは場にあるとき、「ゾフィス」としてあつかう。《不敵な笑み》MPを2へらす→コインを投げてオモテなら、相手が直前に使ったイベントカード1つを無効にする。",
+  "effect_icon": "jammer",
+  "power": {
+   "base": 5500
+  },
+  "damage": null,
+  "sets": [
+   "limited-2",
+   "re"
+  ],
+  "partners": [
+   "ココ"
+  ]
+ },
+ {
+  "number": "M-091",
+  "type": "mamodo",
+  "name_ja": "ガッシュ・ベル",
+  "related_mamodo": "ガッシュ・ベル",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "自分は、この魔物で「ゼオン」の術「ザケル」を使える。《秘められし力》MPを2へらす→【スタンバイ】このターン中の次のバトル中、相手は、この魔物の術による攻撃のダメージを「かばう」ことができない。",
+  "effect_icon": null,
+  "power": {
+   "base": 4000
+  },
+  "damage": null,
+  "sets": [
+   "level-5",
+   "tbb2"
+  ],
+  "partners": [
+   "高嶺清麿"
+  ]
+ },
+ {
+  "number": "M-092",
+  "type": "mamodo",
+  "name_ja": "キャンチョメ",
+  "related_mamodo": "キャンチョメ",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《無敵のキャンチョメ様》このカードが場にある→このカードが捨て札になったとき、次の効果を使う。【スタンバイ】このターンのエンドフェイズに、自分の捨て札の「キャンチョメ」1枚までと、「パルコ・フォルゴレ」1枚までを選び、自分の場に出す。",
+  "effect_icon": null,
+  "power": {
+   "base": 2500
+  },
+  "damage": null,
+  "sets": [
+   "level-5",
+   "tbb2",
+   "re"
+  ],
+  "partners": [
+   "パルコ・フォルゴレ"
+  ]
+ },
+ {
+  "number": "M-093",
+  "type": "mamodo",
+  "name_ja": "ティオ",
+  "related_mamodo": "ティオ",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《女の意地》MPを1へらす→【ステイ】このターン中、相手は、1ターンに1回までしか攻撃できない。",
+  "effect_icon": null,
+  "power": {
+   "base": 2500
+  },
+  "damage": null,
+  "sets": [
+   "level-5",
+   "tbb2"
+  ],
+  "partners": [
+   "大海恵"
+  ]
+ },
+ {
+  "number": "M-094",
+  "type": "mamodo",
+  "name_ja": "レイコム",
+  "related_mamodo": "レイコム",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《悪の喜び》このカードが場にある→自分が使ったカードの効果で、相手のMPが1以上から0になったとき、自分のMPを2ふやす。",
+  "effect_icon": null,
+  "power": {
+   "base": 3000
+  },
+  "damage": null,
+  "sets": [
+   "level-5",
+   "tbb2",
+   "re"
+  ],
+  "partners": [
+   "細川"
+  ]
+ },
+ {
+  "number": "M-095",
+  "type": "mamodo",
+  "name_ja": "スギナ",
+  "related_mamodo": "スギナ",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《植物操作》MPを1へらす→次の効果の1つを使う。●【ステイ】このバトル中、自分が使った「木」属性の術1つのダメージを1ふやすか1へらす。●【ステイ】このバトル中、相手が使った「木」属性の術1つのダメージを1ふやすか1へらす。",
+  "effect_icon": "battle",
+  "power": {
+   "base": 3500
+  },
+  "damage": null,
+  "sets": [
+   "level-5"
+  ],
+  "partners": [
+   "春彦"
+  ]
+ },
+ {
+  "number": "M-096",
+  "type": "mamodo",
+  "name_ja": "コルル",
+  "related_mamodo": "コルル",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《やさしいコルル》MPを1へらす→このバトルの、自分の攻撃を無効にする。そうしたなら、攻撃のコストとしてへらしていた自分のMPはもどってくる。",
+  "effect_icon": "battle",
+  "power": {
+   "base": 1000
+  },
+  "damage": null,
+  "sets": [
+   "level-5",
+   "re"
+  ],
+  "partners": [
+   "しおり"
+  ]
+ },
+ {
+  "number": "M-097",
+  "type": "mamodo",
+  "name_ja": "コルル（変身後）",
+  "related_mamodo": "コルル",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "自分の「コルル」に重ねる。《魔物の涙》このカードが場にある→このカードが捨て札になるとき、下の「コルル」を場に残す。そうしたなら、自分の魔本を1枚もどす。",
+  "effect_icon": null,
+  "power": {
+   "base": 4500
+  },
+  "damage": null,
+  "sets": [
+   "level-5"
+  ],
+  "partners": [
+   "しおり"
+  ]
+ },
+ {
+  "number": "M-098",
+  "type": "mamodo",
+  "name_ja": "キッド",
+  "related_mamodo": "キッド",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《小さな軍師》このカードが場にある→相手がコスト0で使うイベントカードのコストは2になる。",
+  "effect_icon": null,
+  "power": {
+   "base": 4000
+  },
+  "damage": null,
+  "sets": [
+   "level-5",
+   "tbb2"
+  ],
+  "partners": [
+   "ナゾナゾ博士"
+  ]
+ },
+ {
+  "number": "M-099",
+  "type": "mamodo",
+  "name_ja": "パティ",
+  "related_mamodo": "パティ",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《乙女のポリシー》このカードが場にある→相手が相手の魔本をもどしたとき、コインを投げてオモテなら、相手の魔本を3枚めくる。",
+  "effect_icon": null,
+  "power": {
+   "base": 4000
+  },
+  "damage": null,
+  "sets": [
+   "level-5"
+  ],
+  "partners": [
+   "ウルル"
+  ]
+ },
+ {
+  "number": "M-100",
+  "type": "mamodo",
+  "name_ja": "ゾフィス",
+  "related_mamodo": "ゾフィス",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《報復》使用を宣言する→この効果は、このターン中に、相手の効果で自分のMPがへらされていれば使える。コインを投げてオモテなら、相手の魔物1体を選び、捨て札にする。",
+  "effect_icon": null,
+  "power": {
+   "base": 5500
+  },
+  "damage": null,
+  "sets": [
+   "level-5"
+  ],
+  "partners": [
+   "ココ"
+  ]
+ },
+ {
+  "number": "M-101",
+  "type": "mamodo",
+  "name_ja": "グリサ",
+  "related_mamodo": "グリサ",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《貧乏生活》このカードが場にある→この効果は、自分のMPが0のとき使える。コスト1までのイベントカードを、コスト0で使える。",
+  "effect_icon": null,
+  "power": {
+   "base": 1000
+  },
+  "damage": null,
+  "sets": [
+   "level-5"
+  ],
+  "partners": [
+   "ハカセ"
+  ]
+ },
+ {
+  "number": "M-102",
+  "type": "mamodo",
+  "name_ja": "グリサ（変身後）",
+  "related_mamodo": "グリサ",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "「リアプル」を使わないと場に出せない。《灼熱地獄》このカードが場にある→このカードが場に出たとき、自分か相手のMPが6以上なら、5にする。自分も相手も、MPが5より上にならない(5まではふやせる)。",
+  "effect_icon": null,
+  "power": {
+   "base": 5000
+  },
+  "damage": null,
+  "sets": [
+   "level-5"
+  ],
+  "partners": [
+   "ハカセ"
+  ]
+ },
+ {
+  "number": "M-103",
+  "type": "mamodo",
+  "name_ja": "ガッシュ・ベル＆キャンチョメ",
+  "related_mamodo": "ガッシュ・ベル＆キャンチョメ",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "自分の「ガッシュ・ベル」か「キャンチョメ」を捨て札にして場に出す。《幸運の持ち主たち》使用を宣言する→自分か相手が投げたコイン1個をふりなおす。",
+  "effect_icon": null,
+  "power": {
+   "base": 4000
+  },
+  "damage": null,
+  "sets": [
+   "level-5",
+   "tbb2"
+  ],
+  "w_mamodo": true,
+  "w_names": [
+   "ガッシュ・ベル",
+   "キャンチョメ"
+  ],
+  "w_partners": [
+   "高嶺清麿",
+   "パルコ・フォルゴレ"
+  ],
+  "partners": [
+   "高嶺清麿",
+   "パルコ・フォルゴレ"
+  ]
+ },
+ {
+  "number": "M-104",
+  "type": "mamodo",
+  "name_ja": "ガッシュ・ベル＆ウマゴン",
+  "related_mamodo": "ガッシュ・ベル＆ウマゴン",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "自分の「ガッシュ・ベル」か「ウマゴン」を捨て札にして場に出す。《なつかない理由》使用を宣言する→相手の「高嶺清麿」か「カフカ・サンビーム」1枚を選び、捨て札にする。",
+  "effect_icon": null,
+  "power": {
+   "base": 4000
+  },
+  "damage": null,
+  "sets": [
+   "level-5",
+   "tbb2"
+  ],
+  "w_mamodo": true,
+  "w_names": [
+   "ガッシュ・ベル",
+   "ウマゴン"
+  ],
+  "w_partners": [
+   "高嶺清麿",
+   "カフカ・サンビーム"
+  ],
+  "partners": [
+   "高嶺清麿",
+   "カフカ・サンビーム"
+  ]
+ },
+ {
+  "number": "M-105",
+  "type": "mamodo",
+  "name_ja": "ガッシュ・ベル＆ウォンレイ",
+  "related_mamodo": "ガッシュ・ベル＆ウォンレイ",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "自分の「ガッシュ・ベル」か「ウォンレイ」を捨て札にして場に出す。《それぞれの王》MPを1へらす→【ステイ】このターン中、自分は、「かばうことができない」ときにも、この魔物で「かばう」ことができ、「術を使えない」ときにも、この魔物の術が使える。",
+  "effect_icon": null,
+  "power": {
+   "base": 5000
+  },
+  "damage": null,
+  "sets": [
+   "level-5"
+  ],
+  "w_mamodo": true,
+  "w_names": [
+   "ガッシュ・ベル",
+   "ウォンレイ"
+  ],
+  "w_partners": [
+   "高嶺清麿",
+   "リィエン"
+  ],
+  "partners": [
+   "高嶺清麿",
+   "リィエン"
+  ]
+ },
+ {
+  "number": "M-106",
+  "type": "mamodo",
+  "name_ja": "ビクトリーム",
+  "related_mamodo": "ビクトリーム",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《Vの体勢を取れ!》MPを1へらす→この効果は、自分のバトルフェイズに、自分の魔本が最後のページのときに使える。相手に5ダメージ(ダメージなので「かばう」ことができる)。",
+  "effect_icon": null,
+  "power": {
+   "base": 5000
+  },
+  "damage": null,
+  "sets": [
+   "level-5"
+  ],
+  "stone_tablet": true,
+  "partners": [
+   "モヒカン・エース"
+  ]
+ },
+ {
+  "number": "M-107",
+  "type": "mamodo",
+  "name_ja": "レイラ",
+  "related_mamodo": "レイラ",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《パートナーの絆》MPを1へらす→【ステイ】このターン中、自分と相手の場のパートナーは捨て札にならず、自分も相手もパートナーを捨て札にできない(魔物が捨て札になったときは、そのパートナーは捨て札になる)。",
+  "effect_icon": null,
+  "power": {
+   "base": 3000
+  },
+  "damage": null,
+  "sets": [
+   "level-5",
+   "re"
+  ],
+  "stone_tablet": true,
+  "partners": [
+   "アルベール"
   ]
  },
  {
@@ -4191,6 +5664,112 @@
   "sets": [
    "level-4",
    "tbb2"
+  ]
+ },
+ {
+  "number": "MJ-007",
+  "type": "mj12",
+  "name_ja": "サイコ・ジャングル",
+  "related_mamodo": null,
+  "cost": null,
+  "ad": "A",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "MPを1へらす→コインを投げる。オモテなら、合計魔力6000で攻撃(相手の魔本に1ダメージ)する。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "level-5",
+   "tbb2"
+  ]
+ },
+ {
+  "number": "MJ-008",
+  "type": "mj12",
+  "name_ja": "ファイヤー・エルボー",
+  "related_mamodo": null,
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "このカードが場にある→自分の火属性の術すべての魔力を+2000する。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "level-5"
+  ]
+ },
+ {
+  "number": "MJ-009",
+  "type": "mj12",
+  "name_ja": "ビッグ・ボイン",
+  "related_mamodo": null,
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "このカードを捨て札にする→自分と相手の場のMJ12カードすべてを捨て札にする。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "level-5",
+   "tbb2"
+  ]
+ },
+ {
+  "number": "MJ-010",
+  "type": "mj12",
+  "name_ja": "ブリザード・シング",
+  "related_mamodo": null,
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "このカードが場にある→自分の氷属性の術すべての魔力を+2000する。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "level-5"
+  ]
+ },
+ {
+  "number": "MJ-011",
+  "type": "mj12",
+  "name_ja": "トレマー・モグラー",
+  "related_mamodo": null,
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "このカードが場にある→自分の土属性の術すべての魔力を+2000する。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "level-5"
+  ]
+ },
+ {
+  "number": "MJ-012",
+  "type": "mj12",
+  "name_ja": "テレパシス・レーダー",
+  "related_mamodo": null,
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "このカードを捨て札にする→自分の魔本の好きなページから、MJ12カード1枚を選び、場に出す。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "level-5",
+   "tbb2",
+   "re"
   ]
  },
  {
@@ -5083,6 +6662,111 @@
   ]
  },
  {
+  "number": "P-051",
+  "type": "partner",
+  "name_ja": "細川",
+  "related_mamodo": "レイコム",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《銀行強盗》このカードを捨て札にする→相手のＭＰを4へらす。この効果は、このターン中すでに、自分の効果で相手のＭＰをへらしているときには使えない。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "level-5",
+   "tbb2"
+  ]
+ },
+ {
+  "number": "P-052",
+  "type": "partner",
+  "name_ja": "春彦",
+  "related_mamodo": "スギナ",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《抑えた力》このカードが場にある→自分は、「スギナ」で、「木」属性の術すべてを、本来より1低いコストで使うことができる。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "level-5"
+  ]
+ },
+ {
+  "number": "P-053",
+  "type": "partner",
+  "name_ja": "しおり",
+  "related_mamodo": "コルル",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《しおりの涙》このカードが場にある→相手は、相手の場のカードの「相手の魔本にダメージをあたえる」効果（攻撃を含む）を使えない。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "level-5"
+  ]
+ },
+ {
+  "number": "P-054",
+  "type": "partner",
+  "name_ja": "ナゾナゾ博士",
+  "related_mamodo": "キッド",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《マジョスティック12総攻撃》このカードを捨て札にする→【スタンバイ】次の相手のターンのエンドフェイズに、自分の場にＭＪ12カードが12枚あれば、相手の魔本を12枚めくる。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "level-5"
+  ]
+ },
+ {
+  "number": "P-055",
+  "type": "partner",
+  "name_ja": "ココ",
+  "related_mamodo": "ゾフィス",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《挑発》このカードを捨て札にする→【ステイ】このターン中、相手は、「魔物の効果」を使えない。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "level-5",
+   "tbb2",
+   "re"
+  ]
+ },
+ {
+  "number": "P-056",
+  "type": "partner",
+  "name_ja": "ハカセ",
+  "related_mamodo": "グリサ",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《学会への復讐》このカードを捨て札にする→【スタンバイ】このターン中、次に相手が使う術カード1枚のコストを3ふやす。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "level-5"
+  ]
+ },
+ {
   "number": "PR-001",
   "type": "mamodo",
   "name_ja": "ガッシュ・ベル",
@@ -5099,6 +6783,9 @@
   "damage": null,
   "sets": [
    "promo"
+  ],
+  "partners": [
+   "高嶺清麿"
   ]
  },
  {
@@ -5118,6 +6805,9 @@
   "damage": null,
   "sets": [
    "promo"
+  ],
+  "partners": [
+   "高嶺清麿"
   ]
  },
  {
@@ -5137,6 +6827,9 @@
   "damage": null,
   "sets": [
    "promo"
+  ],
+  "partners": [
+   "カフカ・サンビーム"
   ]
  },
  {
@@ -5156,6 +6849,9 @@
   "damage": null,
   "sets": [
    "promo"
+  ],
+  "partners": [
+   "高嶺清麿"
   ]
  },
  {
@@ -5228,6 +6924,9 @@
   "damage": null,
   "sets": [
    "promo"
+  ],
+  "partners": [
+   "大海恵"
   ]
  },
  {
@@ -5247,7 +6946,8 @@
   "damage": null,
   "sets": [
    "promo"
-  ]
+  ],
+  "spell_no": 6
  },
  {
   "number": "PR-010",
@@ -5283,6 +6983,9 @@
   "damage": null,
   "sets": [
    "promo"
+  ],
+  "partners": [
+   "高嶺清麿"
   ]
  },
  {
@@ -5302,7 +7005,8 @@
   "damage": null,
   "sets": [
    "promo"
-  ]
+  ],
+  "partners": []
  },
  {
   "number": "PR-013",
@@ -5322,6 +7026,116 @@
   ]
  },
  {
+  "number": "PR-014",
+  "type": "event",
+  "name_ja": "友情タッグバトル",
+  "related_mamodo": null,
+  "cost": 1,
+  "ad": "A",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "【ステイ】自分のパートナー1枚を選ぶ。このゲーム中、そのパートナーは相手の効果では捨て札にならない。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "promo"
+  ]
+ },
+ {
+  "number": "PR-015",
+  "type": "mamodo",
+  "name_ja": "ガッシュ・ベル＆ブラゴ",
+  "related_mamodo": "ガッシュ・ベル＆ブラゴ",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "自分の「ガッシュ・ベル」か「ブラゴ」を捨て札にして場に出す。《赤と黒》このカードが場にある→自分が攻撃で使う「ガッシュ・ベル」「ブラゴ」の術のコストは、1へる(1以下にはならない)。",
+  "effect_icon": null,
+  "power": {
+   "base": 4000
+  },
+  "damage": null,
+  "sets": [
+   "promo"
+  ],
+  "w_mamodo": true,
+  "w_names": [
+   "ガッシュ・ベル",
+   "ブラゴ"
+  ],
+  "w_partners": [
+   "高嶺清麿",
+   "シェリー"
+  ],
+  "partners": [
+   "高嶺清麿",
+   "シェリー"
+  ]
+ },
+ {
+  "number": "PR-016",
+  "type": "event",
+  "name_ja": "６つの希望",
+  "related_mamodo": null,
+  "cost": 0,
+  "ad": "A",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "次の効果の両方を、この順で使う。●自分の場の魔物1体を選び、自分の魔本の空いているページにもどす(ついていたパートナーカードは捨て札にする)。●自分の魔本の好きなページから魔物カード1枚を選び、場に出す。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "promo"
+  ]
+ },
+ {
+  "number": "PR-017",
+  "type": "mamodo",
+  "name_ja": "ブラゴ",
+  "related_mamodo": "ブラゴ",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《運命の狂詩曲》MPを2へらす→この効果は、この魔物に「シェリー」がついていないと使えない。この魔物による攻撃のダメージを「かばった」魔物は捨て札になる。",
+  "effect_icon": null,
+  "power": {
+   "base": 5000
+  },
+  "damage": null,
+  "sets": [
+   "promo"
+  ],
+  "partners": [
+   "シェリー"
+  ]
+ },
+ {
+  "number": "PR-018",
+  "type": "mamodo",
+  "name_ja": "キャンチョメ",
+  "related_mamodo": "キャンチョメ",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《奇妙な作戦》使用を宣言する→コインを投げてオモテなら、相手が直前に使った「魔物の効果」1つを無効にする。",
+  "effect_icon": "jammer",
+  "power": {
+   "base": 3000
+  },
+  "damage": null,
+  "sets": [
+   "promo"
+  ],
+  "partners": [
+   "パルコ・フォルゴレ"
+  ]
+ },
+ {
   "number": "S-001",
   "type": "spell",
   "name_ja": "ザケル",
@@ -5338,7 +7152,8 @@
   "damage": 1,
   "sets": [
    "level-1"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-002",
@@ -5359,7 +7174,8 @@
    "level-1",
    "tbb1",
    "file-1"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-003",
@@ -5379,7 +7195,8 @@
   "sets": [
    "level-1",
    "tbb2"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-004",
@@ -5399,7 +7216,8 @@
   "sets": [
    "level-1",
    "file-1"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "S-005",
@@ -5418,7 +7236,8 @@
   "damage": 3,
   "sets": [
    "level-1"
-  ]
+  ],
+  "spell_no": 4
  },
  {
   "number": "S-006",
@@ -5437,7 +7256,8 @@
   "damage": 1,
   "sets": [
    "level-1"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-007",
@@ -5456,7 +7276,8 @@
   "damage": 1,
   "sets": [
    "level-1"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-008",
@@ -5475,7 +7296,8 @@
   "damage": 2,
   "sets": [
    "level-1"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-009",
@@ -5494,7 +7316,8 @@
   "damage": 1,
   "sets": [
    "level-1"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-010",
@@ -5513,7 +7336,8 @@
   "damage": 2,
   "sets": [
    "level-1"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "S-011",
@@ -5533,7 +7357,8 @@
   "sets": [
    "level-1",
    "tbb1"
-  ]
+  ],
+  "spell_no": 4
  },
  {
   "number": "S-012",
@@ -5552,7 +7377,8 @@
   "damage": 1,
   "sets": [
    "level-1"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-013",
@@ -5571,7 +7397,8 @@
   "damage": 2,
   "sets": [
    "level-1"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-014",
@@ -5590,7 +7417,8 @@
   "damage": 1,
   "sets": [
    "level-1"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-015",
@@ -5609,7 +7437,8 @@
   "damage": 3,
   "sets": [
    "level-1"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-016",
@@ -5628,7 +7457,8 @@
   "damage": 1,
   "sets": [
    "level-1"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-017",
@@ -5647,7 +7477,8 @@
   "damage": 2,
   "sets": [
    "level-1"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-018",
@@ -5666,7 +7497,8 @@
   "damage": 2,
   "sets": [
    "level-1"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-019",
@@ -5685,7 +7517,8 @@
   "damage": 0,
   "sets": [
    "level-1"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-020",
@@ -5704,7 +7537,8 @@
   "damage": null,
   "sets": [
    "level-1"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-021",
@@ -5725,7 +7559,8 @@
    "level-1",
    "tbb2",
    "re"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-022",
@@ -5744,7 +7579,8 @@
   "damage": null,
   "sets": [
    "level-1"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-023",
@@ -5763,7 +7599,8 @@
   "damage": 1,
   "sets": [
    "level-1"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-024",
@@ -5782,7 +7619,8 @@
   "damage": null,
   "sets": [
    "level-1"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "S-025",
@@ -5878,7 +7716,8 @@
   "damage": 2,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-030",
@@ -5897,7 +7736,8 @@
   "damage": 1,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-031",
@@ -5917,7 +7757,8 @@
   "sets": [
    "level-2",
    "tbb1"
-  ]
+  ],
+  "spell_no": 4
  },
  {
   "number": "S-032",
@@ -5936,7 +7777,8 @@
   "damage": 2,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-033",
@@ -5955,7 +7797,8 @@
   "damage": 2,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-034",
@@ -5974,7 +7817,8 @@
   "damage": 2,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "S-035",
@@ -5993,7 +7837,8 @@
   "damage": 3,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 4
  },
  {
   "number": "S-036",
@@ -6012,7 +7857,8 @@
   "damage": 3,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 5
  },
  {
   "number": "S-037",
@@ -6031,7 +7877,8 @@
   "damage": 1,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-038",
@@ -6050,7 +7897,8 @@
   "damage": 2,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-039",
@@ -6069,7 +7917,8 @@
   "damage": 2,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-040",
@@ -6089,7 +7938,8 @@
   "damage": 1,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-041",
@@ -6108,7 +7958,8 @@
   "damage": null,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "S-042",
@@ -6128,7 +7979,8 @@
   "sets": [
    "level-2",
    "tbb1"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-043",
@@ -6147,7 +7999,8 @@
   "damage": null,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-044",
@@ -6167,7 +8020,8 @@
   "sets": [
    "level-2",
    "tbb1"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-045",
@@ -6186,7 +8040,8 @@
   "damage": 1,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-046",
@@ -6205,7 +8060,8 @@
   "damage": 2,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "S-047",
@@ -6224,7 +8080,8 @@
   "damage": 3,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 4
  },
  {
   "number": "S-048",
@@ -6243,7 +8100,8 @@
   "damage": null,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-049",
@@ -6262,7 +8120,8 @@
   "damage": 3,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-050",
@@ -6281,7 +8140,8 @@
   "damage": 1,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-051",
@@ -6300,7 +8160,8 @@
   "damage": 3,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-052",
@@ -6319,7 +8180,8 @@
   "damage": 1,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-053",
@@ -6338,7 +8200,8 @@
   "damage": 2,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-054",
@@ -6357,7 +8220,8 @@
   "damage": 2,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "S-055",
@@ -6376,7 +8240,8 @@
   "damage": 4,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 4
  },
  {
   "number": "S-056",
@@ -6433,7 +8298,8 @@
   "damage": null,
   "sets": [
    "level-2"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-059",
@@ -6452,7 +8318,8 @@
   "damage": 1,
   "sets": [
    "level-3"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-060",
@@ -6471,7 +8338,8 @@
   "damage": 2,
   "sets": [
    "level-3"
-  ]
+  ],
+  "spell_no": 5
  },
  {
   "number": "S-061",
@@ -6492,7 +8360,8 @@
    "level-3",
    "tbb1"
   ],
-  "damage_variable": true
+  "damage_variable": true,
+  "spell_no": 4
  },
  {
   "number": "S-062",
@@ -6511,7 +8380,8 @@
   "damage": 2,
   "sets": [
    "level-3"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-063",
@@ -6530,7 +8400,8 @@
   "damage": null,
   "sets": [
    "level-3"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-064",
@@ -6550,7 +8421,8 @@
   "sets": [
    "level-3",
    "tbb1"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "S-065",
@@ -6569,7 +8441,8 @@
   "damage": 1,
   "sets": [
    "level-3"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-066",
@@ -6588,7 +8461,8 @@
   "damage": 1,
   "sets": [
    "level-3"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "S-067",
@@ -6607,7 +8481,8 @@
   "damage": 1,
   "sets": [
    "level-3"
-  ]
+  ],
+  "spell_no": 6
  },
  {
   "number": "S-068",
@@ -6626,7 +8501,8 @@
   "damage": 2,
   "sets": [
    "level-3"
-  ]
+  ],
+  "spell_no": 7
  },
  {
   "number": "S-069",
@@ -6645,7 +8521,8 @@
   "damage": 1,
   "sets": [
    "level-3"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-070",
@@ -6664,7 +8541,8 @@
   "damage": 2,
   "sets": [
    "level-3"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-071",
@@ -6684,7 +8562,8 @@
   "sets": [
    "level-3",
    "tbb1"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "S-072",
@@ -6703,7 +8582,8 @@
   "damage": null,
   "sets": [
    "level-3"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-073",
@@ -6722,7 +8602,8 @@
   "damage": null,
   "sets": [
    "level-3"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-074",
@@ -6741,7 +8622,8 @@
   "damage": null,
   "sets": [
    "level-3"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-075",
@@ -6760,7 +8642,8 @@
   "damage": null,
   "sets": [
    "level-3"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "S-076",
@@ -6780,7 +8663,8 @@
   "sets": [
    "level-3",
    "tbb1"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-077",
@@ -6799,7 +8683,8 @@
   "damage": 2,
   "sets": [
    "level-3"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-078",
@@ -6818,7 +8703,8 @@
   "damage": 2,
   "sets": [
    "level-3"
-  ]
+  ],
+  "spell_no": 4
  },
  {
   "number": "S-079",
@@ -6837,7 +8723,8 @@
   "damage": null,
   "sets": [
    "level-3"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-080",
@@ -6856,7 +8743,8 @@
   "damage": 2,
   "sets": [
    "level-3"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-081",
@@ -6875,7 +8763,8 @@
   "damage": 2,
   "sets": [
    "level-3"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-082",
@@ -6894,7 +8783,8 @@
   "damage": 1,
   "sets": [
    "level-3"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-083",
@@ -6913,7 +8803,8 @@
   "damage": 1,
   "sets": [
    "level-3"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-084",
@@ -6932,7 +8823,8 @@
   "damage": 2,
   "sets": [
    "level-3"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "S-085",
@@ -6951,7 +8843,8 @@
   "damage": 3,
   "sets": [
    "level-3"
-  ]
+  ],
+  "spell_no": 4
  },
  {
   "number": "S-086",
@@ -6972,7 +8865,8 @@
    "level-3",
    "tbb1",
    "file-1"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-087",
@@ -6991,7 +8885,8 @@
   "damage": 2,
   "sets": [
    "level-3"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-088",
@@ -7069,7 +8964,8 @@
   "damage": 4,
   "sets": [
    "cardset-gash-nakama"
-  ]
+  ],
+  "spell_no": 4
  },
  {
   "number": "S-092",
@@ -7088,7 +8984,8 @@
   "damage": 2,
   "sets": [
    "cardset-gash-nakama"
-  ]
+  ],
+  "spell_no": 5
  },
  {
   "number": "S-093",
@@ -7107,7 +9004,8 @@
   "damage": null,
   "sets": [
    "cardset-gash-nakama"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-094",
@@ -7126,7 +9024,8 @@
   "damage": 1,
   "sets": [
    "cardset-gash-nakama"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-095",
@@ -7145,7 +9044,8 @@
   "damage": null,
   "sets": [
    "cardset-gash-nakama"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "S-096",
@@ -7164,7 +9064,8 @@
   "damage": 1,
   "sets": [
    "cardset-gash-nakama"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-097",
@@ -7183,7 +9084,8 @@
   "damage": null,
   "sets": [
    "cardset-gash-nakama"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "S-098",
@@ -7203,7 +9105,8 @@
   "sets": [
    "cardset-gash-nakama",
    "re"
-  ]
+  ],
+  "spell_no": 5
  },
  {
   "number": "S-099",
@@ -7222,7 +9125,8 @@
   "damage": 1,
   "sets": [
    "cardset-zeon"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-100",
@@ -7241,7 +9145,8 @@
   "damage": 2,
   "sets": [
    "cardset-zeon"
-  ]
+  ],
+  "spell_no": "X"
  },
  {
   "number": "S-101",
@@ -7260,7 +9165,8 @@
   "damage": 3,
   "sets": [
    "cardset-zeon"
-  ]
+  ],
+  "spell_no": 5
  },
  {
   "number": "S-102",
@@ -7279,7 +9185,8 @@
   "damage": 1,
   "sets": [
    "cardset-zeon"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-103",
@@ -7298,7 +9205,8 @@
   "damage": 2,
   "sets": [
    "cardset-zeon"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "S-104",
@@ -7317,7 +9225,8 @@
   "damage": 2,
   "sets": [
    "cardset-zeon"
-  ]
+  ],
+  "spell_no": 4
  },
  {
   "number": "S-105",
@@ -7336,7 +9245,8 @@
   "damage": 3,
   "sets": [
    "cardset-zeon"
-  ]
+  ],
+  "spell_no": 4
  },
  {
   "number": "S-106",
@@ -7355,7 +9265,8 @@
   "damage": null,
   "sets": [
    "cardset-zeon"
-  ]
+  ],
+  "spell_no": 5
  },
  {
   "number": "S-107",
@@ -7376,7 +9287,8 @@
    "special-box",
    "tbb2",
    "re"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-108",
@@ -7395,7 +9307,8 @@
   "damage": 2,
   "sets": [
    "special-box"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-109",
@@ -7415,7 +9328,8 @@
   "sets": [
    "special-box",
    "file-1"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-110",
@@ -7434,7 +9348,8 @@
   "damage": 1,
   "sets": [
    "special-box"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "S-111",
@@ -7454,7 +9369,8 @@
   "sets": [
    "special-box",
    "tbb2"
-  ]
+  ],
+  "spell_no": 4
  },
  {
   "number": "S-112",
@@ -7474,7 +9390,8 @@
   "sets": [
    "special-box",
    "tbb2"
-  ]
+  ],
+  "spell_no": 5
  },
  {
   "number": "S-113",
@@ -7494,7 +9411,8 @@
   "sets": [
    "level-4",
    "tbb1"
-  ]
+  ],
+  "spell_no": 6
  },
  {
   "number": "S-114",
@@ -7513,7 +9431,8 @@
   "damage": null,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-115",
@@ -7532,7 +9451,8 @@
   "damage": 1,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 4
  },
  {
   "number": "S-116",
@@ -7551,7 +9471,8 @@
   "damage": null,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 5
  },
  {
   "number": "S-117",
@@ -7570,7 +9491,8 @@
   "damage": 3,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 8
  },
  {
   "number": "S-118",
@@ -7589,7 +9511,8 @@
   "damage": 1,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-119",
@@ -7608,7 +9531,8 @@
   "damage": 1,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-120",
@@ -7627,7 +9551,8 @@
   "damage": null,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "S-121",
@@ -7646,7 +9571,8 @@
   "damage": null,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 4
  },
  {
   "number": "S-122",
@@ -7665,7 +9591,8 @@
   "damage": 3,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 5
  },
  {
   "number": "S-123",
@@ -7684,7 +9611,8 @@
   "damage": 1,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-124",
@@ -7703,7 +9631,8 @@
   "damage": 2,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 4
  },
  {
   "number": "S-125",
@@ -7722,7 +9651,8 @@
   "damage": null,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 6
  },
  {
   "number": "S-126",
@@ -7741,7 +9671,8 @@
   "damage": 3,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 8
  },
  {
   "number": "S-127",
@@ -7760,7 +9691,8 @@
   "damage": 1,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-128",
@@ -7779,7 +9711,8 @@
   "damage": null,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-129",
@@ -7798,7 +9731,8 @@
   "damage": 1,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "S-130",
@@ -7817,7 +9751,8 @@
   "damage": 3,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 7
  },
  {
   "number": "S-131",
@@ -7836,7 +9771,8 @@
   "damage": 2,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 5
  },
  {
   "number": "S-132",
@@ -7855,7 +9791,8 @@
   "damage": 2,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 7
  },
  {
   "number": "S-133",
@@ -7875,7 +9812,8 @@
   "sets": [
    "level-4",
    "tbb1"
-  ]
+  ],
+  "spell_no": 8
  },
  {
   "number": "S-134",
@@ -7894,7 +9832,8 @@
   "damage": 1,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-135",
@@ -7914,7 +9853,8 @@
   "sets": [
    "level-4",
    "tbb1"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-136",
@@ -7933,7 +9873,8 @@
   "damage": null,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-137",
@@ -7953,7 +9894,8 @@
   "sets": [
    "level-4"
   ],
-  "damage_variable": true
+  "damage_variable": true,
+  "spell_no": 2
  },
  {
   "number": "S-138",
@@ -7972,7 +9914,8 @@
   "damage": 3,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "S-139",
@@ -7991,7 +9934,8 @@
   "damage": null,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 4
  },
  {
   "number": "S-140",
@@ -8010,7 +9954,8 @@
   "damage": null,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 1
  },
  {
   "number": "S-141",
@@ -8029,7 +9974,8 @@
   "damage": 1,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 2
  },
  {
   "number": "S-142",
@@ -8048,7 +9994,8 @@
   "damage": 1,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 3
  },
  {
   "number": "S-143",
@@ -8068,7 +10015,8 @@
   "damage": 2,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 4
  },
  {
   "number": "S-144",
@@ -8087,7 +10035,8 @@
   "damage": null,
   "sets": [
    "level-4"
-  ]
+  ],
+  "spell_no": 5
  },
  {
   "number": "S-145",
@@ -8127,5 +10076,671 @@
    "level-4",
    "tbb1"
   ]
+ },
+ {
+  "number": "S-147",
+  "type": "spell",
+  "name_ja": "ギシルド",
+  "related_mamodo": "レイコム",
+  "cost": 1,
+  "ad": "D",
+  "class": "none",
+  "attr_name": "氷",
+  "effect_ja": "魔力勝負で勝ったとき、相手の攻撃を無効にする。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 4000
+  },
+  "damage": null,
+  "sets": [
+   "level-5"
+  ],
+  "spell_no": 3
+ },
+ {
+  "number": "S-148",
+  "type": "spell",
+  "name_ja": "ラギコル・ファング",
+  "related_mamodo": "レイコム",
+  "cost": 5,
+  "ad": "AD",
+  "class": "superior",
+  "attr_name": "氷",
+  "effect_ja": "相手の魔本にダメージ。相手の魔本か魔物にダメージをあたえたとき、次のターンのエンドフェイズまで、相手は術を使えない(【ステイ】)。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 5000
+  },
+  "damage": 3,
+  "sets": [
+   "level-5"
+  ],
+  "spell_no": 4
+ },
+ {
+  "number": "S-149",
+  "type": "spell",
+  "name_ja": "ギコル・ガルゴ",
+  "related_mamodo": "レイコム",
+  "cost": 2,
+  "ad": "D",
+  "class": "none",
+  "attr_name": "氷",
+  "effect_ja": "【カウンター】魔力勝負で勝ったとき、相手のMPを2へらす。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 5000
+  },
+  "damage": null,
+  "sets": [
+   "level-5"
+  ],
+  "spell_no": 5
+ },
+ {
+  "number": "S-150",
+  "type": "spell",
+  "name_ja": "ガンズ・ギコル",
+  "related_mamodo": "レイコム",
+  "cost": 3,
+  "ad": "A",
+  "class": "intermediate",
+  "attr_name": "氷",
+  "effect_ja": "相手の魔本にダメージ。コインを2回投げる。オモテが1回出れば、この術の魔力を+2000する。オモテが2回出れば、この術の魔力を+2000、ダメージを+1する。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 3000
+  },
+  "damage": 2,
+  "sets": [
+   "level-5"
+  ],
+  "spell_no": 6
+ },
+ {
+  "number": "S-151",
+  "type": "spell",
+  "name_ja": "ジュガロ",
+  "related_mamodo": "スギナ",
+  "cost": 3,
+  "ad": "AD",
+  "class": "none",
+  "attr_name": "木",
+  "effect_ja": "相手の魔本にダメージ。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 3000
+  },
+  "damage": 2,
+  "sets": [
+   "level-5"
+  ],
+  "spell_no": 3
+ },
+ {
+  "number": "S-152",
+  "type": "spell",
+  "name_ja": "バルジュロン",
+  "related_mamodo": "スギナ",
+  "cost": 1,
+  "ad": "AD",
+  "class": "none",
+  "attr_name": "木",
+  "effect_ja": "この術のコストを、追加で1ふやすごとに、この術の魔力を+2000することができる(追加できるコストは3まで)。相手の魔本にダメージ。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 2000
+  },
+  "damage": 1,
+  "sets": [
+   "level-5"
+  ],
+  "spell_no": 4
+ },
+ {
+  "number": "S-153",
+  "type": "spell",
+  "name_ja": "ディオジュガロ",
+  "related_mamodo": "スギナ",
+  "cost": 2,
+  "ad": "A",
+  "class": "intermediate",
+  "attr_name": "木",
+  "effect_ja": "【スタンバイ】次のターン中に、相手が攻撃するとき、相手はコインを投げる。ウラなら、相手の攻撃は無効になり、相手の魔本を2枚めくる。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 4000
+  },
+  "damage": null,
+  "sets": [
+   "level-5"
+  ],
+  "spell_no": 5
+ },
+ {
+  "number": "S-154",
+  "type": "spell",
+  "name_ja": "ガンズ・ジュガロ",
+  "related_mamodo": "スギナ",
+  "cost": 4,
+  "ad": "AD",
+  "class": "intermediate",
+  "attr_name": "木",
+  "effect_ja": "相手の魔本にダメージ。コインを2回投げてオモテが2回出たら、この術の魔力を+2000、ダメージを+2する。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 4000
+  },
+  "damage": 2,
+  "sets": [
+   "level-5"
+  ],
+  "spell_no": 6
+ },
+ {
+  "number": "S-155",
+  "type": "spell",
+  "name_ja": "ゼルルド",
+  "related_mamodo": "コルル",
+  "cost": 1,
+  "ad": "D",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "魔力勝負の勝敗にかかわらず、自分は、「かばうことができない」ときにも、自分の魔本や自分の「コルル」へのダメージを、自分の場の他の魔物で「かばう」ことができる。",
+  "effect_icon": null,
+  "power": {
+   "special": true
+  },
+  "damage": null,
+  "sets": [
+   "level-5"
+  ],
+  "spell_no": 3
+ },
+ {
+  "number": "S-156",
+  "type": "spell",
+  "name_ja": "ラージア・ゼルセン",
+  "related_mamodo": "コルル",
+  "cost": 5,
+  "ad": "AD",
+  "class": "intermediate",
+  "attr_name": null,
+  "effect_ja": "相手の魔本にダメージ。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 5000
+  },
+  "damage": 3,
+  "sets": [
+   "level-5"
+  ],
+  "spell_no": 4
+ },
+ {
+  "number": "S-157",
+  "type": "spell",
+  "name_ja": "ジオ・ラ・ゼルド",
+  "related_mamodo": "コルル",
+  "cost": 1,
+  "ad": "D",
+  "class": "intermediate",
+  "attr_name": null,
+  "effect_ja": "【カウンター】魔力勝負で勝ったとき、相手が「魔物の効果」で攻撃していれば、相手が攻撃で使った魔物にダメージをあたえる。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 6000
+  },
+  "damage": 1,
+  "sets": [
+   "level-5"
+  ],
+  "spell_no": 5
+ },
+ {
+  "number": "S-158",
+  "type": "spell",
+  "name_ja": "ゼラルセン",
+  "related_mamodo": "コルル",
+  "cost": 3,
+  "ad": "AD",
+  "class": "intermediate",
+  "attr_name": null,
+  "effect_ja": "コインを投げてオモテなら、相手はこの術を防御できない。相手の魔本にダメージ。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 4000
+  },
+  "damage": 2,
+  "sets": [
+   "level-5"
+  ],
+  "spell_no": 6
+ },
+ {
+  "number": "S-159",
+  "type": "spell",
+  "name_ja": "レドルク",
+  "related_mamodo": "ウォンレイ",
+  "cost": 1,
+  "ad": "A",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "相手の魔本にダメージ。相手の魔本か魔物にダメージをあたえたとき、このターン中、自分の「ゴウ・レドルク」「ガル・レドルク」のコストは0になる(【ステイ】)。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 2000
+  },
+  "damage": 1,
+  "sets": [
+   "level-5"
+  ],
+  "spell_no": 3
+ },
+ {
+  "number": "S-160",
+  "type": "spell",
+  "name_ja": "ガンズ・バウレン",
+  "related_mamodo": "ウォンレイ",
+  "cost": 3,
+  "ad": "AD",
+  "class": "intermediate",
+  "attr_name": null,
+  "effect_ja": "相手の魔本にダメージ。コインを3回投げる。この術の魔力はオモテの数×3000、ダメージはオモテの数×1となる。",
+  "effect_icon": null,
+  "power": {
+   "special": true,
+   "per_heads": 3000
+  },
+  "damage": null,
+  "sets": [
+   "level-5"
+  ],
+  "damage_variable": true,
+  "spell_no": 6
+ },
+ {
+  "number": "S-161",
+  "type": "spell",
+  "name_ja": "ゾニス",
+  "related_mamodo": "バリー",
+  "cost": 1,
+  "ad": "A",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "相手の魔本にダメージ。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 1000
+  },
+  "damage": 2,
+  "sets": [
+   "level-5"
+  ],
+  "spell_no": 1
+ },
+ {
+  "number": "S-162",
+  "type": "spell",
+  "name_ja": "ガルゾニス",
+  "related_mamodo": "バリー",
+  "cost": 2,
+  "ad": "AD",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "相手の魔本にダメージ。相手の魔本の今のページを見て、そこに術カードがないとき、この術のダメージを+2する。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 2000
+  },
+  "damage": 1,
+  "sets": [
+   "level-5"
+  ],
+  "spell_no": 2
+ },
+ {
+  "number": "S-163",
+  "type": "spell",
+  "name_ja": "ゼルセン",
+  "related_mamodo": "キッド",
+  "cost": 3,
+  "ad": "AD",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "相手の魔本にダメージ。この術を防御で使ったとき、この術の魔力を+2000する。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 3000
+  },
+  "damage": 2,
+  "sets": [
+   "level-5"
+  ],
+  "spell_no": 2
+ },
+ {
+  "number": "S-164",
+  "type": "spell",
+  "name_ja": "ゼブルク",
+  "related_mamodo": "キッド",
+  "cost": 1,
+  "ad": "D",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "魔力勝負の勝敗にかかわらず、コインを2回投げて、オモテが1回以上出れば、相手の攻撃を無効にする。ウラが2回出たら、自分のMPを1へらす。",
+  "effect_icon": null,
+  "power": {
+   "special": true
+  },
+  "damage": null,
+  "sets": [
+   "level-5"
+  ],
+  "spell_no": 3
+ },
+ {
+  "number": "S-165",
+  "type": "spell",
+  "name_ja": "アムゼガル",
+  "related_mamodo": "キッド",
+  "cost": 2,
+  "ad": "A",
+  "class": "intermediate",
+  "attr_name": null,
+  "effect_ja": "【ステイ】次の自分のターンのエンドフェイズまで、自分の「キッド」は、以下の「魔物の効果」を持つ。●《巨大な腕》使用を宣言する→合計魔力6000で攻撃(相手の魔本に2ダメージ)する（【バトル攻撃】）。",
+  "effect_icon": "nonbattle",
+  "power": {
+   "special": true
+  },
+  "damage": null,
+  "sets": [
+   "level-5"
+  ],
+  "spell_no": 5
+ },
+ {
+  "number": "S-166",
+  "type": "spell",
+  "name_ja": "コブルク",
+  "related_mamodo": "キッド",
+  "cost": 3,
+  "ad": "A",
+  "class": "intermediate",
+  "attr_name": null,
+  "effect_ja": "相手の魔物1体を選ぶ。コインを投げてオモテなら、その魔物にダメージをあたえる。これを相手の魔物すべてについておこなう。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 3000
+  },
+  "damage": null,
+  "sets": [
+   "level-5"
+  ],
+  "spell_no": 6
+ },
+ {
+  "number": "S-167",
+  "type": "spell",
+  "name_ja": "ガンズ・ゼガル",
+  "related_mamodo": "キッド",
+  "cost": 3,
+  "ad": "A",
+  "class": "intermediate",
+  "attr_name": null,
+  "effect_ja": "コインを3回投げる。オモテの数×1枚まで、相手の魔物以外のカードを選び、捨て札にする。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 4000
+  },
+  "damage": null,
+  "sets": [
+   "level-5"
+  ],
+  "spell_no": 7
+ },
+ {
+  "number": "S-168",
+  "type": "spell",
+  "name_ja": "ギガノ・ゼガル",
+  "related_mamodo": "キッド",
+  "cost": 6,
+  "ad": "A",
+  "class": "superior",
+  "attr_name": null,
+  "effect_ja": "次の効果の両方を、この順で使う。●相手の魔本にダメージ。●相手の魔物1体を選ぶ。コインを投げてオモテなら、その魔物にダメージをあたえる。これを相手の魔物すべてについておこなう。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 5000
+  },
+  "damage": 2,
+  "sets": [
+   "level-5",
+   "tbb2"
+  ],
+  "spell_no": 9
+ },
+ {
+  "number": "S-169",
+  "type": "spell",
+  "name_ja": "オルダ・アクロン",
+  "related_mamodo": "パティ",
+  "cost": 2,
+  "ad": "AD",
+  "class": "none",
+  "attr_name": "水",
+  "effect_ja": "このバトル中、相手が使う「雷」属性の術の魔力は0になる。相手の魔本にダメージ。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 3000
+  },
+  "damage": 2,
+  "sets": [
+   "level-5"
+  ],
+  "spell_no": 4
+ },
+ {
+  "number": "S-170",
+  "type": "spell",
+  "name_ja": "アクル・キロロ",
+  "related_mamodo": "パティ",
+  "cost": 3,
+  "ad": "AD",
+  "class": "none",
+  "attr_name": "水",
+  "effect_ja": "このバトル中、相手はパートナーの効果やイベントカードの効果を使えない。相手の魔本にダメージ。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 4000
+  },
+  "damage": 2,
+  "sets": [
+   "level-5"
+  ],
+  "spell_no": 5
+ },
+ {
+  "number": "S-171",
+  "type": "spell",
+  "name_ja": "アクロウク",
+  "related_mamodo": "パティ",
+  "cost": 1,
+  "ad": "A",
+  "class": "none",
+  "attr_name": "水",
+  "effect_ja": "【ステイ】次の自分のターンのエンドフェイズまで、自分の「パティ」は、以下の「魔物の効果」を持つ。●《水の爪》使用を宣言する→合計魔力6000で攻撃(相手の魔本に1ダメージ)する（【バトル攻撃】）。",
+  "effect_icon": "nonbattle",
+  "power": {
+   "special": true
+  },
+  "damage": null,
+  "sets": [
+   "level-5"
+  ],
+  "spell_no": 6
+ },
+ {
+  "number": "S-172",
+  "type": "spell",
+  "name_ja": "スオウ・ギアクル",
+  "related_mamodo": "パティ",
+  "cost": 6,
+  "ad": "AD",
+  "class": "superior",
+  "attr_name": "水",
+  "effect_ja": "相手の魔本にダメージ。相手は、相手自身のMPを3へらさなければ、このダメージを「かばう」ことができない。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 6000
+  },
+  "damage": 3,
+  "sets": [
+   "level-5"
+  ],
+  "spell_no": 7
+ },
+ {
+  "number": "S-173",
+  "type": "spell",
+  "name_ja": "ラドム",
+  "related_mamodo": "ゾフィス",
+  "cost": 3,
+  "ad": "AD",
+  "class": "none",
+  "attr_name": "火",
+  "effect_ja": "相手の魔本にダメージ。この術のダメージは、相手の捨て札のパートナーカードの数×1になる。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 4000
+  },
+  "damage": null,
+  "sets": [
+   "level-5"
+  ],
+  "damage_variable": true,
+  "spell_no": 1
+ },
+ {
+  "number": "S-174",
+  "type": "spell",
+  "name_ja": "ブレズド",
+  "related_mamodo": "グリサ",
+  "cost": 2,
+  "ad": "AD",
+  "class": "none",
+  "attr_name": "火",
+  "effect_ja": "相手の魔本にダメージ。この術のダメージは、自分の攻撃の合計魔力が6000未満のとき0、6000以上8000未満のとき2、8000以上10000未満のとき3、10000以上のとき4になる。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 1000
+  },
+  "damage": null,
+  "sets": [
+   "level-5"
+  ],
+  "damage_variable": true,
+  "spell_no": 1
+ },
+ {
+  "number": "S-175",
+  "type": "spell",
+  "name_ja": "リアプル",
+  "related_mamodo": "グリサ",
+  "cost": 2,
+  "ad": "A",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "自分の魔本の好きなページから、「グリサ（変身後）」1枚を選び、自分の場の「グリサ」の上に重ねる。",
+  "effect_icon": "nonbattle",
+  "power": {
+   "special": true
+  },
+  "damage": null,
+  "sets": [
+   "level-5"
+  ],
+  "spell_no": 2
+ },
+ {
+  "number": "S-176",
+  "type": "spell",
+  "name_ja": "マグマ・ガラン",
+  "related_mamodo": "グリサ",
+  "cost": 3,
+  "ad": "A",
+  "class": "intermediate",
+  "attr_name": "火",
+  "effect_ja": "相手の魔本にダメージ。【ステイ】魔力勝負の勝敗にかかわらず、このバトル後、次の自分のターンのエンドフェイズまで、自分と相手が使う「火」属性の術の魔力を+2000する(重複しない)。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 4000
+  },
+  "damage": 2,
+  "sets": [
+   "level-5"
+  ],
+  "spell_no": 3
+ },
+ {
+  "number": "S-177",
+  "type": "spell",
+  "name_ja": "ゴルゴジオ",
+  "related_mamodo": "ゴーレン",
+  "cost": 1,
+  "ad": "A",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "【ステイ】相手の魔物1体を選ぶ。次のターンのエンドフェイズまで、相手はその魔物の「魔物の効果」や術を使えない。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 2000
+  },
+  "damage": null,
+  "sets": [
+   "level-5"
+  ],
+  "spell_no": 1
+ },
+ {
+  "number": "S-178",
+  "type": "spell",
+  "name_ja": "メドルク",
+  "related_mamodo": "ゴーレン",
+  "cost": 1,
+  "ad": "AD",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "相手の魔本にダメージ。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 2000
+  },
+  "damage": 2,
+  "sets": [
+   "level-5"
+  ],
+  "spell_no": 2
+ },
+ {
+  "number": "S-179",
+  "type": "spell",
+  "name_ja": "ディオガ・ゴルゴジオ",
+  "related_mamodo": "ゴーレン",
+  "cost": 4,
+  "ad": "A",
+  "class": "intermediate",
+  "attr_name": null,
+  "effect_ja": "相手の魔物1体を選び、「石版状態」にする。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 4000
+  },
+  "damage": null,
+  "sets": [
+   "level-5",
+   "tbb2"
+  ],
+  "spell_no": 3
  }
 ]

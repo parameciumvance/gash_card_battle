@@ -104,13 +104,15 @@ negated                                                                ← 無�
 ## 結束階段的效果、事件卡上限與不能攻擊
 
 - 規則出處:規則頁「エンドフェイズ」:「１、効果の解決」(結束階段的常駐效果與待命,「複数の効果が重なっているときには、ターンプレイヤーが解決の順番を決めることができます」,之後是魔物消失處理)→「２、ページをめくる」。
+- **phase `end`**(end-phase-state):`_end_phase` 一開始設 `st.phase = END`,下一回合開始(`_start_next_turn`)才設 `START`。原本結束階段不改 phase(最初的結束階段完全自動),後來加了會停下的決策後,這些決策中 `phase` 仍是 `battle`,使以 `phase == BATTLE` 判斷「バトルフェイズ中」的規則在結束階段也成立(P-020、PR-012、P-049、M-086、Ex-054、Ex-101)。現在這些判斷比較 `BATTLE` 即可,結束階段自然不成立;流程判斷(`_submit`、`awaiting`、NPC)在結束階段一定先遇到 pending,不受影響。
 - `_end_phase` → `_resolve_end_phase_effects`:收集 M-047 的 `scheduled_detach`、E-041 的 `end_phase_turn_opponent`、E-042 的 `end_phase_discard`;2 個以上時建立決策 `end_phase_order`(回合玩家,選項值為收集順序的索引,每次重新收集),只剩 1 個直接解決;全部解決後才 `_continue_end_phase`(魔物消失處理 → 強制翻頁 → E-038 → S-090 的搭檔 → 時效到期)。E-038 在強制翻頁之後是既有的偏差(todo)。
 - 強制翻頁無頁可翻(endgame-clarity):`pos + 2 > BOOK_SIZE`(已翻開最後一頁)時直接 `_game_over(book_out)`,不改 `pos`、`mp`,不發 `pages_flipped`。原本先翻頁、MP +2、發事件後才以 `book_exhausted()` 判負,勝負相同但記錄像是翻頁成功又輸了(新手回饋)。M-030 的 `skip_end_flip` 待命在這之前消耗,照舊可以避免。`end_flip_loses(game, player)` 以同一條件(加上未結束、是回合玩家、沒有自己的 `skip_end_flip`)供快照使用。
 - 啟動效果的使用可否(disabled-reasons):`ability_block(game, player, zone, slot, number, in_battle=)` 依指令原本的順序回傳第一個不符合的代碼(搭檔效果失效 → 魔物效果被封鎖 → 時機 → 自己的回合 → 本回合已用 → 一場限 1 次 → MP → 使用條件);`_use_field_ability` / `_use_borrowed_effect` 共用,以 `_ABILITY_ERRORS` 對回錯誤碼與訊息(值寫成 `IllegalCommand(...)`,錯誤碼掃描測試才找得到)。
 - 事件卡上限:`events_used_this_turn` 與 `event_limit`(持續效果 `event_limit` 可提高)。
 - 不能攻擊:限制旗標 `no_attack`,`_declare_attack` 對戰術與魔物效果攻擊都檢查(`attack.restricted`);不在可移除的分類中。
 - E-038 的 MP 增加(`end_phase_mp` 待命)也在結束階段效果中解決(強制翻頁之前),與其他效果一起由回合玩家排序。
-- 場上卡的結束階段效果(PR-011):`reg.end_phase(number, effect=, when=)`;回合玩家場上的這類卡在 `when` 成立時列為 `end_phase_field`,同一張卡每次結束階段只解決一次(`used_abilities` 鍵 `"end_phase:{卡號}:{slot uid}"`),一樣在強制翻頁之前。
+- 場上卡的結束階段效果(PR-011):`reg.end_phase(number, effect=, when=)`;回合玩家場上的這類卡在 `when` 成立時列為 `end_phase_field`(物件為 `(持有者, 魔物槽)`),同一張卡每次結束階段只解決一次(持有者的 `used_abilities` 鍵 `"end_phase:{卡號}:{slot uid}:{回合}"`),一樣在強制翻頁之前。
+- `both_turns=True`(Ex-082,`reg.END_PHASE_BOTH_TURNS`):效果文的時點是「このターンのエンドフェイズ」、沒有限定自己的回合,非回合玩家場上的這類卡也列入,一樣由回合玩家排序(season5-mamodo-c2a)。PR-011 寫「自分のエンドフェイズ」,維持只在持有者的回合。
 - 「このターンのエンドフェイズに」的待命(E-038 / E-041 / E-042 / Ex-021 / M-061)依建立的回合收集(`created_turn == turn_no`),不看擁有者是否為回合玩家:M-061 在對手的回合也能使用。M-061 的 `end_phase_discard_partners` 棄掉雙方全部的搭檔,對手受 M-049 / M-066 保護的除外。
 - 擁有者的下一個開始階段(M-067):待命 data `own_start` 只在擁有者的開始階段解決,回合結束時的待命清理也不移除它(其他 `start_phase` 待命在下一個開始階段解決,且最多保留到下一回合結束)。
 
@@ -210,7 +212,8 @@ negated                                                                ← 無�
 - Ex-053:`name_deploy_blocked` 在 `play_block`(`discarded_name`)與效果放出的選項規格(`AttachablePartnerPagesInOwnBook`、`DeployableMamodoInOwnBook`、`PlayablePartnerInDiscard`、`PartnerDiscardedThisTurn`、`OpponentDiscardedPartner`、`OwnBookPartnerNamed`、`OwnBookCopiesOf`、`CanStackFromBook`)與結束階段強制放出的候選(`_mamodo_gone_processing`)檢查。新增放出路徑時要一併檢查。
 - Ex-054:`PARTNER_LOCKED`(`data["card"]`)與 `FIELD_LOCKED`(`data["field_uid"]`);`restriction_live` 依 `data["phase"] == "battle"` 只在戰鬥階段作用。
 - M-079:`book_hidden(game, owner)`、`views_opponent_book(card)`(效果文 regex);事件卡、戰術宣告、非戰鬥戰術、啟動效果(`book_hidden`)、`reveals_open_pages`、`RevealOpponentBook`、`OpponentBookCards` 都檢查。
-- P-048:`own_mamodo_discard_blocked`;檢查點為啟動效果(`own_discard_blocked`)、干擾 `discard_self`、擲幣改正面(魔物)、1 個行動棄掉疊放上層、`DiscardChosenMamodo`、`DiscardOwnMamodoByNumber`、`end_phase_discard` 中自己的魔物。
+- P-048:`own_mamodo_discard_blocked`;檢查點為啟動效果(`own_discard_blocked`)、干擾 `discard_self`、擲幣改正面(魔物)、1 個行動棄掉疊放上層、`DiscardChosenMamodo`、`DiscardOwnMamodoByNumber`、W 魔物放出(`w_place_block`)、石版回復的捨棄(`_ask_stone_recovery` 的 `can_discard` 與 `_stone_recovery_resolver`)。
+  - 排定之後才棄牌的效果在使用 / 放出時判斷(p048-schedule-check,見「行為決定與理由」):Ex-021 / E-042 的使用條件 `OwnDiscardAllowed(min_own)`;放出時排定離場的卡登記在 `reg.SCHEDULES_OWN_DISCARD`(M-047),`engine.schedule_own_discard_blocked` 在 `play_block`(`own_discard_blocked`)與 `stack_base`(回傳 None,所有疊放途徑都不是候選)檢查。`end_phase_discard` 與 `scheduled_detach` 解決時不檢查 P-048。新增排定棄掉自己魔物的效果時,要在使用條件或放出時檢查。
 - PR-012 / P-049:`primitives._page_lock`,在 `turn_pages` / `turn_back_pages` 擋下並發 `page_turn_restricted`。
 - M-075:`_lock_after_own_spell` 在攻擊、防禦、非戰鬥戰術使用時建立 `MAMODO_EFFECTS_LOCKED`(`DUR_NEXT_TURN`,對象是自己這隻魔物)。
 
@@ -222,10 +225,201 @@ negated                                                                ← 無�
 
 ## 以效果結束戰鬥階段與被翻頁的紀錄(season4-mamodo-c)
 
-- M-077:`EndThisBattlePhase` 排 `end_battle_phase` 與 `skip_end_flip`(`data["this_turn"]`)待命;`_run_deferred_effects` 在沒有待決事項、待詢問的干擾與 deferred 待命時呼叫 `_end_battle_phase_by_effect` 進入結束階段。干擾無效時快照還原,待命消失。`_skips_end_flip`:擁有者是回合玩家(M-030)或 `this_turn`(M-077)。
+- M-077:`EndThisBattlePhase` 排 `end_battle_phase` 與 `skip_end_flip`(`data["this_turn"]`)待命;`_after_command` 在沒有待決事項與待詢問的干擾時呼叫 `_end_battle_phase_by_effect` 進入結束階段。干擾無效時快照還原,待命消失。`_skips_end_flip`:擁有者是回合玩家(M-030)或 `this_turn`(M-077)。
 - M-084:`turn_pages(..., by=)` 記錄效果的使用者;`by` 是對手時累加 `PlayerState.pages_turned_by_opponent`(結束時歸零)。新增翻對手魔書的效果時要傳 `by`。
 - M-073:`ScheduleAnyPageUse` 的 `defense_only`、`discard_after_battle`;`_consume_any_page` 記在 `battle.data["discard_after_battle"]`,`_end_battle` 棄掉仍在魔書的那張卡(`book_page_reachable` 檢查 Ex-060)。
+
+## 石版状態(stone-tablet-state)
+
+- 規則依官方規則書第 33 頁(13 條)、第 31 頁(結束階段第 1 步的「石版魔物の回復」)、第 32 頁(不能自己讓場上變成 0 體)。
+- `MamodoSlot.petrified` 與 `injured` 互斥:進入石版時清掉負傷,回復時直接是健康(使用者確認)。不改成單一狀態欄位,`injured` 的使用點太多。
+- 限制的落點:戰術的使用魔物(`_spell_usable_by`)、魔物效果與搭檔效果的「使えない」(`_mamodo_effect_blocks`、`partner_effect_block_sources`)、保護候選、裝搭檔的對象。
+- 選擇:`selectable_opponent_slots` / `selectable_own_slots` 預設排除石版;`discard=True`(選來棄掉)時不排除。指定「石版状態」的效果(E-060)直接取石版的魔物槽。掃描測試確認效果樹中所有 Choose 的選項來源只有棄掉用的會列出石版魔物。
+- 計數:`active_slots` 是效果計算魔物數量時用的(石版不算);場上上限、魔物消失處理、勝利條件、不能讓場上變成 0 體用全部的魔物槽。全部都是石版状態時不算沒有魔物(使用者決定,2026-11-16)。
+- 結束階段的回復是 `_end_phase_effects` 的一項(`stone_recovery`),可與其他結束階段效果排序;決策一次提交每體的處理(`{uid: recover / discard / keep}`)。付 MP 用 `pay_mp`,不是效果讓 MP 減少。逾時代打全部不處理;NPC 的候選為依魔力由高到低回復付得起的數量或全部不處理,由模擬評估選擇。
+
+## 場上卡的效果攻擊與指定回合的待命(season5-mj12)
+
+- 場上卡的效果攻擊(MJ-007):`reg.field_attack(number, mp_cost, power, damage, declare=)`,`declare` 為宣告時的效果樹(`<卡號>:field_attack`)。指令 `declare_attack mode="field"`、`field_uid`;`battle_in` 帶 `field_attack`、`card`;中斷紀錄 `interrupted_attack` 帶 `field_attack`、`field_uid`。
+- 宣告驗證 `field_attack_block`(快照共用):沒有規格、Ex-054 `field_card_locked`、每回合 1 次(`field_attack:<卡號>`)、MP;回合玩家與 `NO_ATTACK` 由 `_declare_attack` 先檢查。
+- 戰鬥開始 `_start_field_attack`:付費、記使用次數、發 `field_attack_declared`,再以 `run_effect` 解決宣告時的效果樹;`tree.BeginFieldAttack` 呼叫 `begin_field_attack` 建立戰鬥(`attack_slot=None`、`battle.data["attack_field_card"]`),`tree.FieldAttackFailed` 呼叫 `field_attack_failed`(不建立戰鬥,行動權回回合玩家)。擲幣在戰鬥建立前,「下一場戰鬥」的待命不會被沒發生的攻擊消耗;反面不算攻擊過。
+- `_start_battle` 拆出 `_begin_battle`(建立戰鬥、待命、宣告時效果),三種攻擊共用。
+- 「魔物效果攻擊」改以 `is_mamodo_effect_attack(battle)` 判斷(`attack_spell` 與 `attack_field_card` 都沒有);盤點結果:`attack_spell is None` 只在傷害加值的 M-005 類對象判斷要排除場上卡(已改),其餘是「是否戰術攻擊」;`attack_slot` 的使用處在 None 時因找不到魔物槽而略過。M-026 只在 `battle_in.mamodo_attack` 時詢問,不受影響。
+- 指定回合的結束階段待命(P-054):`data["end_turn"]` 為到期回合,`_end_phase_effects` 依它收集(不看建立回合);回合收尾的待命清除對 `end_turn` 大於目前回合的保留。
+
+## 不能自己讓場上變成 0 體(no-self-empty-field)
+
+- 規則依官方規則書第 32 頁;判斷時點與適用範圍由使用者確認(2026-11-19)。
+- 共用判斷 `primitives.empties_own_field(game, player, slot)`:唯一的魔物槽(石版也算)且棄掉時不留下下層卡(`DETACH_KEEP_UNDER`)。檢查點:啟動效果 `ability_block` 的 `last_mamodo`(依 `mode="discard"`,放在 MP 之後、使用條件之前)、干擾候選(`_jammer_holders` 的 `discard_self`)、擲幣改正面(`_set_heads_sources`)、`OwnMamodo(keep_field=True)`(E-019、Ex-021)。新增「棄掉自己場上魔物」的選擇時要用 `keep_field`,新增以棄掉自己為代價的魔物效果時用既有的 `mode="discard"` / `discard_self` 就會被擋。
+- 不另外擋:待命之後才執行的棄掉(依使用時判斷,交給魔物消失處理)、保護受到的傷害、同一個效果中暫時 0 體後放出的(M-062、S-043)。石版回復的捨棄在 `_stone_recovery_resolver` 驗證(P-048 也在那裡擋下)。
+- 掃描測試(`tests/test_no_self_empty_field.py`):事件卡、非戰鬥戰術與魔物啟動效果在複本上實際執行並走過所有決策分支,檢查解決後不會 0 體(含排定棄掉唯一魔物的 `end_phase_discard` 待命);干擾與擲幣改正面直接檢查候選函式。
 
 ## 進入戰鬥確認時插入的行動(nonbattle-spell-insert)
 
 - `_battle_in_response` 接受的插入行動原本是 `play_card` / `use_field_ability` / `use_book_card` / `use_action_effect`,漏了 `use_borrowed_effect`;E-010 借用的搭檔效果同樣是使用效果的 1 個行動,改為一併放行(使用者 2026-11-13 決定)。非戰鬥戰術經 `use_book_card` 原本就可插入,補測試記錄。
+
+## 效果處理模型(effect-resolution-model)
+
+術語見 `openspec/glossary.md`。規則出處(官方規則書,印刷頁碼):
+- 第 38 頁:效果使用後立即解決;常駐效果在指定的情況發生時當下解決。
+- 第 39 頁:ジャマー在動作之後使用。
+- 第 40 頁:「効果の割り込み」廢止。
+- 第 45 頁:スタンバイ、ステイ、効果の競合。
+- 第 47 頁:改變擲幣結果的效果。
+
+一個效果在解決途中造成事件時的處理:
+
+```text
+預定事件 ──▶ 替代 ──▶ 防止(不發生:記錄 *_prevented)
+   │
+   ▼
+事件提交(改變狀態、game.emit)
+   │
+   ▼
+誘發:_dispatch_triggers 當場執行 reg.TRIGGERS(深度上限 MAX_TRIGGER_DEPTH)
+   │   需要決策時中止指令,回答後從快照重跑(見「誘發效果的中途決策(trigger-suspend-replay)」)
+   ▼
+原本的效果繼續;整個指令處理完後才詢問ジャマー、處理 M-077 的結束戰鬥階段(_after_command)
+```
+
+各類效果在引擎中的落點:
+- **誘發**:
+  - `reg.TRIGGERS` 在 `game.emit` 內同步執行。觸發當下以 `card_effect_blocked` 判斷「使えない」。效果樹會停下的觸發器(`reg.SUSPENDING_CARDS`,目前 P-041、M-099)以快照重跑處理決策與擲硬幣。
+  - 同一事件依登記順序 × 玩家 0、1 × 魔物槽順序執行。
+  - 出場時效果(`run_on_play`)與各規則時點的掛鉤(`BATTLE_START_STANDBYS`、結束階段的收集等)由引擎在固定時點呼叫。
+- **防止**:在各基本操作內查詢,事件提交前判斷,包括:
+  - `gain_mp` / `_allowed_mp_gain`(P-044、M-076、M-102 的上限);
+  - 傷害免疫 `DAMAGE_IMMUNITY`;
+  - `partner_discard_guarded` / `partner_discard_prevented`;
+  - `keep_under_on_discard`;
+  - `mp_guard`(P-020)。
+  被防止時發出 `*_prevented` 事件,不發出原本的事件。
+- **替代**:只有 MP 增加有共通的替代階段(season5-mamodo-c2b):
+  - `gain_mp` 先執行 `_replace_mp_gain`。戰鬥階段中(`in_battle_phase`:phase 為 `battle`;結束階段是 `end`),接受者的對手場上的 `reg.MP_GAIN_REPLACEMENT`(M-089)依魔物槽順序執行替代效果樹,`_settle_nested_choices` 處理擲硬幣子階段。
+  - 成立時改成持有者增加(`by` 也改為持有者),發出 `mp_gain_replaced`,再讓新接受者的對手判斷;超過 100 次拋出 `RuntimeError`。
+  - 之後才套用 P-020 與 `_allowed_mp_gain`(先決定接受者再套用限制,使用者 2026-11-27 選定)。
+  - M-055 以攻擊時的待命改變那個戰術的傷害對象。其他事件類型沒有共通的替代階段。
+- **擲硬幣子階段**:效果樹的 `Coin` 節點可以暫停,等改變硬幣的效果(第 47 頁);`flip_coins` 只在有可用的改變方式時才暫停。
+- **ジャマー**:對手的行動前存快照,行動解決後詢問,使用時還原(見「1 個行動、ジャマー與「使えない」」)。這是事後撤銷,不是介入。
+
+## 誘發效果的中途決策(trigger-suspend-replay)
+
+Python 的呼叫堆疊不能存進 state,所以誘發效果要決策時,不在原地停住,而是中止整個指令,回答後重跑:
+
+- **快照**:`engine._suspend_snapshot` 在雙方的魔書、場上或棄牌區有 `reg.SUSPENDING_CARDS` 的卡時,於指令開始前存 `{state, jammer, jammer_coin, events_len}`。其他對局不存,也不錄亂數。
+- **中止點**:`Game._settle_nested_choices`。觸發器的 handler 執行後,`st.pending` 換成了新的物件時:
+  - 重跑中有錄下的答案(`game.replay_answers`)→ 以 `_handle_choose` 套用,再檢查;
+  - 沒有答案 → 拋出 `TriggerSuspended`。
+  建立 pending 的地方都不用改。擲硬幣子階段的 pending 在重跑時,`Coin.run` 已結束、`_INFLIGHT` 沒有它的 token,resolver 走一般的 `resume`。
+- **中止**:`_run_replayable` 捕捉例外,保留執行到一半的盤面,記錄 `game.suspended = {snapshot, command, answers, tape, published}`,回傳已產生的事件。`_submit` 由外部傳入 `batch`,中止時才拿得到。
+- **回答**:`_answer_suspended` 先存一份中止時的盤面,就地還原快照(`GameState.__dict__.update`,外部持有的 `game.state` 參照照常可用),帶著 `answers + [這次的答案]` 重跑原本的指令。
+  - 被拒絕(`IllegalCommand`)時,恢復中止時的盤面與事件,保留決策。
+  - 重跑完成時,依原本的指令 `_record_action`(用完整的事件)。
+  - 回傳 `published` 之後的事件。
+- **一致性**:
+  - 亂數由 `TapeRng` 錄製與回放,不存 RNG 狀態,以免 NPC 的副本知道之後的擲幣結果;
+  - `game.events` 截回快照時的長度再重新附加,序號與內容不變;
+  - 重跑後答案或錄下的亂數沒用完,就拋出 `RuntimeError`,不默默繼續。
+- **物件換新**:回答後 `GameState` 底下的物件(魔物槽等)換成快照的副本,和干擾還原(`_restore_effect_state`)一樣。測試持有舊的魔物槽要以 UID 重新查找。
+- **副本**:
+  - `npc/settle.clone` 與 `determinize.build` 一併複製 `suspended`;determinize 對快照套用同一份對手魔書替換。
+  - 保護的後果預告在副本上直接 `_handle_choose`,遇到 `TriggerSuspended` 時視為無法判定。
+- 金手指在中止期間被拒絕(`local-test-mode`「效果解決途中不能使用金手指」)。
+
+## 事件卡的干擾與場上卡被棄掉的偵測(ex096-field-discard-jammer)
+
+- **偵測 `field_discard`**:`_queue_action_jammer` 在行動開始時記下 `game.events` 的位置(`field_events`);`_offer_jammer_if_ready` 在對手的選擇都完成、第一次可以詢問時,以 `field_discards(events, player)` 判斷持有者場上的卡是否被棄掉,記成 offer 的 `discarded`,並在 `ons` 加上 `field_discard`。
+  - 一筆算 1 張:`slot`(`mamodo_discarded`,一疊算 1 張)、`partner`(含隨魔物離場的 `attached`)、`field`(獨立卡區)、`layers`(疊放上層單獨離場,`card_discarded` zone `mamodo`;同一隻魔物在這次行動中分離的上層合起來 1 張,E-057 分離多張也是)。
+  - 不算:reason 在 `FIELD_DISCARD_DAMAGE_REASONS`(目前只有 `damage`,傷害流程與 S-031 的「捨て札になる」都用它)的,以及隨傷害入墓的魔物離場的搭檔;zone `book`(魔本破壊)。
+  - `mp_reduced` 仍以行動 handler 結束時的 batch 判斷(既有行為)。
+  - 有快照時一律排定詢問(`ons` 可能為空,等 `field_discard` 的判斷),沒有可用的干擾就清掉。
+- **魔書中的事件卡干擾**:`_jammer_holders(..., offer)` 在場上的之後列出 `_book_jammer_holders`:可使用的頁為翻開的頁,以及 `spell_any_page` 待命允許的頁(P-037 / Ex-037);以 `event_use_block`(從 `_use_book_card` 抽出,一般使用共用)判斷條件,費用為 `event_cost`(含待命的增減),spec 的 `zone` 為 `"book"`、附 `page` / `any_page`。戰鬥中不列出。field_discard 有 2 張以上時,以 `_keep_options_on`(把 `game.state` 暫時換成 offer 的快照)檢查有合法的留下選項才列出。一般的 `use_book_card` 對 `reg.JAMMER` 中的事件卡回 `event.jammer_only`。
+- **使用**(`_event_jammer_use`):對手可能以 `on="event"` 的干擾回應時,先以目前(還原前)狀態加上 Ex-096 的費用、張數與任意頁待命的消耗做連鎖快照;還原到對手行動之前,再支付費用、計入張數、消耗待命,發 `book_card_used` 與 `effect_negated`,記錄對手被無效的效果。2 張以上時設 `pick_field_card_to_keep` 決策(`ex096_keep_options`),選完以 `_discard_rest` 依原本的方式(整隻 `whole=True`、搭檔、獨立卡區、上層依原順序再分離)由 Ex-096 棄掉其餘的卡(`reason="effect"`、`source`)。
+- **連鎖**:連鎖的 offer 帶 `field_keep`(Ex-096 剛解決的基準狀態、`discarded`)。M-032 / P-046 照一般路徑還原到連鎖快照;M-090 走擲幣路徑。Ex-034 付得起時 `_redo_field_keep`:還原到基準狀態,在那之上棄掉 Ex-034、支付 +3,重新詢問留下的卡(重新解決不再詢問干擾);付不起時照 `_redo_event` 還原到連鎖快照、MP 變 0。NPC 的 `determinize` 對 `field_keep` 的基準狀態一併替換對手魔書。
+
+## 行為決定與理由
+
+### 同時誘發的順序
+
+**相關規格:** `game-engine` › 需求「同時誘發的順序」
+
+**決定:** 同一個事件使 2 個以上常駐效果誘發時,依登記順序、玩家 0 再玩家 1、魔物槽順序解決,不詢問玩家。
+
+**理由:** 規則書第 45 頁「効果の競合」寫「解決する順番によって結果が変わる」時由回合玩家決定順序。目前沒有卡在同一事件誘發後,會因順序不同而結果不同;一律由回合玩家排序,或只在結果會不同時才詢問,尚待決定。
+
+**依據:**
+- 官方規則書第 45 頁「効果の競合」
+- 2026-11-27 explore(effect-resolution-model)
+
+**確認狀態:** `Pending Confirmation`
+
+### 常駐效果的誘發當下解決
+
+**相關規格:** `game-engine` › 需求「常駐效果的當下解決」「誘發效果的中途決策」
+
+**決定:** 常駐效果在指定的情況發生時當下解決,包括它的決策與擲硬幣;觸發它的效果在它解決後才繼續。P-041、M-099 原本延後到行動解決後,已改為當下解決(trigger-suspend-replay)。
+
+**理由:** 規則書第 38 頁「指定された状況がおきれば、すぐにその効果が解決されます」;第 40 頁廢止的只是玩家主動使用的效果的介入。原本延後是因為誘發在 `game.emit` 內不能暫停,不是規則的解讀。
+
+**依據:**
+- 官方規則書第 38、40 頁
+- 使用者 2026-11-27 確認
+
+**確認狀態:** `Confirmed`
+
+### 干擾無效時,途中誘發的效果一起還原
+
+**相關規格:** `game-engine` › 需求「誘發效果的中途決策」 › 情境「用ジャマー無效時一起還原」
+
+**決定:** 以干擾無效一個行動時,還原到它解決前的狀態;途中誘發而已解決的效果(P-041 的傷害、M-099 的翻頁)也一起還原。
+
+**理由:** 規則書第 39 頁「効果が無効にされると、効果が解決される前の状態にもどります」。「解決される前の状態」指整個盤面,沒有規則或裁定說要保留誘發效果的結果。另一種讀法是:誘發的效果本身不能被干擾,所以只還原被無效效果自己的結果。atwiki「わかりにくいルール」只提到回翻會「巻き戻す」,沒有說明途中誘發的效果。
+
+**依據:**
+- 官方規則書第 39 頁
+- atwiki pages/2078「ジャマー」
+- 使用者 2026-11-28 選定
+
+**確認狀態:** `Project Decision`
+
+### P-048 在產生棄牌的動作時判斷
+
+**相關規格:** `game-engine` › 需求「不能棄掉自己的魔物」「結束階段的石版魔物回復」;`card-effects` › 需求「P-048 作用中不能使用的排定棄牌卡」
+
+**決定:** P-048「相手は、相手自身の場の魔物を捨て札にできない」擋的是產生棄牌的動作:立即棄牌的(費用、效果、1 個行動、W 魔物放出、石版回復的捨棄)當下擋下;排定之後才棄牌的(Ex-021、E-042 的結束階段待命,M-047 放出時排定的定時離場)在使用 / 放出時擋下,整張不能使用或放出;已排定的棄牌照常執行,之後才出場的 P-048 不擋。E-042 只在會選到自己的魔物(自己場上 2 體以上)時擋,擋下時整張不能用,不是只跳過自己的部分。
+
+**理由:** 和「不能自己讓場上變成 0 體」的判斷時點一致(使用時判斷,已排定的照效果文執行)。照字面,石版回復的「捨て札にできます」與 P-048 的「捨て札にできない」是同一個動作;規則頁的「魔物消失處理」明寫「他のカードの効果にかかわらず」,石版回復沒有這句。M-047 的「(『捨て札にならない』ときにも捨て札にする)」只涵蓋「捨て札にならない」,但定時離場不是在 P-048 出場後才被擋,而是 P-048 在場時就不能放出 M-047。E-042 的「選ぶ → 捨て札にする」是一個整體,和 Ex-021 的「両方を使う」同類,只擋一半等於部分使用。原本的解讀「P-048 不擋卡片規則的強制離場」(`Inferred`)與結束階段才跳過的實作因此改寫。
+
+**依據:**
+- atwiki pages/94「石版状態の魔物の回復」「魔物消失処理」
+- 使用者 2026-11-29 決定標準(擋排定、不擋已排定的棄牌)與 E-042 整張不能用(p048-schedule-check)
+
+**確認狀態:** `Confirmed`
+
+### 事件卡干擾的使用範圍與偵測時點(Ex-096)
+
+**相關規格:** `game-engine` › 需求「ジャマー的使用時機與對應動作」 › 情境「選擇完成後才詢問」「排定的棄牌不詢問」「事件卡的ジャマー不能主動使用」「事件卡的ジャマー受事件卡的限制」
+
+**決定:** 帶干擾圖示的事件卡從持有者魔書可使用的頁(翻開的頁、P-037 / Ex-037 待命允許的頁)提供,使用時符合一般事件卡的條件並計入張數,不能主動使用。「自己場上的卡被棄掉」在對手的行動(含選擇)結束後以這次行動的事件判斷,只算當下實際棄掉的;排定之後才執行的棄牌不詢問。對手的行動範圍同 M-065(事件卡、魔物效果、搭檔效果、非戰鬥戰術)。
+
+**理由:** Ex-096 是事件卡,使用它就是使用事件卡;任意頁依 P-037「イベントカード1枚を使うことができる」字面。干擾回應的是「相手が直前に使った」效果,排定的棄牌在結束階段執行,不是剛完成的行動(和 M-065 只看實際減少一致)。有選擇的行動(M-087)要等選擇完成才知道棄掉了什麼。
+
+**依據:**
+- Ex-096 日文效果文;atwiki Ex-096 卡頁(pages/412)
+- 使用者 2026-11-29 確認(Q1 只算立即的棄牌、可從任意頁使用)
+
+**確認狀態:** `Confirmed`(對手行動的範圍沿用 M-065:`Inferred`)
+
+## W 魔物(season5-w-mamodo-rules)
+
+- 規則出處:官方規則書第 36 頁「W魔物カード」;atwiki pages/2078(W→W 替換時不對應的搭檔棄掉、不繼承效果)。
+- **名稱**:W 魔物的 `family()` 是兩個名稱以「＆」相連的合併字串(card-data「W魔物的標記」)。
+  - `primitives.names_of` 拆成集合,`families(game, slot)` 是場上魔物的名稱集合,`shares_name` 判斷兩個名稱有沒有交集。
+  - 記錄名稱的地方(`data["mamodo"]` 等)照舊記 `family()`,比對端一律展開。
+  - 非 W 魔物的名稱不含「＆」,行為不變。各呼叫處的分類記在 archive 的 tasks。
+- **放出**:`w_base` 找底(`families` 與 `w_names` 有交集的自己場上魔物;0 隻 `no_base`,2 隻以上 `same_name`),`w_place_block` 再檢查 P-048(`own_discard_blocked`)。場上已滿不擋,因為底會被棄掉。
+  - `place_w_mamodo`:先取下對應的搭檔,以 `_discard_slot(..., whole=True)` 整疊棄掉底(規則處理;`ON_DISCARD` 照常,M-092 會誘發),W 魔物放到新的槽(新 UID,沿用底的欄位與位置),再裝回搭檔。不對應的搭檔隨底入墓。`card_played` 事件帶 `w_base`。
+  - 從翻開的頁(`_play_card`)、E-012 等從魔書(`DeployableMamodoInOwnBook` / `DeployMamodoFromBook`)、Ex-094 等從棄牌區(`DeployMamodoFromDiscard`)放出都走這裡;選項規格中 W 魔物要有底,場上已滿也列出。
+- **不繼承**:新的槽沒有負傷、石版状態;綁在底的 UID 上的持續效果與限制自然不適用。
+- **以哪一方行動**:`primitives.acting_names(game, battle, slot)`。W 魔物以戰術攻防時只有那張戰術所屬的一方,魔物效果的攻防兩方都算。`AttackStart.spell_of` / `by` 本來就看戰術的所屬;以攻防魔物本身判斷的 `OwnAttackBy`(P-003 / P-004)、`TotalPowerWhenBattlingWith`(Ex-036)改用它。
+

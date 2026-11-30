@@ -13,6 +13,8 @@ ON_PLAY: dict[str, Callable] = {}
 
 # fn(game, batch, player, slot) — 該卡被棄掉時(M-009)
 ON_DISCARD: dict[str, Callable] = {}
+# 「このカードが捨て札になるとき、下の…を場に残す」的常駐效果(M-097):留下下層後執行的效果
+KEEP_UNDER_ON_DISCARD: dict[str, Callable] = {}
 
 # fn(game, player, slot) -> int — 常在魔力加成(此卡在場上)
 STATIC_POWER: dict[str, Callable] = {}
@@ -24,6 +26,8 @@ START_PHASE: dict[str, Callable] = {}
 # END_PHASE_WHEN:觸發條件(條件型,test(game, ctx));不成立時不列入結束階段的效果
 END_PHASE: dict[str, Callable] = {}
 END_PHASE_WHEN: dict[str, Any] = {}
+# END_PHASE_BOTH_TURNS:「このターンのエンドフェイズに」也在對手回合適用的卡(Ex-082);其餘只在持有者的回合
+END_PHASE_BOTH_TURNS: set[str] = set()
 
 # 常駐的戰術魔力加成(PR-004):fn(game, player, spell_card) -> int
 STATIC_SPELL_POWER: dict[str, Callable] = {}
@@ -64,6 +68,7 @@ class SpellRider:
     damage_cap: int | None = None         # 傷害上限(S-032/S-034)
     injure_instead: bool = False          # 獲勝時負傷對手魔物代替魔書傷害(S-058)
     chooses_damage_target: bool = False   # 傷害對象由使用者選擇效果時決定,S-057 不改變(S-070)
+    targets_opponent_mamodo: bool = False # 攻擊宣告時要選對手 1 隻魔物,選不到時不能宣告(S-179;injure_instead 的也是)
     on_defense_damaged: Callable | None = None  # 以此戰術防禦卻被造成傷害後 fn(game, batch, defender, amount)
     damage_bonus: Callable | None = None  # 依合計魔力調整傷害 fn(game, battle) -> int(S-042)
     damage_regardless: bool = False       # 不論魔力勝負都造成攻擊的傷害(攻擊被無效時除外)(S-100)
@@ -120,6 +125,8 @@ DETACH_KEEP_UNDER: set[str] = set()
 # 專用規則(《》以外的文字,不是效果,不受「使えない」影響;game-engine「專用規則不是效果」)
 # 放出時的規則: 卡號 -> fn(game, batch, player, slot)(M-047 的定時離場)
 RULE_ON_PLAY: dict[str, Callable] = {}
+# 放出時排定之後棄掉自己的卡(M-047 的定時離場):P-048 作用中不能放出(game-engine「不能棄掉自己的魔物」)
+SCHEDULES_OWN_DISCARD: set[str] = set()
 # 戰術相容的規則: 場上魔物卡號 -> fn(game, player, slot, spell_card) -> bool(M-029「この魔物で『ザケル』を使える」)
 RULE_SPELL_COMPAT: dict[str, Callable] = {}
 
@@ -128,6 +135,8 @@ MAX_COPIES: dict[str, int] = {}
 
 # [IN PLAY] 事件型觸發器: 事件型別 -> [(卡號, fn(game, batch, owner, slot, event))]
 TRIGGERS: dict[str, list[tuple[str, Callable]]] = {}
+# 效果樹會停下(Choose / Coin)的觸發器卡號(game-engine「誘發效果的中途決策」)
+SUSPENDING_CARDS: set[str] = set()
 
 # 查詢型 hook(驗證/結算時查詢場上卡)
 # 傷害/負傷免疫: 卡號 -> fn(game, player, slot, ctx) -> bool(True=免疫)
@@ -153,6 +162,8 @@ COIN_SET_HEADS: set[str] = set()
 
 # 魔物效果攻擊(M-027): 卡號 -> {"mp_cost": int, "power": int, "damage": int}
 MAMODO_ATTACK: dict[str, dict] = {}
+# 場上卡的效果攻擊(MJ-007):卡號 -> {mp_cost, power, damage, declare(效果樹 id 或 None)}
+FIELD_ATTACK: dict[str, dict] = {}
 
 # 魔物效果防禦(M-039): 卡號 -> {"mp_cost": int, "power": int}
 MAMODO_DEFENSE: dict[str, dict] = {}
@@ -189,6 +200,9 @@ OPPONENT_EVENT_COST: dict[str, int] = {}
 REVEAL_OPPONENT_PAGES: set[str] = set()
 BLOCK_DISCARD_RETURN: set[str] = set()      # 對手不能把棄牌區的卡放回場上或魔書(M-085)
 START_PHASE_MP_CAP: dict[str, int] = {}     # 對手在對手的開始階段增加的 MP 合計上限(M-076)
+# 「相手のMPがふえるとき…相手のMPではなく自分のMPがふえる」(M-089):卡號 → 效果樹 id(game-engine「MP 增加的替代」)
+MP_GAIN_REPLACEMENT: dict[str, str] = {}
+MP_CAP: dict[str, int] = {}                 # 雙方的 MP 不會超過的上限(M-102)
 UNSELECTABLE: dict[str, dict] = {}          # 雙方都不能選這隻魔物(M-075;Ex-099 alone)
 LOCK_AFTER_OWN_SPELL: set[str] = set()      # 使用這隻魔物的戰術後,下一回合它的魔物效果不能用(M-075)
 LAST_PAGE_LOCK: set[str] = set()            # 持有者魔書在最後一頁時,對手不能用事件卡與搭檔效果(Ex-051)
@@ -201,6 +215,14 @@ OUTSIDE_PAGE_LOCK: set[str] = set()         # 對手不能使用 / 放出 / 棄�
 ATTACK_LOST_MP: dict[str, int] = {}         # 這隻魔物攻擊、魔力勝負攻擊失敗時自己 MP 增加(M-071)
 COIN_THROWN_MP: dict[str, int] = {}         # 自己每擲 1 枚硬幣 MP 增加(M-072)
 COIN_SET_HEADS_USER: dict[str, str] = {}    # 改成正面只適用於這個家族使用的戰術擲的硬幣(P-045)
+ATTACK_SPELL_COST_DOWN: dict[str, tuple[tuple, int, int]] = {}  # 攻擊時使用的這些名稱的戰術費用減少(PR-015)
+FAMILY_ATTR_SPELLS: dict[str, tuple[str, str, int]] = {}  # 自己的這個家族能用所有該屬性的戰術,本来のコスト增減(P-052)
+BLOCK_OPPONENT_BOOK_DAMAGE: set[str] = set()  # 對手不能用自己場上卡「傷害對手魔書」的效果(含攻擊)(P-053)
+BLOCK_OPPONENT_COIN_CHANGE: set[str] = set()  # 對手不能用重擲、改成正面 / 反面的效果(Ex-084)
+BLOCK_TURN_BACK_EFFECTS: set[str] = set()   # 戰鬥階段中雙方不能使用回翻魔書的效果(M-086)
+MP_ZERO_BONUS: dict[str, int] = {}          # 自己的效果使對手 MP 從 1 以上變 0 時,自己 MP 增加(M-094)
+OPPONENT_FREE_EVENT_COST: dict[str, int] = {}  # 對手以費用 0 使用的事件卡費用變成此值(M-098)
+FREE_EVENTS_AT_ZERO_MP: dict[str, int] = {}    # 自己 MP 0 時,費用此值以下的事件卡費用 0(M-101)
 
 # pending choice 的解決器: key -> fn(game, batch, choice_value, data)
 CHOICE_RESOLVERS: dict[str, Callable] = {}
@@ -229,6 +251,12 @@ def on_discard(number: str, *, effect=None):
     return _slot_hook(ON_DISCARD, number, "on_discard", effect)
 
 
+def keep_under_on_discard(number: str, *, effect):
+    """「このカードが場にある→このカードが捨て札になるとき、下の…を場に残す。そうしたなら…」(M-097):
+    疊放頂層的 number 被棄掉時只棄它、留下下層,再執行 effect;被「使えない」擋下時照一般規則整疊棄掉。"""
+    return _slot_hook(KEEP_UNDER_ON_DISCARD, number, "keep_under_on_discard", effect)
+
+
 def start_phase(number: str, *, effect=None):
     return _slot_hook(START_PHASE, number, "start_phase", effect)
 
@@ -247,10 +275,12 @@ def _value_hook(table: dict, number: str, hook: str, value):
     return deco
 
 
-def end_phase(number: str, *, effect, when=None):
-    """自己的結束階段觸發的常駐效果(PR-011);when 為觸發條件。"""
+def end_phase(number: str, *, effect, when=None, both_turns: bool = False):
+    """自己的結束階段觸發的常駐效果(PR-011);when 為觸發條件。both_turns 時對手回合的結束階段也觸發(Ex-082)。"""
     if when is not None:
         END_PHASE_WHEN[number] = when
+    if both_turns:
+        END_PHASE_BOTH_TURNS.add(number)
     return _slot_hook(END_PHASE, number, "end_phase", effect)
 
 
@@ -377,6 +407,8 @@ def trigger(number: str, event_type: str, *, effect=None):
         legacy = any(n == number for n, _ in TRIGGERS.get(event_type, []))
         handler = tree.register_trigger(number, event_type, effect, legacy)
         TRIGGERS.setdefault(event_type, []).append((number, handler))
+        if effect.may_suspend:   # 解決途中會停下等決策:對局含這張卡時,指令要存快照(engine._suspend_snapshot)
+            SUSPENDING_CARDS.add(number)
         return None
 
     def deco(fn):
@@ -407,7 +439,9 @@ def spell_compat(number: str, *, check=None):
 PASSIVE_TABLES = ("START_PHASE", "END_PHASE", "STATIC_POWER", "STATIC_SPELL_POWER", "STATIC_TOTAL_POWER", "ON_DISCARD", "SPELL_COMPAT", "SPELL_USE_LIMIT", "DAMAGE_IMMUNITY",
                   "OPPONENT_EVENT_COST", "REVEAL_OPPONENT_PAGES", "BLOCK_DISCARD_RETURN", "START_PHASE_MP_CAP", "UNSELECTABLE", "LOCK_AFTER_OWN_SPELL", "LAST_PAGE_LOCK",
                   "BLOCK_DISCARDED_NAMES", "BOOK_HIDDEN", "BLOCK_OWN_MAMODO_DISCARD", "BLOCK_TURN_BACK", "BLOCK_EFFECT_PAGE_TURN", "OUTSIDE_PAGE_LOCK", "ATTACK_LOST_MP", "COIN_THROWN_MP", "PARTNER_DISCARD_GUARD", "BATTLE_PHASE_MP_LOCK",
-                  "BLOCK_OPPONENT_FAMILY", "OPPONENT_EVENT_LOCK")
+                  "BLOCK_OPPONENT_FAMILY", "OPPONENT_EVENT_LOCK", "FAMILY_ATTR_SPELLS", "ATTACK_SPELL_COST_DOWN", "BLOCK_OPPONENT_BOOK_DAMAGE",
+                  "BLOCK_OPPONENT_COIN_CHANGE", "BLOCK_TURN_BACK_EFFECTS", "MP_ZERO_BONUS", "OPPONENT_FREE_EVENT_COST",
+                  "FREE_EVENTS_AT_ZERO_MP", "KEEP_UNDER_ON_DISCARD", "MP_CAP", "MP_GAIN_REPLACEMENT")
 
 
 def has_passive(number: str | None) -> bool:
@@ -426,6 +460,11 @@ def rule_on_play(number: str, *, effect):
     _slot_hook(RULE_ON_PLAY, number, "rule_on_play", effect)
 
 
+def schedules_own_discard(number: str):
+    """放出時會排定之後棄掉自己(M-047);P-048 在放出的時點判斷,已排定的離場照常執行。"""
+    SCHEDULES_OWN_DISCARD.add(number)
+
+
 def rule_spell_compat(number: str, *, check):
     """戰術相容的專用規則 fn(game, player, slot, spell_card) -> bool;與 spell_compat 不同,不受「使えない」影響。"""
     _value_hook(RULE_SPELL_COMPAT, number, "rule_spell_compat", check)
@@ -433,7 +472,7 @@ def rule_spell_compat(number: str, *, check):
 
 def stack_on(number: str, *, base=(), family: str | None = None, spell_only: bool = False,
              detach_keep_under: bool = False):
-    """number 為疊放魔物,可疊在 base(卡號組)或 family(家族名,非疊放型的該家族魔物)上;
+    """number 為疊放魔物,可疊在 base(卡號組)或 family(家族名;頂層是其他型態也可以,卡名完全相同除外)上;
     spell_only=只能經卡片效果疊放;detach_keep_under=單獨入墓時下層保留(發出 stack_detached)。"""
     if number in STACK_ON:
         raise ValueError(f"{number} 的 stack_on 已登記")
@@ -459,14 +498,16 @@ def jammer(number: str, *, mp_cost: int = 0, discard_self: bool = False, on: str
            per_turn: int | None = 1, coin: bool = False, redo_cost: int | None = None, in_battle: bool = False,
            opponent_turn: bool = False):
     """ジャマー效果:對手完成 on 的動作後立即詢問是否使用(支付 mp_cost;discard_self 時把這張卡棄掉)使其無效。
-    on:mamodo_effect 使用「魔物的效果」(啟動型)/ event 使用事件卡 / mp_reduced 對手的行動使自己的 MP 實際減少(M-065)。
+    on:mamodo_effect 使用「魔物的效果」(啟動型)/ event 使用事件卡 / mp_reduced 對手的行動使自己的 MP 實際減少(M-065)
+    / field_discard 對手的行動使自己場上的卡因傷害以外的原因被棄掉(Ex-096)。
+    事件卡(Ex-096)登記時從持有者魔書可使用的頁提供,費用為事件卡的費用(mp_cost 不用)。
     per_turn 為每回合次數(None 不限,M-065);coin 為擲硬幣正面才無效(M-065);redo_cost 為不無效、改為還原後
     對手追加支付再重新解決(Ex-034)。魔物卡與搭檔卡都可以;不能主動宣告(不登記為 activated)。
     in_battle:效果文明寫戰鬥中可用時才為 True;否則依規則頁「バトル中には…アイコンが付いた効果しか使えません」,
     戰鬥中不能使用(game-engine「ジャマー效果」;目前的ジャマー都是 False)。
     opponent_turn:只在對手是回合玩家時(M-080《乱入》「相手のバトルフェイズに」)。"""
-    if on not in ("mamodo_effect", "event", "mp_reduced"):
-        raise ValueError(f"{number} 的 jammer on 須為 mamodo_effect / event / mp_reduced")
+    if on not in ("mamodo_effect", "event", "mp_reduced", "field_discard"):
+        raise ValueError(f"{number} 的 jammer on 須為 mamodo_effect / event / mp_reduced / field_discard")
     if number in JAMMER:
         raise ValueError(f"{number} 的 jammer 已登記")
     JAMMER[number] = {"mp_cost": mp_cost, "discard_self": discard_self, "on": on, "per_turn": per_turn,
@@ -474,11 +515,12 @@ def jammer(number: str, *, mp_cost: int = 0, discard_self: bool = False, on: str
 
 
 def coin_reflip(number: str, *, coins: str, mp_cost: int = 0, per_turn: int = 1):
-    """擲幣重擲(「魔物の効果」):coins="self" 重擲自己擲的 1 枚,"opponent" 令對手重擲;每次支付 mp_cost,
+    """擲幣重擲(「魔物の効果」):coins="self" 重擲自己擲的 1 枚,"opponent" 令對手重擲,"either" 兩者皆可
+    (M-103「自分か相手が投げたコイン1個をふりなおす」,兩種用法合計計次);每次支付 mp_cost,
     每回合 per_turn 次(Ex-026「MPを1へらす→…1ターンに2回まで」)。
     擲幣後由引擎在擲硬幣子階段中詢問,不能主動宣告(不登記為 activated)。"""
-    if coins not in ("self", "opponent"):
-        raise ValueError(f"{number} 的 coin_reflip coins 須為 self / opponent")
+    if coins not in ("self", "opponent", "either"):
+        raise ValueError(f"{number} 的 coin_reflip coins 須為 self / opponent / either")
     if number in COIN_REFLIP:
         raise ValueError(f"{number} 的 coin_reflip 已登記")
     COIN_REFLIP[number] = coins
@@ -492,12 +534,6 @@ def coin_set_heads(number: str, *, spell_user: str | None = None):
     COIN_SET_HEADS.add(number)
     if spell_user:
         COIN_SET_HEADS_USER[number] = spell_user
-
-
-def deferred(number: str, *, effect):
-    """觸發器排到目前的行動與決策都解決之後才執行的效果(P-041:持有者的選擇與傷害)。"""
-    from . import tree
-    tree.register_deferred(number, effect)
 
 
 def treated_as(number: str, name: str):
@@ -544,6 +580,21 @@ def opponent_event_lock(number: str):
     OPPONENT_EVENT_LOCK.add(number)
 
 
+def end_phase_tree(number: str, *, effect):
+    """待命 end_phase_tree(ScheduleEndPhaseTree 排定)在結束階段解決的效果樹,可建立決策(M-092)。"""
+    from . import tree
+    tree.register_end_phase_tree(number, effect)
+
+
+def mp_gain_replacement(number: str, *, effect):
+    """場上的這張卡:戰鬥階段中持有者的對手 MP 增加時執行 effect(效果樹,ctx 含 recipient / amount);
+    效果樹以 ReplaceMpGainRecipient 表示「改成持有者的 MP 增加」(M-089)。可停下(擲硬幣子階段)。"""
+    from . import tree
+    MP_GAIN_REPLACEMENT[number] = tree.register_mp_gain_replacement(number, effect)
+    if effect.may_suspend:
+        SUSPENDING_CARDS.add(number)
+
+
 def on_attack(number: str, *, effect, when: Callable):
     """攻擊時解決的待命效果:下一場戰鬥開始時 when(game, standby, attack) 成立才在防禦宣告前執行 effect
     (效果樹,可建立決策);不成立時待命隨該戰鬥結束而消失。"""
@@ -561,6 +612,17 @@ def mamodo_attack(number: str, *, mp_cost: int, power: int, damage: int, per_tur
     MAMODO_ATTACK[number] = {"mp_cost": mp_cost, "power": power, "damage": damage, "per_turn": per_turn}
     if condition is not None:
         MAMODO_ATTACK[number]["condition"] = condition
+
+
+def field_attack(number: str, *, mp_cost: int, power: int, damage: int, declare=None):
+    """場上卡(獨立卡區)的效果攻擊(game-engine「場上卡的效果攻擊」;MJ-007):支付 mp_cost,以合計魔力 power 攻擊,
+    造成 damage 點傷害;每回合 1 次(以卡號計)。declare 為戰鬥開始(宣告時點)要先解決的效果樹(MJ-007 的擲幣),
+    樹中以 tree.BeginFieldAttack 開始戰鬥;沒有時直接開始。"""
+    from . import tree
+    if number in FIELD_ATTACK:
+        raise ValueError(f"{number} 的 field_attack 已登記")
+    effect_id = tree._install(number, "field_attack", declare) if declare is not None else None
+    FIELD_ATTACK[number] = {"mp_cost": mp_cost, "power": power, "damage": damage, "declare": effect_id}
 
 
 def ignore_spell_block(number: str):
@@ -636,6 +698,47 @@ def block_own_mamodo_discard(number: str):
     BLOCK_OWN_MAMODO_DISCARD.add(number)
 
 
+def family_attr_spells(number: str, *, mamodo: str, attr: str, cost_delta: int = 0):
+    """「このカードが場にある→」自分は、「mamodo」で、「attr」属性の術すべてを、本来より1低いコストで使うことができる(P-052)。"""
+    FAMILY_ATTR_SPELLS[number] = (mamodo, attr, cost_delta)
+
+
+def attack_spell_cost_down(number: str, *, names: tuple, amount: int, floor: int):
+    """「このカードが場にある→」自分が攻撃で使う names の術のコストは、amount へる(結果が floor 未満にはならない;
+    PR-015「1以下にはならない」は floor=2)。其他費用增減都算完後套用(engine._spell_cost_items)。"""
+    ATTACK_SPELL_COST_DOWN[number] = (tuple(names), amount, floor)
+
+
+def block_opponent_book_damage(number: str):
+    """「このカードが場にある→」相手は、相手の場のカードの「相手の魔本にダメージをあたえる」効果(攻撃を含む)を使えない(P-053)。"""
+    BLOCK_OPPONENT_BOOK_DAMAGE.add(number)
+
+
+def block_opponent_coin_change(number: str):
+    """「このカードが場にある→」相手は、投げたコインをふりなおす / オモテにする / ウラにする効果を使えない(Ex-084)。"""
+    BLOCK_OPPONENT_COIN_CHANGE.add(number)
+
+
+def block_turn_back_effects(number: str):
+    """「このカードが場にある→」バトルフェイズ中、自分も相手も、魔本をもどす効果を使えない(M-086)。"""
+    BLOCK_TURN_BACK_EFFECTS.add(number)
+
+
+def mp_zero_bonus(number: str, amount: int):
+    """「このカードが場にある→」自分が使ったカードの効果で、相手のMPが1以上から0になったとき、自分のMPをふやす(M-094)。"""
+    MP_ZERO_BONUS[number] = amount
+
+
+def opponent_free_event_cost(number: str, cost: int):
+    """「このカードが場にある→」相手がコスト0で使うイベントカードのコストは cost になる(M-098)。"""
+    OPPONENT_FREE_EVENT_COST[number] = cost
+
+
+def free_events_at_zero_mp(number: str, max_cost: int):
+    """「このカードが場にある→」自分のMPが0のとき、コスト max_cost までのイベントカードをコスト0で使える(M-101)。"""
+    FREE_EVENTS_AT_ZERO_MP[number] = max_cost
+
+
 def block_turn_back(number: str):
     """「このカードが場にある→」相手は、バトルフェイズ中、相手自身の魔本をもどすことができない(P-049)。"""
     BLOCK_TURN_BACK.add(number)
@@ -650,6 +753,11 @@ def outside_page_lock(number: str):
     """「このカードが場にある→」相手は、相手自身の魔本の今のページ以外のページのカードを使う効果を使えず、
     相手自身の魔本の今のページ以外のページのカードを場に出したり、捨て札にしたり、ページを移動させることができない(Ex-060)。"""
     OUTSIDE_PAGE_LOCK.add(number)
+
+
+def mp_cap(number: str, cap: int):
+    """「このカードが場にある→自分も相手も、MPが cap より上にならない」(M-102)。"""
+    MP_CAP[number] = cap
 
 
 def start_phase_mp_cap(number: str, cap: int):

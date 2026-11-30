@@ -11,7 +11,7 @@ ATTRS = ["雷", "重力", "土", "風", "水", "氷", "木", "火"]
 
 def test_other_type_shows_only_mj12(builder):  # noqa: F811
     type_badge(builder, "other").click()
-    assert pool_numbers(builder) == [f"MJ-{n:03d}" for n in range(1, 7)]
+    assert pool_numbers(builder) == [f"MJ-{n:03d}" for n in range(1, 13)]           # 構築器含尚未開放的 MJ-007~012
     assert builder.evaluate("t('builder.type.other')") in type_badge(builder, "other").inner_text()
 
 
@@ -70,7 +70,8 @@ def test_stone_tablet_tag(builder):  # noqa: F811
     menu(builder, "tag").click()
     assert tile(builder, "tag", "stone_tablet").inner_text().strip().endswith("石版")
     tile(builder, "tag", "stone_tablet").click()
-    assert pool_numbers(builder) == ["Ex-056", "Ex-057", "Ex-058"]
+    assert pool_numbers(builder) == ["Ex-056", "Ex-057", "Ex-058", "Ex-078", "Ex-079", "Ex-080", "Ex-081", "Ex-082",
+                                     "M-106", "M-107"]                     # 構築器含尚未開放的第 5 賽季石版魔物
     tile(builder, "tag", "jammer").click()
     assert pressed(builder, "jammer") and pressed(builder, "stone_tablet")
     assert pool_numbers(builder) == []                                       # 沒有同時是干擾與石版的卡

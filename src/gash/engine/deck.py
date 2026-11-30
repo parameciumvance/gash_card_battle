@@ -88,7 +88,7 @@ def deck_warnings(pages: list[str | None], db: dict[str, CardDef] | None = None)
     空頁略過;頁碼從 1 起。"""
     from .cards import PARTNER, card_db
     from .effects import tree as T
-    from .effects.primitives import family
+    from .effects.primitives import families as families_of
     from .engine import _spell_usable_by, new_game
     from .state import MamodoSlot
 
@@ -98,7 +98,7 @@ def deck_warnings(pages: list[str | None], db: dict[str, CardDef] | None = None)
     game = new_game(["M-001"] + ["S-001"] * (BOOK_SIZE - 1), seed=0, db=db)
     game.state.modifiers = []
     slots = [MamodoSlot(uid=1000 + i, stack=[n]) for i, n in cards if db[n].type == MAMODO]
-    families = {family(game, s) for s in slots}
+    families = {n for s in slots for n in families_of(game, s)}
     # 魔書中的卡讓某家族使用某屬性的戰術(P-029):(家族, 屬性)
     granted = set()
     numbers = {n for _, n in cards}

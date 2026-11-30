@@ -24,12 +24,19 @@ ROOT = Path(__file__).resolve().parent.parent
 CSV_PATH = ROOT / "data/cards_ja.csv"
 OUT = ROOT / "data/cards.json"
 
-EXPECTED_COUNT = 432  # 第一彈+Level 2 共 135(含 S-042)+ 第三彈 102 + 第 3 賽季其餘 95 + 第 4 賽季 98 與 Ex-100、101
+EXPECTED_COUNT = 534  # 第一彈+Level 2 共 135(含 S-042)+ 第三彈 102 + 第 3 賽季其餘 95 + 第 4 賽季 98 與 Ex-100、101 + 第 5 賽季 102
 
 FORM_SUFFIX_RE = re.compile(r"（[^）]*）")
-POWER_X_RE = re.compile(r"^(\d+)[×x]$")   # Ex-050 的來源寫成英文字母 x
+POWER_X_RE = re.compile(r"^(?:(\d+)[×x]|[×x](\d+))$")   # Ex-050 的來源寫成英文字母 x;S-160 記號在前「×3000」
 POWER_BONUS_RE = re.compile(r"^\+(\d+)$")
 POWER_BASE_RE = re.compile(r"^(\d+)$")
+
+# 自家規則的卡片資料覆寫(card-data「自家規則的卡片資料覆寫」):本專案決定、與實體卡不同的欄位,轉換時套用;
+# cards_ja.csv 維持與 atwiki 一致。與 scrape_ja_effects.KNOWN_DATA_GAPS(實體卡有、atwiki 漏刊)分開。
+# MJ-007:實體卡與 atwiki 卡頁都沒有「バトル攻撃」圖示,補上以比照有圖示的攻擊效果處理(使用者決定,2026-11-21)
+HOUSE_RULE_FIELDS: dict[str, dict] = {
+    "MJ-007": {"ad": "A"},
+}
 
 EFFECT_ICON_MAP = {"バトル": "battle", "非バトル": "nonbattle", "ジャマー": "jammer"}
 
@@ -50,6 +57,9 @@ PRODUCTS = {
     "LEVEL:4": "level-4",
     "拡張3": "ex-sheet-3",
     "電撃フェスタ2004春の陣": "festa-2004-spring",   # 同上
+    "LEVEL:5": "level-5",
+    "LTD2": "limited-2",
+    "拡張4": "ex-sheet-4",
     "プロモ": "promo",
     "LEVEL:S": "level-s",
     "TBB1": "tbb1",
@@ -87,7 +97,7 @@ def parse_power(value: str) -> dict:
         return {"special": True}
     m = POWER_X_RE.match(s)
     if m:
-        return {"special": True, "per_heads": int(m.group(1))}
+        return {"special": True, "per_heads": int(m.group(1) or m.group(2))}
     m = POWER_BONUS_RE.match(s)
     if m:
         return {"bonus": int(m.group(1))}
@@ -102,6 +112,16 @@ def derive_related_mamodo(row: dict) -> str | None:
         base = FORM_SUFFIX_RE.sub("", row["name_ja"]).strip()
         return base or None
     return _none_if_blank(row["related_mamodo_ja"])
+
+
+def derive_w_mamodo(row: dict) -> dict:
+    """W魔物(card-data「W魔物的標記」):卡名以「＆」、搭檔行以「／」各拆成兩個名稱;拆不出兩個時報錯。"""
+    names = [x.strip() for x in row["name_ja"].split("＆")]
+    partners = [x.strip() for x in row["related_partner_ja"].split("／")]
+    if len(names) != 2 or len(partners) != 2 or not all(names + partners):
+        raise SystemExit(f"{row['number']}: W魔物的卡名或搭檔分不出兩個名稱"
+                         f"(卡名 {row['name_ja']!r},搭檔 {row['related_partner_ja']!r})")
+    return {"w_mamodo": True, "w_names": names, "w_partners": partners}
 
 
 def derive_attr_name(row: dict) -> str | None:
@@ -166,6 +186,13 @@ def convert(csv_path: Path, expected: int | None = EXPECTED_COUNT) -> list[dict]
             card["effect_icons"] = derive_effect_icons(row)
         if row.get("stone_tablet"):               # 石版魔物:類型仍是魔物
             card["stone_tablet"] = True
+        if row.get("w_mamodo"):                   # W魔物:類型仍是魔物,記下名字中的兩隻魔物與兩個搭檔
+            card.update(derive_w_mamodo(row))
+        if row.get("spell_no"):                   # 戰術編號(卡面「〇〇第N の術」;未公開為 X),只供顯示
+            card["spell_no"] = "X" if row["spell_no"] == "X" else int(row["spell_no"])
+        if row["type"] == "mamodo":               # 搭檔(卡面「パートナー＝〇〇」),只供顯示;沒有搭檔時為空清單
+            card["partners"] = [x.strip() for x in row["related_partner_ja"].split("／") if x.strip()]
+        card.update(HOUSE_RULE_FIELDS.get(row["number"], {}))
         cards.append(card)
 
     cards.sort(key=lambda c: (c["number"][0], c["number"]))

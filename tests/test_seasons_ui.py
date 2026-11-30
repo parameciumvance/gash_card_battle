@@ -22,7 +22,7 @@ def option(page, select, value):
 
 def test_season_limits_npc_deck_menus(page):
     open_setup(page, "npc")
-    assert page.locator("#season-npc").input_value() == "4"                     # 缺省第 4 賽季(season4-open)
+    assert page.locator("#season-npc").input_value() == "5"                     # 缺省第 5 賽季(season5-open)
     assert not option(page, "#deck-npc", "preset:zeon").is_disabled()
     page.select_option("#season-npc", "1")
     for sel in ("#deck-npc", "#deck-npc-opp"):
@@ -69,7 +69,7 @@ def test_season_is_remembered(page):
     page.wait_for_function("Object.keys(CARDS).length > 0")
     open_setup(page, "local")
     assert page.locator("#season-local").input_value() == "2"
-    assert page.locator("#season-npc").input_value() == "4"                     # 各模式分開記(NPC 為缺省)
+    assert page.locator("#season-npc").input_value() == "5"                     # 各模式分開記(NPC 為缺省)
 
 
 def test_create_friend_room_sends_season_and_join_mode_hides_it(page):
@@ -104,6 +104,6 @@ def test_front_card_season_matches_engine(page):
     from gash.engine.seasons import card_season
     numbers = ["M-015", "M-016", "M-085", "M-086", "PR-004", "PR-005", "PR-010", "PR-011", "PR-013",
                "Ex-000", "Ex-048", "Ex-049", "Ex-074", "Ex-075", "Ex-099", "Ex-100", "Ex-101",
-               "MJ-006", "MJ-007"]
+               "MJ-006", "MJ-007", "M-107", "M-108", "PR-018", "PR-019", "Ex-098", "Ex-102", "MJ-012", "MJ-013"]
     front = page.evaluate("(ns) => ns.map((n) => cardSeason(n))", numbers)
     assert front == [card_season(n) for n in numbers]

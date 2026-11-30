@@ -348,7 +348,7 @@ def test_p041_choose_mamodo_damage_after_turn_back():
     choose(g, other.uid)
     assert st.pending.kind == "protect" and st.pending.player == 1   # 可以保護
     choose(g, None)
-    assert other.injured
+    assert st.slot_by_uid(1, other.uid).injured                     # 回答後從快照重跑,魔物槽物件已換新
 
 
 def test_p041_book_damage():

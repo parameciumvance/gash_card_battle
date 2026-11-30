@@ -18,7 +18,8 @@ def test_effect_texts(page):
     named = page.evaluate("""effectText({type: 'modifier', kind: 'spell_named', source: 'PR-010', owner: 0,
         target_player: 0, target_slot: null, mamodo: 'ガッシュ・ベル', name: 'ザケル', cost: -1, power: 2000,
         duration: 'turn'})""")
-    assert "「ザケル」" in named and "本來費用 -1" in named and "魔力 +2000" in named
+    # 戰術名稱經 localName 顯示該語言的卡名(season5-spells-basic)
+    assert f"「{page.evaluate('localName(\'ザケル\')')}」" in named and "本來費用 -1" in named and "魔力 +2000" in named
     assert "本來費用為 0" in page.evaluate("""effectText({type: 'standby', kind: 'spell_bonus', source: 'Ex-007',
         owner: 0, mamodo: 'ガッシュ・ベル', base_zero: true, expires: 'next_battle'})""")
     assert "本來費用 -5" in page.evaluate("""effectText({type: 'standby', kind: 'spell_bonus', source: 'Ex-035',

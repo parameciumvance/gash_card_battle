@@ -15,16 +15,18 @@ from typing import Any, ClassVar
 
 from ..cards import EVENT, PARTNER
 from ..state import (
-    DUR_TURN, DUR_UNTIL_END_NEXT_TURN, MAMODO_LOCKED, NO_ATTACK, NO_ATTACK_SPELL, NO_DEFENSE_SPELL_SLOT,
+    active_slots,
+    DUR_BATTLE, DUR_TURN, DUR_UNTIL_END_NEXT_TURN, MAMODO_LOCKED, NO_ATTACK, NO_ATTACK_SPELL, NO_DEFENSE_SPELL_SLOT,
     NO_EFFECTS_AND_SPELLS, NO_MAMODO_EFFECTS, NO_NAMED_SPELLS, NO_PROTECT, NO_PROTECT_SLOT, NO_SPELLS,
     MAMODO_EFFECTS_LOCKED, NO_STONE_TABLET_EFFECTS, ONLY_MAMODO, PROTECT_ONLY, PendingChoice,
 )
 from . import registry as reg
 from .primitives import (
+    empties_own_field,
     add_modifier, add_power, add_restriction, add_spell_power, attach_partner_from_book, coin_info,
-    discard_from_book, discard_option, discard_partner, flip_coins,
-    family, heal_slot, mamodo_name, mark_opp_mp_reduced, mp_guarded, partner_discard_guarded, own_book_turn_effect, page_option, play_mamodo_from_book, reduce_mp,
-    mp_counter_after_reduction, reduce_opponent_mp, return_to_book, run_on_play, selectable_opponent_slots,
+    discard_from_book, discard_option, discard_partner, flip_coins, partner_discard_prevented,
+    family, families, acting_names, heal_slot, mamodo_name, mark_opp_mp_reduced, mp_guarded, partner_discard_guarded, own_book_turn_effect, page_option, play_mamodo_from_book, reduce_mp,
+    mp_counter_after_reduction, mp_zero_bonus, reduce_opponent_mp, return_to_book, run_on_play, selectable_opponent_slots,
     selectable_own_slots,
     card_name_key,
     schedule_standby, slot_option, stack_base, take_from_book,
@@ -157,6 +159,23 @@ class When(Effect):
 
 
 @dataclass(frozen=True)
+class RepeatWhile(Effect):
+    """條件成立時重複解決 body(每輪開始時判斷)。body 停下後恢復時,由 _ascend 回到這裡再判斷條件、繼續迴圈。
+    body 每輪都必須改變條件所看的狀態(通常記在 battle.data),否則不會結束。"""
+    cond: Any = None
+    body: Effect = field(default_factory=Nothing)
+
+    def children(self):
+        return (self.body,)
+
+    def run(self, rt, ctx, path):
+        while self.cond.test(rt.game, ctx):
+            if not self.body.run(rt, ctx, path + (0,)):
+                return False
+        return True
+
+
+@dataclass(frozen=True)
 class AsOpponent(Effect):
     """以對手的視角解決 then:子樹內 ctx["player"] 為對手,選擇由對手決定、「自己」指對手。
 
@@ -215,6 +234,15 @@ class HeadsAtLeast:
 
 
 @dataclass(frozen=True)
+class OpponentBookDamageAllowed:
+    """自己場上卡「傷害對手魔書」的效果沒被對手的 P-053 擋下。"""
+
+    def test(self, game, ctx) -> bool:
+        from ..engine import book_damage_effects_blocked
+        return book_damage_effects_blocked(game, ctx["player"]) is None
+
+
+@dataclass(frozen=True)
 class Always:
     """恆真條件:用於「不分支,只是需要先擲幣」的效果(如依正面數量計算數值)。"""
 
@@ -260,6 +288,35 @@ class OwnMpAtMost:
 
     def test(self, game, ctx) -> bool:
         return game.state.players[ctx["player"]].mp <= self.n
+
+
+@dataclass(frozen=True)
+class SelfAttackedInPreviousOwnTurn:
+    """「直前の自分のターンに、自分がこの魔物で攻撃をしていれば」(M-088):目前回合之前最近一次自己的回合,
+    這隻魔物(槽 UID)開始過攻擊的戰鬥。戰術攻擊與魔物效果攻擊都算。"""
+
+    def __call__(self, game, player, slot) -> bool:
+        st = game.state
+        previous = st.turn_no - (2 if st.turn_player == player else 1)
+        return slot.uid in st.players[player].attacked_slots_by_turn.get(previous, ())
+
+
+@dataclass(frozen=True)
+class UsedNonCommandSpellThisTurn:
+    """「このターン中に、自分の魔物がコマンド以外の術を使っていれば」(Ex-082):宣告時記錄,之後被無效也算。"""
+
+    def test(self, game, ctx) -> bool:
+        return game.state.turn_no in game.state.players[ctx["player"]].noncommand_spell_turns
+
+
+@dataclass(frozen=True)
+class AttackIsMamodoEffect:
+    """目前戰鬥的攻擊是「魔物の効果」的攻擊(S-157;場上卡 MJ-007 的攻擊不算)。"""
+
+    def test(self, game, ctx) -> bool:
+        from ..engine import is_mamodo_effect_attack
+        battle = game.state.battle
+        return battle is not None and is_mamodo_effect_attack(battle)
 
 
 @dataclass(frozen=True)
@@ -333,13 +390,18 @@ def turned_by_opponent_this_turn(game, player, slot=None) -> bool:
     return game.state.players[player].pages_turned_by_opponent > 0
 
 
+def opponent_mp_not_reduced_by_self(game, player, slot=None) -> bool:
+    """本回合自己的效果還沒有實際使對手 MP 減少過(P-051「すでに…へらしているときには使えない」)。"""
+    return game.state.players[1 - player].mp_reduced_by_opponent == 0
+
+
 def mp_reduced_by_opponent(game, player) -> bool:
     """本回合自己的 MP 被對手的效果減少過(E-028 / E-035)。"""
     return game.state.players[player].mp_reduced_by_opponent > 0
 
 
 def has_two_or_more_mamodo(game, player) -> bool:
-    return len(game.state.players[player].slots) >= 2
+    return len(active_slots(game.state.players[player].slots)) >= 2      # 石版状態的不算
 
 
 def opponent_has_mamodo(game, player) -> bool:
@@ -361,6 +423,21 @@ class HasOptions:
 
     def test(self, game, ctx) -> bool:
         return bool(self.spec.options(game, ctx))
+
+
+@dataclass(frozen=True)
+class OwnDiscardAllowed:
+    """會排定棄掉自己魔物的效果的使用條件(Ex-021 / E-042):P-048 沒有作用,或自己場上魔物少於 min_own 體
+    (不會選到自己的魔物)。P-048 在使用時判斷,已排定的棄牌照常執行(game-engine「不能棄掉自己的魔物」)。"""
+    min_own: int = 1
+
+    def __call__(self, game, player, slot=None) -> bool:
+        from ..engine import own_mamodo_discard_blocked
+        return (len(game.state.players[player].slots) < self.min_own
+                or not own_mamodo_discard_blocked(game, player))
+
+    def test(self, game, ctx) -> bool:
+        return self(game, ctx["player"])
 
 
 @dataclass(frozen=True)
@@ -399,15 +476,18 @@ class AnyOf:
 @dataclass(frozen=True)
 class OwnMamodo:
     """自己場上可被選擇的魔物(M-075 / Ex-099 除外);以穩定的 slot UID 作為選項值。
-    discard:選來棄掉的(E-019),P-048 作用時沒有選項。"""
+    discard:選來棄掉的(E-019),P-048 作用時沒有選項。keep_field:選來棄掉(含之後才棄掉的待命,Ex-021),
+    會讓自己場上變成 0 體的除外(game-engine「不能自己讓場上變成 0 體」,使用時判斷)。"""
     discard: bool = False
+    keep_field: bool = False
 
     def options(self, game, ctx) -> list[dict]:
         from ..engine import own_mamodo_discard_blocked
         player = ctx["player"]
         if self.discard and own_mamodo_discard_blocked(game, player):
             return []
-        return [slot_option(player, s) for s in selectable_own_slots(game, player)]
+        return [slot_option(player, s) for s in selectable_own_slots(game, player, discard=self.discard)
+                if not (self.keep_field and empties_own_field(game, player, s))]
 
     def validate(self, game, ctx, value) -> None:
         from ..engine import IllegalCommand
@@ -417,10 +497,18 @@ class OwnMamodo:
 
 @dataclass(frozen=True)
 class PlayablePartnerInDiscard:
-    """棄牌堆中的搭檔卡:其家族魔物在場上尚有空位,且場上沒有同名搭檔(E-011)。"""
+    """棄牌堆中的搭檔卡:其家族魔物在場上尚有空位,且場上沒有同名搭檔(E-011)。name 指定時只列該名稱(M-092)。
+    可裝的魔物有多隻時由使用者選(SlotsForDiscardPartner;使用者 2026-11-28)。"""
+    name: str = ""
 
     @staticmethod
-    def _targets(game, player) -> list[dict]:
+    def slots_for(game, player, card) -> list:
+        """可裝備 card 的魔物:同家族、尚未裝備搭檔、沒有被禁止裝備搭檔。"""
+        return [s for s in game.state.players[player].slots
+                if card.related_mamodo in families(game, s)
+                and s.partner is None and not partner_attach_blocked(game, player, s)]
+
+    def _targets(self, game, player) -> list[dict]:
         from ..engine import discard_return_blocked, name_deploy_blocked
         if discard_return_blocked(game, player):   # M-085
             return []
@@ -428,18 +516,16 @@ class PlayablePartnerInDiscard:
         out = []
         for i, number in enumerate(ps.discard):
             card = game.db[number]
-            if card.type != PARTNER:
+            if card.type != PARTNER or (self.name and card.name_ja != self.name):
                 continue
-            slot = next((s for s in ps.slots
-                         if family(game, s) == card.related_mamodo
-                         and s.partner is None), None)
-            if slot is None:
+            slots = self.slots_for(game, player, card)
+            if not slots:
                 continue
             if any(game.db[s.partner].name_ja == card.name_ja for s in ps.slots if s.partner):
                 continue
             if name_deploy_blocked(game, player, card):   # Ex-053
                 continue
-            out.append(discard_option(player, i, number, slot_uid=slot.uid))
+            out.append(discard_option(player, i, number, slot_uid=slots[0].uid))
         return out
 
     def options(self, game, ctx) -> list[dict]:
@@ -450,6 +536,25 @@ class PlayablePartnerInDiscard:
         if value not in {t["value"] for t in self._targets(game, ctx["player"])}:
             raise IllegalCommand("choose.invalid", "須選擇棄牌區中可放出的搭檔卡")
 
+
+
+@dataclass(frozen=True)
+class SlotsForDiscardPartner:
+    """可裝備棄牌區 index 綁定那張搭檔卡的魔物(E-011 / M-092)。選項值為 slot UID。"""
+    index: Ref = Ref("choice")
+
+    def options(self, game, ctx) -> list[dict]:
+        ps = game.state.players[ctx["player"]]
+        idx = ctx.get(self.index.name)
+        if not isinstance(idx, int) or not 0 <= idx < len(ps.discard):
+            return []
+        card = game.db[ps.discard[idx]]
+        return [slot_option(ctx["player"], s) for s in PlayablePartnerInDiscard.slots_for(game, ctx["player"], card)]
+
+    def validate(self, game, ctx, value) -> None:
+        from ..engine import IllegalCommand
+        if value not in {o["value"] for o in self.options(game, ctx)}:
+            raise IllegalCommand("choose.invalid", "須選擇可裝備此搭檔的魔物")
 
 @dataclass(frozen=True)
 class OwnOpenPages:
@@ -687,10 +792,17 @@ class OpponentMamodoExcept:
             raise IllegalCommand("choose.invalid", f"須選擇「{self.name}」以外的對手魔物")
 
 
+def partner_attach_blocked(game, player, slot) -> bool:
+    """E-055:player 不能為這隻魔物裝上搭檔(engine.partner_attach_blocked)。"""
+    from ..engine import partner_attach_blocked as blocked
+    return blocked(game, player, slot)
+
+
 def _partner_slots(game, player, card) -> list:
-    """player 場上可裝備 card(搭檔卡)的魔物:同家族、尚未裝備搭檔。"""
+    """player 場上可裝備 card(搭檔卡)的魔物:同家族、尚未裝備搭檔、不是石版状態。"""
     return [s for s in game.state.players[player].slots
-            if family(game, s) == card.related_mamodo and s.partner is None]
+            if card.related_mamodo in families(game, s) and s.partner is None and not s.petrified
+            and not partner_attach_blocked(game, player, s)]
 
 
 @dataclass(frozen=True)
@@ -721,7 +833,7 @@ class AttachablePartnerPagesInOwnBook:
                 continue
             leaving = game.db[self_slot.partner]
             slots = _partner_slots(game, player, card) + (
-                [self_slot] if family(game, self_slot) == card.related_mamodo else [])
+                [self_slot] if card.related_mamodo in families(game, self_slot) else [])
             if slots and (not same_name_in_play(game, player, card) or card.name_ja == leaving.name_ja):
                 out.append(page_option(player, p, card.number))
         return out
@@ -779,6 +891,57 @@ class OpponentMamodo:
 
 
 @dataclass(frozen=True)
+class UnhandledOpponentMamodo:
+    """可選的對手魔物中,這場戰鬥尚未處理過的(battle.data[key] 記下已處理的 UID;S-166 / S-168
+    「これを相手の魔物すべてについておこなう」)。"""
+    key: str = "handled_targets"
+
+    def options(self, game, ctx) -> list[dict]:
+        battle = game.state.battle
+        done = set(battle.data.get(self.key, ())) if battle is not None else set()
+        return [o for o in OpponentMamodo().options(game, ctx) if o["value"] not in done]
+
+    def validate(self, game, ctx, value) -> None:
+        from ..engine import IllegalCommand
+        if value not in {o["value"] for o in self.options(game, ctx)}:
+            raise IllegalCommand("choose.invalid", "須選擇尚未處理的對手魔物")
+
+
+@dataclass(frozen=True)
+class OpponentNonMamodoCards:
+    """對手場上魔物以外的卡(S-167「相手の魔物以外のカード」):魔物身上可被對手效果棄掉的搭檔(值為魔物槽 UID,
+    M-049 / M-078 保護的除外)與獨立卡區的卡(值為該卡 UID;UID 全域唯一)。排除 battle.data[key] 已選的。"""
+    key: str = "discard_targets"
+
+    def options(self, game, ctx) -> list[dict]:
+        opp = 1 - ctx["player"]
+        battle = game.state.battle
+        done = set(battle.data.get(self.key, ())) if battle is not None else set()
+        out = OpponentPartneredMamodo(discard=True).options(game, ctx)
+        out += [{"value": f.uid, "card": f.card, "zone": "field", "player": opp, "uid": f.uid}
+                for f in game.state.players[opp].field_cards]
+        return [o for o in out if o["value"] not in done]
+
+    def validate(self, game, ctx, value) -> None:
+        from ..engine import IllegalCommand
+        if value not in {o["value"] for o in self.options(game, ctx)}:
+            raise IllegalCommand("choose.invalid", "須選擇對手魔物以外的卡")
+
+
+@dataclass(frozen=True)
+class DiscardPicksRemain:
+    """S-167 的逐張選擇還能繼續:沒選「不使用」、已選張數少於正面數(ctx["results"]),且還有可選的卡。"""
+    key: str = "discard_targets"
+
+    def test(self, game, ctx) -> bool:
+        battle = game.state.battle
+        if battle is None or battle.data.get(self.key + "_done"):
+            return False
+        heads = sum(1 for r in ctx.get("results", ()) if r)
+        return len(battle.data.get(self.key, ())) < heads and bool(OpponentNonMamodoCards(self.key).options(game, ctx))
+
+
+@dataclass(frozen=True)
 class OpponentDiscardedPartner:
     """對手捨て札的搭檔卡,不需對應魔物;自己場上已有同名搭檔的除外(同名搭檔同場限 1 張)(M-058)。"""
 
@@ -820,8 +983,8 @@ class PartnerDiscardedThisTurn:
             if name_deploy_blocked(game, player, card):   # Ex-053:本回合入墓的搭檔本身就同名
                 continue
             slot = next((s for s in ps.slots
-                         if family(game, s) == card.related_mamodo
-                         and s.partner is None), None)
+                         if card.related_mamodo in families(game, s)
+                         and s.partner is None and not partner_attach_blocked(game, player, s)), None)
             if slot is None:
                 continue
             out.append(discard_option(player, i, number, slot_uid=slot.uid))
@@ -840,12 +1003,16 @@ class PartnerDiscardedThisTurn:
 class OpponentPartneredMamodo:
     """對手場上裝有搭檔的魔物;以 slot UID 作為選項值,顯示的卡為其搭檔。
     usable_only:只列可使用的搭檔(有啟動效果),排除「このカードが場にある→」的被動搭檔(E-010)。
-    discard:選來棄掉時,排除不會被對手效果棄掉的搭檔(M-049)。"""
+    discard:選來棄掉時,排除不會被對手效果棄掉的搭檔(M-049)。
+    names:指定時只列名稱完全相符的搭檔(M-104「『高嶺清麿』か『カフカ・サンビーム』」)。"""
     usable_only: bool = False
     discard: bool = False
+    names: tuple = ()
 
     def _ok(self, game, opp, slot) -> bool:
-        if not slot.partner or (self.usable_only and slot.partner not in reg.ACTIVATED):
+        if not slot.partner or (self.usable_only and (slot.partner not in reg.ACTIVATED or slot.petrified)):
+            return False   # 石版状態の魔物についたパートナーの効果は使えません(選搭檔卡來棄掉則不受影響)
+        if self.names and game.db[slot.partner].name_ja not in self.names:
             return False
         return not (self.discard and partner_discard_guarded(game, opp, slot))
 
@@ -869,14 +1036,20 @@ class DeployableMamodoInOwnBook:
     def _targets(game, player) -> list[dict]:
         from ..engine import MAX_FIELD_MAMODO, name_deploy_blocked, own_book_pages, same_name_in_play
         from ..cards import MAMODO
+        from ..engine import w_place_block
         ps = game.state.players[player]
-        if len(ps.slots) >= MAX_FIELD_MAMODO:
-            return []
+        full = len(ps.slots) >= MAX_FIELD_MAMODO
         out = []
         for p in own_book_pages(game, player):          # Ex-060
             number = ps.card_at(p)
             card = game.db[number]
             if card.type != MAMODO or name_deploy_blocked(game, player, card):   # Ex-053
+                continue
+            if card.w_names:                             # W 魔物:要有底(場上已滿也可以,底會被棄掉)
+                if w_place_block(game, player, card) is None:
+                    out.append(page_option(player, p, number))
+                continue
+            if full:
                 continue
             if number in reg.STACK_ON:
                 if stack_base(game, player, number) is None:
@@ -887,20 +1060,26 @@ class DeployableMamodoInOwnBook:
         return out
 
     name: str = ""   # 指定時只列名稱相同的魔物(E-034「ティオ」)
+    exclude: str = ""   # ctx 中要排除的頁(PR-016:前半放回的頁)
+    stone_tablet: bool = False   # 只列石版魔物(E-060)
     no_stack: bool = False   # 不列疊放的魔物(Ex-046)
     pair: bool = False       # 只列放出後仍有第 2 張可放的卡(Ex-046 的第 1 張)
 
     def options(self, game, ctx) -> list[dict]:
         from ..engine import MAX_FIELD_MAMODO
         targets = self._targets(game, ctx["player"])
+        if self.exclude:
+            targets = [t for t in targets if t["value"] not in ctx.get(self.exclude, ())]
         if self.name:
             targets = [t for t in targets if game.db[t["card"]].name_ja == self.name]
         if self.no_stack:
             targets = [t for t in targets if t["card"] not in reg.STACK_ON]
+        if self.stone_tablet:
+            targets = [t for t in targets if game.db[t["card"]].stone_tablet]
         if self.pair:
             if len(game.state.players[ctx["player"]].slots) + 2 > MAX_FIELD_MAMODO:
                 return []
-            names = {t["value"]: game.db[t["card"]].name_ja for t in targets}
+            names = {t["value"]: game.db[t["card"]].related_mamodo for t in targets}   # ( ) 內不同也算同名
             targets = [t for t in targets
                        if any(o["value"] != t["value"] and names[o["value"]] != names[t["value"]] for o in targets)]
         return targets
@@ -1049,7 +1228,8 @@ class RobnosTransformMode:
 class EffectOptions:
     """「次の効果の、片方または両方を、好きな順で使う」的效果選項(E-021)。
 
-    entries 為 (value, label, requires):requires 為選項規格時,至少有一個選項該效果才可選;None 表示恆可選。
+    entries 為 (value, label, requires):requires 為選項規格時,至少有一個選項該效果才可選;為條件(有 test)時
+    條件成立才可選(P-053 擋下 P-041 的魔書傷害);None 表示恆可選。
     after 為先前選擇的綁定名稱:排除已用的效果,並加「不使用」(value None);沒有其他可用效果時不加。
     """
     entries: tuple = ()
@@ -1058,7 +1238,8 @@ class EffectOptions:
     def _available(self, game, ctx) -> list[tuple]:
         used = ctx.get(self.after) if self.after else None
         return [(value, label) for value, label, requires in self.entries
-                if value != used and (requires is None or requires.options(game, ctx))]
+                if value != used and (requires is None or (
+                    requires.test(game, ctx) if hasattr(requires, "test") else requires.options(game, ctx)))]
 
     def options(self, game, ctx) -> list[dict]:
         out = [{"value": value, "label": label} for value, label in self._available(game, ctx)]
@@ -1207,7 +1388,7 @@ class OwnMamodoAndPartnerCount:
     """計數規格:自己場上魔物與搭檔的數量(E-046 的擲幣次數)。"""
 
     def value(self, game, ctx) -> int:
-        slots = game.state.players[ctx["player"]].slots
+        slots = active_slots(game.state.players[ctx["player"]].slots)      # 石版状態的魔物不算
         return len(slots) + sum(1 for s in slots if s.partner)
 
 
@@ -1497,6 +1678,22 @@ class DisableProtection(Effect):
 
 
 @dataclass(frozen=True)
+class ProtectionCostsMp(Effect):
+    """本場戰鬥中,防禦方要付自己的 MP amount 才能保護這個戰術的傷害(S-172「相手自身のMPを3へらさなければ…
+    『かばう』ことができない」):可付代價解除的「かばうことができない」限制,記在 battle.data["protect_mp_cost"],
+    由引擎的保護決策讀取(比照 S-035 的 DisableProtection)。"""
+    restricts: ClassVar[tuple[str, ...]] = ("protect",)
+    amount: int = 0
+
+    def run(self, rt, ctx, path):
+        battle = rt.game.state.battle
+        if battle is not None:
+            battle.data["protect_mp_cost"] = {"player": battle.defender, "amount": self.amount}
+            rt.game.emit(rt.batch, "effect_applied", source=ctx["source"])
+        return True
+
+
+@dataclass(frozen=True)
 class AddSpellPowerPerHeads(Effect):
     """依 ctx["results"](Coin 擲出的結果)的正面數量,為本場戰鬥中這個戰術(ctx["side"] 那一方)的魔力加值(S-040)。"""
     per_head: int = 0
@@ -1591,7 +1788,7 @@ class AttachOpponentPartnerToSelf(Effect):
         player = ctx["player"]
         opp = 1 - player
         slot = game.state.slot_by_uid(player, ctx.get("self_slot", -1))
-        if slot is None or slot.partner is not None:     # 場面已變化,防禦性放棄
+        if slot is None or slot.partner is not None or partner_attach_blocked(game, ctx["player"], slot):   # 場面已變化 / E-055
             return True
         number = game.state.players[opp].discard.pop(ctx[self.index.name])
         slot.partner, slot.partner_owner = number, opp
@@ -1610,6 +1807,7 @@ class AttachPartnerFromDiscard(Effect):
     spec: Any = field(default_factory=PartnerDiscardedThisTurn)
     index: Ref = Ref("choice")
     until_turn_end: bool = False   # S-090「このターンが終わると捨て札になる」
+    slot: Ref | None = None        # 使用者選的裝備對象(E-011 / M-092);None 時用 spec 的對象
 
     def run(self, rt, ctx, path):
         game = rt.game
@@ -1620,8 +1818,11 @@ class AttachPartnerFromDiscard(Effect):
         t = targets.get(idx)
         if t is None:      # 場面已變化(Choose 已驗證過,理論上不會發生),防禦性放棄
             return True
+        uid = ctx.get(self.slot.name) if self.slot is not None else t["slot_uid"]
+        slot = game.state.slot_by_uid(player, uid)
+        if slot is None or slot.partner is not None:   # 理論上 Choose 已驗證;防禦性放棄
+            return True
         number = ps.discard.pop(idx)
-        slot = game.state.slot_by_uid(player, t["slot_uid"])
         slot.partner = number
         game.emit(rt.batch, "card_played", player=player, card=number, slot=slot.uid,
                   zone="partner", from_discard=True)
@@ -1711,17 +1912,16 @@ class DiscardChosenPartner(Effect):
 
 @dataclass(frozen=True)
 class AddPowerToAllOpponentMamodo(Effect):
-    """對手場上每一隻魔物各加一筆魔力 modifier(S-033:-2000)。"""
+    """S-033「相手の魔物すべてを選び、その魔物の魔力を-2000」:「魔物すべて」不指定特定的魔物卡,之後放出的也算
+    (日本玩家回覆的原則,card-effects design「第 5 賽季魔物 C1 的解讀」);對手玩家層級一筆 power_all。
+    寫了「選び」:計算時排除當下選不到的魔物(S-121、M-075、Ex-099,石版状態)。"""
     amount: int = 0
     duration: str = ""
 
     def run(self, rt, ctx, path):
-        player = ctx["player"]
-        opp = 1 - player
-        for s in selectable_opponent_slots(rt.game, player):                     # S-033「すべてを選び」
-            add_modifier(rt.game, rt.batch, kind="power", source=ctx["source"], owner=player,
-                         duration=self.duration, target_player=opp, target_slot=s.uid,
-                         amount=self.amount)
+        add_modifier(rt.game, rt.batch, kind="power_all", source=ctx["source"], owner=ctx["player"],
+                     duration=self.duration, target_player=1 - ctx["player"], amount=self.amount,
+                     data={"selects": True})
         return True
 
 
@@ -1804,7 +2004,10 @@ class DamageOpponentBookAndAllMamodo(Effect):
 
     須搭配 SpellRider 的 on_win_owns_damage=True,引擎才不會再走預設的魔書傷害。
     傷害流程可能進入引擎自己的 pending(保護 / 順序),那是引擎的停點,不是效果樹的停點。
+    book_first:效果文指定先魔書、後魔物(S-168「次の効果の両方を、この順で使う」),魔物傷害排在魔書傷害結算之後,
+    受方只在魔物傷害之間決定順序。
     """
+    book_first: bool = False
 
     def run(self, rt, ctx, path):
         from ..engine import _attack_damage_amount, _start_damage
@@ -1822,7 +2025,8 @@ class DamageOpponentBookAndAllMamodo(Effect):
         elif amount > 0:
             items.append({"kind": "book", "player": opp, "amount": amount})
         declared = battle.data.get("declared_targets")   # 宣告時選定的魔物(只對仍在場者)
-        items += [{"kind": "slot", "player": opp, "slot_uid": s.uid, "amount": 1}
+        step = {"step": 1} if self.book_first else {}
+        items += [{"kind": "slot", "player": opp, "slot_uid": s.uid, "amount": 1, **step}
                   for s in list(game.state.players[opp].slots) if declared is None or s.uid in declared]
         if not items:
             from ..engine import finish_attack_without_damage
@@ -1864,6 +2068,7 @@ class ZeroBothPlayersMp(Effect):
     def run(self, rt, ctx, path):
         if rt.game.state.players[1 - ctx["player"]].mp >= 1:   # 效果文註記:MP≥1 時視為「減少 MP」
             mark_opp_mp_reduced(rt.game, ctx["player"])
+        zeroed = 0
         for p in (0, 1):
             ps = rt.game.state.players[p]
             if ps.mp and p != ctx["player"] and mp_guarded(rt.game, p):   # P-021:對手的效果不能使 MP 減少
@@ -1878,6 +2083,9 @@ class ZeroBothPlayersMp(Effect):
                 ps.mp = 0
                 if p != ctx["player"]:
                     mp_counter_after_reduction(rt.game, rt.batch, p, reduced)   # MJ-006
+                    zeroed = reduced
+        if zeroed:   # M-094:雙方都歸 0 之後才增加
+            mp_zero_bonus(rt.game, rt.batch, ctx["player"], zeroed)
         return True
 
 
@@ -1906,6 +2114,45 @@ class ScheduleNoProtectNextBattle(Effect):
     def run(self, rt, ctx, path):
         schedule_standby(rt.game, rt.batch, kind="no_protect",
                          source=ctx["source"], owner=ctx["player"])
+        return True
+
+
+@dataclass(frozen=True)
+class ScheduleNoProtectOwnSpellNextBattle(Effect):
+    """[待命] 本回合下一場戰鬥,以「この魔物の術」(使用時這隻魔物的名稱)攻擊時,對手不能保護攻擊的傷害(M-091)。"""
+    restricts: ClassVar[tuple[str, ...]] = ("protect",)
+
+    def run(self, rt, ctx, path):
+        slot = rt.game.state.slot_by_uid(ctx["player"], ctx["self_slot"])
+        schedule_standby(rt.game, rt.batch, kind="no_protect_spell", source=ctx["source"], owner=ctx["player"],
+                         data={"mamodo": family(rt.game, slot), "expires": "next_battle"})
+        return True
+
+
+@dataclass(frozen=True)
+class AdjustAttrSpellDamageThisBattle(Effect):
+    """【ステイ】本場戰鬥中,ctx[side_bind]("own" / "opponent")那一方使用的 attr 屬性戰術,傷害依
+    ctx[delta_bind]("up" / "down")改變 1(M-095;結果不低於 0,沒有傷害的戰術不變)。"""
+    attr: str = ""
+    side_bind: str = "side"
+    delta_bind: str = "delta"
+
+    def run(self, rt, ctx, path):
+        player = ctx["player"]
+        target = player if ctx[self.side_bind] == "own" else 1 - player
+        add_modifier(rt.game, rt.batch, kind="attr_damage_delta", source=ctx["source"], owner=player,
+                     duration=DUR_BATTLE, target_player=target, amount=1 if ctx[self.delta_bind] == "up" else -1,
+                     data={"attr": self.attr})
+        return True
+
+
+@dataclass(frozen=True)
+class ProtectorsOfSelfDiscardedThisTurn(Effect):
+    """本回合「かばった」這隻魔物(槽 UID)的攻擊傷害的魔物入墓,保護的魔物沒有受到傷害也一樣(PR-017)。"""
+
+    def run(self, rt, ctx, path):
+        add_modifier(rt.game, rt.batch, kind="protect_discard_self", source=ctx["source"], owner=ctx["player"],
+                     duration=DUR_TURN, target_player=ctx["player"], target_slot=ctx["self_slot"])
         return True
 
 
@@ -2019,6 +2266,10 @@ class DeployMamodoFromBook(Effect):
         ps = game.state.players[player]
         number = ps.card_at(page)
         ps.consumed_pages.add(page)
+        if game.db[number].w_names:
+            from ..engine import place_w_mamodo
+            place_w_mamodo(game, rt.batch, player, number)
+            return True
         if number in reg.STACK_ON:
             slot = stack_base(game, player, number)
             slot.stack.append(number)   # 疊放繼承前身的負傷狀態
@@ -2063,6 +2314,7 @@ class StackFromBookOnto(Effect):
         slot.stack.append(number)   # 疊放繼承前身的負傷狀態
         game.emit(rt.batch, "card_played", player=player, card=number, slot=slot.uid,
                   zone="mamodo", stacked=True, from_book=True)
+        run_on_play(game, rt.batch, player, slot, number)   # 「このカードが場に出たとき」(M-102)
         return True
 
 
@@ -2212,7 +2464,7 @@ class ScheduleSkipEndFlip(Effect):
 
 @dataclass(frozen=True)
 class EndThisBattlePhase(Effect):
-    """「このバトルフェイズを終了する」:干擾的詢問結束後由引擎結束戰鬥階段(engine._run_deferred_effects);
+    """「このバトルフェイズを終了する」:干擾的詢問結束後由引擎結束戰鬥階段(engine._after_command);
     「このターンのエンドフェイズは…『ページをめくってMPを2ふやす』処理はおこなわない」:這回合不論誰的回合(M-077)。"""
 
     def run(self, rt, ctx, path):
@@ -2451,6 +2703,41 @@ class CanStackFromBook:
 
 
 @dataclass(frozen=True)
+class OwnBookCopiesNamed:
+    """自己魔書中(尚未離開的)卡名完全相符、且場上有疊放對象的頁(S-086「『ウマゴン(シュドルク形態)』1枚を選び」:
+    M-046、Ex-077 都是候選)。name 用資料的卡名(全形括號)。"""
+    name: str
+
+    def options(self, game, ctx) -> list[dict]:
+        from ..engine import name_deploy_blocked, own_book_pages
+        player = ctx["player"]
+        ps = game.state.players[player]
+        out = []
+        for p in own_book_pages(game, player):
+            number = ps.card_at(p)
+            card = game.db.get(number) if number else None
+            if (card is None or card.name_ja != self.name or name_deploy_blocked(game, player, card)   # Ex-053
+                    or stack_base(game, player, number) is None):
+                continue
+            out.append(page_option(player, p, number))
+        return out
+
+    def validate(self, game, ctx, value) -> None:
+        from ..engine import IllegalCommand
+        if value not in {o["value"] for o in self.options(game, ctx)}:
+            raise IllegalCommand("choose.invalid", "須選擇魔書中的指定卡")
+
+
+@dataclass(frozen=True)
+class CanStackFromBookNamed:
+    """自己魔書中有可疊放到場上的、卡名為 name 的卡(S-086)。fn(game, player)。"""
+    name: str
+
+    def __call__(self, game, player, slot=None) -> bool:
+        return bool(OwnBookCopiesNamed(self.name).options(game, {"player": player}))
+
+
+@dataclass(frozen=True)
 class HealOwnFamily(Effect):
     """自己場上 family 家族的魔物回復健康(S-072「自分の『ダニー』を『健康状態』にする」;沒有負傷的也可使用)。"""
     family: str = ""
@@ -2458,7 +2745,7 @@ class HealOwnFamily(Effect):
     def run(self, rt, ctx, path):
         player = ctx["player"]
         for s in list(rt.game.state.players[player].slots):
-            if family(rt.game, s) == self.family:
+            if self.family in families(rt.game, s):
                 heal_slot(rt.game, rt.batch, player, s, ctx["source"])
         return True
 
@@ -2657,12 +2944,25 @@ class ProtectorsDiscardedThisTurn(Effect):
 
 @dataclass(frozen=True)
 class ScheduleSpellFromAnyPage(Effect):
-    """[待命] 本回合一次,可使用自己魔書任意頁上名為 spell 的戰術卡(P-015)。"""
+    """[待命] 本回合一次,可使用自己魔書任意頁上名為 spell 的戰術卡(P-015);spells 為多個名稱之一(Ex-083)。"""
     spell: str = ""
+    spells: tuple = ()
 
     def run(self, rt, ctx, path):
+        data = {"spell_names": list(self.spells)} if self.spells else {"spell_name": self.spell}
         schedule_standby(rt.game, rt.batch, kind="spell_any_page", source=ctx["source"], owner=ctx["player"],
-                         data={"spell_name": self.spell})
+                         data=data)
+        return True
+
+
+@dataclass(frozen=True)
+class ScheduleOpponentSpellCostUp(Effect):
+    """[待命] 本回合對手下一張使用的戰術卡費用 +amount(P-056);engine._spell_cost_items 計入、使用時消耗。"""
+    amount: int = 0
+
+    def run(self, rt, ctx, path):
+        schedule_standby(rt.game, rt.batch, kind="opponent_spell_cost_up", source=ctx["source"],
+                         owner=ctx["player"], data={"amount": self.amount})
         return True
 
 
@@ -2710,14 +3010,19 @@ class ScheduleEventFromChosenPage(Effect):
 
 @dataclass(frozen=True)
 class ScheduleFreeSpell(Effect):
-    """[待命] 本回合一次,「この魔物」的戰術中實際費用 max_cost 以下的可以費用 0 使用(PR-001)。
+    """[待命] 本回合一次,「この魔物」的戰術中實際費用 max_cost 以下的可以費用 0 使用(PR-001;None 為不限)。
+    side 指定時只在那個用途適用(M-088「防御で使うこの魔物の術」為 "defense")。
     名稱在使用時記下,依「『〇〇の術』的判定」;宣告符合條件的戰術時詢問(engine._ask_spell_free)。"""
-    max_cost: int = 0
+    max_cost: int | None = 0
+    side: str | None = None
 
     def run(self, rt, ctx, path):
         slot = rt.game.state.slot_by_uid(ctx["player"], ctx["self_slot"])
+        data = {"mamodo": family(rt.game, slot), "max_cost": self.max_cost}
+        if self.side is not None:
+            data["side"] = self.side
         schedule_standby(rt.game, rt.batch, kind="spell_free", source=ctx["source"], owner=ctx["player"],
-                         data={"mamodo": family(rt.game, slot), "max_cost": self.max_cost})
+                         data=data)
         return True
 
 
@@ -2734,18 +3039,22 @@ class ScheduleAttackSpellBoost(Effect):
 
 
 @dataclass(frozen=True)
-class DeferOnOpponentTurnBack(Effect):
-    """觸發器:對手實際回翻對手自己的魔書時(回翻 0 張不發事件),把這張卡的 deferred 效果排到目前的行動與
-    決策都解決之後執行(engine._run_deferred_effects;P-041)。"""
+class ReplaceMpGainRecipient(Effect):
+    """MP 增加的替代成立:改成持有者(ctx["player"])的 MP 增加(M-089「相手のMPではなく自分のMPがふえる」)。
+    結果寫進行程內暫存 game.mp_gain_replaced_by,由 engine._replace_mp_gain 讀取。"""
 
     def run(self, rt, ctx, path):
-        ev = ctx["event"]
-        if ev.get("player") == 1 - ctx["player"] and ev.get("count", 0) < 0:
-            schedule_standby(rt.game, rt.batch, kind="deferred", source=ctx["source"], owner=ctx["player"],
-                             data={"effect_id": f"{ctx['source']}:deferred",
-                                   "ctx": {"player": ctx["player"], "source": ctx["source"],
-                                           "self_slot": ctx["self_slot"]}})
+        rt.game.mp_gain_replaced_by = ctx["player"]
         return True
+
+
+@dataclass(frozen=True)
+class OpponentTurnedOwnBookBack:
+    """觸發器的條件:觸發事件是對手實際回翻對手自己的魔書(回翻 0 張不發事件;P-041、M-099)。"""
+
+    def test(self, game, ctx) -> bool:
+        ev = ctx["event"]
+        return ev.get("player") == 1 - ctx["player"] and ev.get("count", 0) < 0
 
 
 @dataclass(frozen=True)
@@ -2903,15 +3212,34 @@ class RestrictOthersThanChosen(Effect):
 
 @dataclass(frozen=True)
 class ProtectAnyway(Effect):
-    """本回合自己在「かばうことができない」時仍可保護:target 為 None 時是自己所有魔物(E-031),
-    否則是 target 綁定的魔物(M-042)。M-051 等不能保護的魔物不受影響。"""
+    """自己在「かばうことができない」時仍可保護:target 為 None 時是自己所有魔物(E-031),
+    否則是 target 綁定的魔物(M-042)。M-051 等不能保護的魔物不受影響。
+    family 指定時只對自己魔書與自己該家族魔物受到的傷害有效,保護者限該家族以外的魔物(S-155「自分の魔本や
+    自分の『コルル』へのダメージを、自分の場の他の魔物で」)。"""
     target: Ref | None = None
+    duration: str = DUR_TURN
+    family: str | None = None
 
     def run(self, rt, ctx, path):
         player = ctx["player"]
         add_modifier(rt.game, rt.batch, kind="protect_anyway", source=ctx["source"], owner=player,
-                     duration=DUR_TURN, target_player=player,
-                     target_slot=ctx[self.target.name] if self.target else None)
+                     duration=self.duration, target_player=player,
+                     target_slot=ctx[self.target.name] if self.target else None,
+                     data={"mamodo": self.family} if self.family else None)
+        return True
+
+
+@dataclass(frozen=True)
+class IgnoreSpellBlock(Effect):
+    """「術を使えない」ときにも、target 綁定的魔物的戰術可以使用(M-105【ステイ】;範圍同 M-038,
+    見 engine.spell_block)。不是限制,不被移除限制的效果移除;那隻魔物離場後不再適用。"""
+    target: Ref = Ref("self_slot")
+    duration: str = DUR_TURN
+
+    def run(self, rt, ctx, path):
+        player = ctx["player"]
+        add_modifier(rt.game, rt.batch, kind="ignore_spell_block", source=ctx["source"], owner=player,
+                     duration=self.duration, target_player=player, target_slot=ctx[self.target.name])
         return True
 
 
@@ -2972,6 +3300,16 @@ class CounterBookDamage(Effect):
     def run(self, rt, ctx, path):
         from ..engine import counter_book_damage
         counter_book_damage(rt.game, rt.batch)
+        return True
+
+
+@dataclass(frozen=True)
+class CounterDamageAttackingMamodo(Effect):
+    """【反擊】的結算:以此戰術的傷害對攻擊用的魔物造成傷害(須搭配 on_counter;S-157)。"""
+
+    def run(self, rt, ctx, path):
+        from ..engine import counter_damage_attacking_mamodo
+        counter_damage_attacking_mamodo(rt.game, rt.batch)
         return True
 
 
@@ -3087,7 +3425,7 @@ class OpponentMamodoWithDiscardCostEffect:
 
     def options(self, game, ctx) -> list[dict]:
         opp = 1 - ctx["player"]
-        return [slot_option(opp, s) for s in selectable_opponent_slots(game, ctx["player"])
+        return [slot_option(opp, s) for s in selectable_opponent_slots(game, ctx["player"], discard=True)   # 選來棄掉
                 if reg.has_discard_cost_effect(s.top)]
 
     def validate(self, game, ctx, value) -> None:
@@ -3279,6 +3617,7 @@ class ReturnSlotToBook(Effect):
                 return False
             number, ctx["returning"] = ctx["returning"][0], ctx["returning"][1:]
             return_to_book(game, rt.batch, player, number, pages[0])
+            ctx["returned_pages"] = ctx.get("returned_pages", []) + [pages[0]]
         return True
 
     def resume(self, rt, ctx, value, path, floor):
@@ -3288,6 +3627,7 @@ class ReturnSlotToBook(Effect):
             raise IllegalCommand("choose.invalid", "須選擇魔書的空頁")
         number, ctx["returning"] = ctx["returning"][0], ctx["returning"][1:]
         return_to_book(rt.game, rt.batch, ctx["player"], number, value)
+        ctx["returned_pages"] = ctx.get("returned_pages", []) + [value]   # PR-016
         if self._place(rt, ctx, path):
             _ascend(rt, ctx, path, floor)
 
@@ -3356,6 +3696,70 @@ class RememberDeclaredTarget(Effect):
         if battle is not None:
             battle.data["declared_targets"] = [ctx[self.ref.name]]
         return True
+
+
+@dataclass(frozen=True)
+class AddToBattleList(Effect):
+    """把 ref 綁定的值加進 battle.data[key] 的清單(附加,不覆蓋)。ref 的值為 None(選了「不使用」)時,
+    改設 battle.data[key + "_done"],供逐張選擇結束(S-166 / S-168 的已處理、對象;S-167 的棄牌對象)。"""
+    key: str = ""
+    ref: Ref = Ref("slot")
+
+    def run(self, rt, ctx, path):
+        battle = rt.game.state.battle
+        if battle is not None:
+            value = ctx.get(self.ref.name)
+            if value is None:
+                battle.data[self.key + "_done"] = True
+            else:
+                battle.data[self.key] = list(battle.data.get(self.key, ())) + [value]
+        return True
+
+
+@dataclass(frozen=True)
+class DiscardRememberedOpponentCards(Effect):
+    """獲勝時棄掉 battle.data[key] 中仍在場的對手卡(S-167):魔物槽 UID 為該魔物身上的搭檔,
+    其餘為獨立卡區的卡。"""
+    key: str = "discard_targets"
+
+    def run(self, rt, ctx, path):
+        from ..engine import discard_field_card
+        game = rt.game
+        battle = game.state.battle
+        opp = 1 - ctx["player"]
+        for uid in (battle.data.get(self.key, ()) if battle is not None else ()):
+            if game.state.slot_by_uid(opp, uid) is not None:
+                DiscardChosenPartner(target=Ref("_remembered")).run(rt, {**ctx, "_remembered": uid}, path)
+            elif (fc := game.state.field_card_by_uid(opp, uid)) is not None:
+                discard_field_card(game, rt.batch, opp, fc, ctx["source"])
+        return True
+
+
+@dataclass(frozen=True)
+class GrantFamilyAttack(Effect):
+    """【ステイ】自己的 family 家族魔物擁有只能攻擊的「魔物の効果」:費用 0,以合計魔力 power 攻擊(傷害 damage),
+    每回合 1 次(S-165 / S-171;比照 S-113,期間中上場的也算,由 engine.mamodo_attack_spec 查詢)。
+    modifier 種類與 S-113 的《格闘》分開,使用次數與魔物本身的效果分開計算。"""
+    family: str = ""
+    power: int = 0
+    damage: int = 0
+    duration: str = ""
+
+    def run(self, rt, ctx, path):
+        player = ctx["player"]
+        add_modifier(rt.game, rt.batch, kind="granted_attack", source=ctx["source"], owner=player,
+                     duration=self.duration, target_player=player,
+                     data={"mamodo": self.family, "power": self.power, "damage": self.damage})
+        return True
+
+
+@dataclass(frozen=True)
+class PartnerCardsInOpponentDiscard:
+    """傷害規格:對手棄牌區的搭檔卡張數(S-173「相手の捨て札のパートナーカードの数×1」)。"""
+
+    def __call__(self, game, battle) -> int:
+        opp = 1 - battle.attacker
+        return sum(1 for n in game.state.players[opp].discard if game.db[n].type == "partner")
 
 
 @dataclass(frozen=True)
@@ -3532,14 +3936,17 @@ class SelfHasNoPartner:
     """這隻魔物尚未裝備搭檔(M-020 / M-021)。"""
 
     def __call__(self, game, player, slot) -> bool:
-        return slot.partner is None
+        return slot.partner is None and not partner_attach_blocked(game, player, slot)   # E-055
 
 
 @dataclass(frozen=True)
-class LockOpponentFieldThisBattlePhase(Effect):
-    """相手の場のカードすべてを選ぶ。このターンのバトルフェイズ中、相手はそのカードの効果を使えない(Ex-054):
+class LockOpponentFieldCards(Effect):
+    """相手の場のカードすべてを選ぶ。…相手はそのカードの効果を使えない(Ex-054 / E-056):
     可被選擇的對手魔物 → MAMODO_EFFECTS_LOCKED,當時裝著的搭檔 → PARTNER_LOCKED(data["card"]),
-    獨立卡區的卡 → FIELD_LOCKED(data["field_uid"]);只在戰鬥階段作用(data["phase"])。"""
+    獨立卡區的卡 → FIELD_LOCKED(data["field_uid"])。battle_phase_only 時只在戰鬥階段作用(Ex-054「このターンの
+    バトルフェイズ中」);bind_top 時魔物的封鎖綁在選定時的頂層卡(Ex-054 / E-056:之後疊上的新卡不是被選的卡)。"""
+    battle_phase_only: bool = True
+    bind_top: bool = False
     restricts: ClassVar[tuple[str, ...]] = ("mamodo_effects",)
 
     def run(self, rt, ctx, path):
@@ -3548,7 +3955,7 @@ class LockOpponentFieldThisBattlePhase(Effect):
         opp = 1 - player
         locks = []
         for s in selectable_opponent_slots(game, player):
-            locks.append((MAMODO_EFFECTS_LOCKED, s.uid, {}))
+            locks.append((MAMODO_EFFECTS_LOCKED, s.uid, {"top": s.top} if self.bind_top else {}))
             if s.partner:
                 locks.append((PARTNER_LOCKED, s.uid, {"card": s.partner}))
         for fc in game.state.players[opp].field_cards:
@@ -3557,7 +3964,9 @@ class LockOpponentFieldThisBattlePhase(Effect):
             m = add_restriction(game, rt.batch, source=ctx["source"], owner=player, target_player=opp,
                                 flag=flag, duration=DUR_TURN)
             m.target_slot = uid
-            m.data.update(data, phase="battle")
+            m.data.update(data)
+            if self.battle_phase_only:
+                m.data["phase"] = "battle"
         return True
 
 
@@ -3587,17 +3996,22 @@ class FieldPassiveNonMamodoCards:
 
 @dataclass(frozen=True)
 class DiscardChosenFieldCard(Effect):
-    """把 target 綁定的場上卡("{玩家}:{zone}:{uid}",搭檔或獨立卡區)棄掉(P-047)。"""
+    """把 target 綁定的場上卡("{玩家}:{zone}:{uid}",魔物 / 搭檔 / 獨立卡區)棄掉(P-047、M-087)。"""
     target: Ref = Ref("choice")
 
     def run(self, rt, ctx, path):
-        from ..engine import discard_attached_partner, discard_field_card
+        from ..engine import _discard_slot, discard_attached_partner, discard_field_card
         game = rt.game
         p, zone, uid = ctx[self.target.name].split(":")
         p, uid = int(p), int(uid)
-        if zone == "partner":
+        if zone == "mamodo":                       # M-087:整疊連同搭檔棄掉
             slot = game.state.slot_by_uid(p, uid)
-            if slot is not None and slot.partner:
+            if slot is not None:
+                _discard_slot(game, rt.batch, p, slot, reason=ctx["source"])
+        elif zone == "partner":
+            slot = game.state.slot_by_uid(p, uid)
+            if slot is not None and slot.partner and not partner_discard_prevented(game, rt.batch, p, slot,
+                                                                                   ctx["source"]):
                 discard_attached_partner(game, rt.batch, p, slot, reason=ctx["source"])
         else:
             fc = game.state.field_card_by_uid(p, uid)
@@ -3608,7 +4022,7 @@ class DiscardChosenFieldCard(Effect):
 
 @dataclass(frozen=True)
 class SelfHasPartnerNamed:
-    """這隻魔物裝著名稱為 name 的搭檔(Ex-052「リィエン」、Ex-055「ゴルドー」;完全相符)。"""
+    """這隻魔物裝著名稱為 name 的搭檔(Ex-052「リィエン」、Ex-055「ゴルドー」、PR-017「シェリー」;完全相符)。"""
     name: str
 
     def __call__(self, game, player, slot) -> bool:
@@ -3670,7 +4084,7 @@ class OwnAttackBy:
         if b is None or b.attacker != player:
             return False
         attacker = game.state.slot_by_uid(player, b.attack_slot)
-        return attacker is not None and family(game, attacker) == self.mamodo
+        return attacker is not None and self.mamodo in acting_names(game, b, attacker)
 
     def test(self, game, ctx) -> bool:
         return self(game, ctx["player"])
@@ -3792,7 +4206,9 @@ class NamedMamodoPowerBonus:
     amount: int
 
     def bonus(self, game, player, slot, provider) -> int:
-        from .primitives import mamodo_name
+        from .primitives import acting_names, mamodo_name
+        if len(families(game, slot)) > 1:   # W 魔物:以哪一方的戰術攻防(game-engine「W魔物以哪一方行動」)
+            return self.amount if self.name in acting_names(game, game.state.battle, slot) else 0
         return self.amount if mamodo_name(game, slot) == self.name else 0
 
 
@@ -3816,6 +4232,8 @@ class TotalPowerWhenBattlingWith:
 
     def __call__(self, game, player, slot) -> int:
         from .primitives import mamodo_name
+        if len(families(game, slot)) > 1:   # W 魔物:以哪一方的戰術攻防(game-engine「W魔物以哪一方行動」)
+            return self.amount if self.name in acting_names(game, game.state.battle, slot) else 0
         return self.amount if mamodo_name(game, slot) == self.name else 0
 
 
@@ -3869,7 +4287,7 @@ class SpellUsesPerTurnWhileCopies:
     def __call__(self, game, player, spell_card):
         if spell_card.name_ja != self.spell:
             return None
-        count = sum(1 for s in game.state.players[player].slots if s.top == self.number)
+        count = sum(1 for s in active_slots(game.state.players[player].slots) if s.top == self.number)
         return self.uses if count >= self.copies else None
 
 
@@ -3958,14 +4376,16 @@ class OpponentUsedAttrLastTurn:
 
 @dataclass(frozen=True)
 class OpponentIsAttacking:
-    """目前的戰鬥中對手是攻方且攻擊沒有被無效;spell_only 時限以戰術攻擊(M-057 / Ex-031)。
+    """目前的戰鬥中對手是攻方且攻擊沒有被無效;spell_only 時限以戰術攻擊(M-057 / Ex-031),non_spell 時限戰術以外。
     不要求使用效果的魔物在戰鬥中(同 M-043)。簽名同 activated 的 condition。"""
     spell_only: bool = False
+    non_spell: bool = False   # 只限戰術以外的攻擊(Ex-075「術以外による攻撃」:魔物效果攻擊、場上卡的攻擊)
 
     def __call__(self, game, player, slot=None) -> bool:
         b = game.state.battle
         return (b is not None and b.attacker == 1 - player and not b.attack_negated
-                and (not self.spell_only or b.attack_spell is not None))
+                and (not self.spell_only or b.attack_spell is not None)
+                and (not self.non_spell or b.attack_spell is None))
 
 
 def battle_phase_first(game, player) -> bool:
@@ -4098,15 +4518,16 @@ class UseAllInChosenOrder(Effect):
 class SetBothMp(Effect):
     """雙方 MP 都設為 value(Ex-048)。依玩家 0、1 分別判斷:高於 value 的一方是「MPをへらす」效果
     (對手的部分適用 MP 保護與「減少對手 MP」的紀錄),低於 value 的一方是「MPをふやす」效果
-    (使用者自己的部分在戰鬥階段中適用 P-020)。"""
+    (使用者自己的部分在戰鬥階段中適用 P-020)。lower_only:只把高於 value 的一方降到 value(M-102)。"""
     value: int = 0
+    lower_only: bool = False
 
     def run(self, rt, ctx, path):
         from ..engine import gain_mp
         game, user = rt.game, ctx["player"]
         for p in (0, 1):
             diff = self.value - game.state.players[p].mp
-            if diff > 0:
+            if diff > 0 and not self.lower_only:
                 gain_mp(game, rt.batch, p, diff, ctx["source"], by=user)
             elif diff < 0 and p == user:
                 reduce_mp(game, rt.batch, p, -diff, ctx["source"])
@@ -4142,6 +4563,25 @@ class ScheduleOnAttack(Effect):
                          data={"expires": "next_battle", "slot_uid": ctx.get("self_slot"), "target": target,
                                "self_mamodo": family(rt.game, own) if own is not None else None,
                                "target_mamodo": family(rt.game, slot) if slot is not None else None})
+        return True
+
+
+@dataclass(frozen=True)
+class AnyAttack:
+    """攻擊時待命(reg.on_attack)的條件:任何攻擊都算,戰術、魔物效果、場上卡的攻擊(S-153「相手が攻撃するとき」)。"""
+
+    def __call__(self, game, standby, attack) -> bool:
+        return True
+
+
+@dataclass(frozen=True)
+class ScheduleOnOpponentAttack(Effect):
+    """[待命] 下一個回合(對手的回合)中,對手每次宣告攻擊時解決 reg.on_attack 登記的效果(S-153
+    「次のターン中に、相手が攻撃するとき」)。持續到下一個回合結束,每場攻擊各解決一次(使用者 2026-11-28)。"""
+
+    def run(self, rt, ctx, path):
+        schedule_standby(rt.game, rt.batch, kind="on_attack", source=ctx["source"], owner=ctx["player"],
+                         data={"expires": "next_turn", "opponent_attack": True})
         return True
 
 
@@ -4339,7 +4779,7 @@ class OwnMamodoToDiscardKeepingField:
 
     def options(self, game, ctx) -> list[dict]:
         player = ctx["player"]
-        slots = game.state.players[player].slots
+        slots = game.state.players[player].slots          # 選來棄掉:石版状態的也可以;場上判斷算全部
         can_deploy = bool(DeployableMamodoInOwnBook().options(game, ctx))
         out = [slot_option(player, s) for s in slots if len(slots) >= 2 or _deployable_after_discard(game, ctx, s)]
         if out and can_deploy:
@@ -4511,6 +4951,9 @@ def _ascend(rt: Run, ctx: dict, path: tuple, floor: int) -> None:
             for j in range(idx + 1, len(parent.steps)):
                 if not parent.steps[j].run(rt, ctx, parent_path + (j,)):
                     return
+        elif isinstance(parent, RepeatWhile):   # body 的這一輪完成:繼續迴圈
+            if not parent.run(rt, ctx, parent_path):
+                return
         ctx = parent.leave(ctx)
         path = parent_path
 
@@ -4594,17 +5037,22 @@ def register_event(number: str, tree: Effect):
     return handler
 
 
-def register_deferred(number: str, tree: Effect) -> str:
-    """觸發器延後執行的效果(DeferOnOpponentTurnBack 排定;P-041)。ctx 同觸發器(不含 event)。"""
-    return _install(number, "deferred", tree)
-
-
 def register_spell_nonbattle(number: str, tree: Effect):
     effect_id = _install(number, "spell_nonbattle", tree, number in reg.SPELL_NONBATTLE)
 
     def handler(game, batch, player, user_slot=None):   # user_slot:使用這張戰術的魔物(S-136;S-140 可為 None)
         run_effect(game, batch, effect_id, {"player": player, "source": number, "user_slot": user_slot})
     return handler
+
+
+def register_mp_gain_replacement(number: str, tree: Effect) -> str:
+    """MP 增加的替代(reg.mp_gain_replacement);ctx:player=持有者、recipient=原本的接受者、amount。"""
+    return _install(number, "mp_gain_replacement", tree)
+
+
+def register_end_phase_tree(number: str, tree: Effect) -> str:
+    """結束階段解決的效果樹(reg.end_phase_tree,M-092):樹尾接上 ContinueEndPhase,回到結束階段的流程。"""
+    return _install(number, "end_phase_tree", Sequence(steps=(tree, ContinueEndPhase())))
 
 
 def register_on_attack(number: str, tree: Effect) -> str:
@@ -4657,3 +5105,714 @@ def rider_hook(number: str, hook: str, tree: Effect):
     def handler(game, batch, player):     # on_damage / on_win / on_counter / on_protected / on_effects_end
         run_effect(game, batch, effect_id, {"player": player, "source": number})
     return handler
+
+
+# ================================================================ 石版状態(stone-tablet-state;game-engine「石版状態」)
+
+@dataclass(frozen=True)
+class OpponentStoneTabletMamodo:
+    """對手場上可被選擇的石版魔物(Ex-097;已是石版状態的依一般選擇規則不能選)。選項值為 slot UID。"""
+
+    def options(self, game, ctx) -> list[dict]:
+        from ..engine import is_stone_tablet
+        player = ctx["player"]
+        return [slot_option(1 - player, s) for s in selectable_opponent_slots(game, player)
+                if is_stone_tablet(game, s)]
+
+    def validate(self, game, ctx, value) -> None:
+        from ..engine import IllegalCommand
+        if value not in {o["value"] for o in self.options(game, ctx)}:
+            raise IllegalCommand("choose.invalid", "須選擇對手場上的石版魔物")
+
+
+@dataclass(frozen=True)
+class OwnPetrifiedMamodo:
+    """自己場上石版状態的魔物(E-060「自分の『石版状態』の魔物すべて」:指定石版状態,不經一般選擇規則)。"""
+
+    def options(self, game, ctx) -> list[dict]:
+        player = ctx["player"]
+        return [slot_option(player, s) for s in game.state.players[player].slots if s.petrified]
+
+    def validate(self, game, ctx, value) -> None:
+        from ..engine import IllegalCommand
+        if value not in {o["value"] for o in self.options(game, ctx)}:
+            raise IllegalCommand("choose.invalid", "須選擇自己石版状態的魔物")
+
+
+@dataclass(frozen=True)
+class PetrifyChosenOpponentMamodo(Effect):
+    """讓綁定(target)的對手魔物進入石版状態(Ex-097);對象已離場時沒有效果。"""
+    target: Ref = Ref("choice")
+
+    def run(self, rt, ctx, path):
+        from .primitives import petrify_slot
+        opp = 1 - ctx["player"]
+        slot = rt.game.state.slot_by_uid(opp, ctx.get(self.target.name))
+        if slot is not None:
+            petrify_slot(rt.game, rt.batch, opp, slot, ctx["source"])
+        return True
+
+
+@dataclass(frozen=True)
+class PetrifyRememberedOpponentMamodo(Effect):
+    """讓宣告時記下(battle.data[key])的對手魔物進入石版状態(S-179 攻擊獲勝時);對象已離場時沒有效果。"""
+    key: str = "stone_target"
+
+    def run(self, rt, ctx, path):
+        battle = rt.game.state.battle
+        uid = battle.data.get(self.key) if battle is not None else None
+        if uid is None:
+            return True
+        return PetrifyChosenOpponentMamodo(target=Ref("_remembered")).run(rt, {**ctx, "_remembered": uid}, path)
+
+
+@dataclass(frozen=True)
+class UnpetrifyAllOwnMamodo(Effect):
+    """自己場上石版状態的魔物全部回到健康状態(E-060)。"""
+
+    def run(self, rt, ctx, path):
+        from .primitives import unpetrify_slot
+        player = ctx["player"]
+        for slot in [s for s in rt.game.state.players[player].slots if s.petrified]:
+            unpetrify_slot(rt.game, rt.batch, player, slot, ctx["source"])
+        return True
+
+
+def deploy_any_number(spec, *, bind: str = "deploy", times: int = 3):
+    """「何枚でも選び、場に出す」:每次選 1 張放出或選「不再放出」(OrSkip),最多 times 次(場上上限 3 體)。"""
+    effect = Nothing()
+    for i in reversed(range(times)):
+        name = f"{bind}_{i}"
+        effect = Choose(
+            OrSkip(spec), bind=name, prompt="pick_mamodo_in_own_book",
+            then=When(Bound(name, None), then=Nothing(), otherwise=Sequence(steps=(
+                DeployMamodoFromBook(page=Ref(name)), effect))),
+            auto_single=False)
+    return effect
+
+
+def by_choice(name: str, branches: tuple) -> Effect:
+    """依 ctx[name] 的選擇執行對應的效果:branches 為 ((值, 效果), ...);沒有符合的值時不做事(「片方または両方」的分支)。"""
+    effect: Effect = Nothing()
+    for value, then in reversed(branches):
+        effect = When(Bound(name, value), then=then, otherwise=effect)
+    return effect
+
+
+# ---------------------------------------------------------------- 第 5 賽季戰術第 1 批(season5-spells-basic)
+
+@dataclass(frozen=True)
+class Recall(Effect):
+    """把本場戰鬥宣告時記下的 battle.data[key] 綁到 ctx[bind] 再解決 then;沒有記錄(或已不在戰鬥中)時不解決
+    (S-177:宣告時選的對手魔物,獲勝時才鎖定)。"""
+    key: str = ""
+    bind: str = "choice"
+    then: Effect = field(default_factory=Nothing)
+
+    def children(self):
+        return (self.then,)
+
+    def run(self, rt, ctx, path):
+        battle = rt.game.state.battle
+        value = battle.data.get(self.key) if battle is not None else None
+        if value is None:
+            return True
+        ctx[self.bind] = value
+        return self.then.run(rt, ctx, path + (0,))
+
+
+@dataclass(frozen=True)
+class ZeroOpponentAttrSpellPowerInBattle(Effect):
+    """「このバトル中、相手が使う『attr』属性の術の魔力は0になる」(S-169):本場戰鬥中對手屬性相符的戰術,
+    戰術的魔力(含加在戰術上的加成)歸 0,由 engine.side_breakdown 計算;這張戰術(ctx["side"])被無效時不適用。"""
+    attr: str = ""
+
+    def run(self, rt, ctx, path):
+        battle = rt.game.state.battle
+        if battle is not None:
+            battle.data.setdefault("attr_spell_power_zero", []).append(
+                {"player": 1 - ctx["player"], "attr": self.attr, "source": ctx["source"], "side": ctx.get("side")})
+        return True
+
+
+@dataclass(frozen=True)
+class NegateOpponentAttacksUpTo(Effect):
+    """「相手の合計魔力 threshold 以下の攻撃は無効になる」(Ex-086):對手的攻擊在魔力勝負時合計魔力不超過
+    threshold 就無效,至 duration(engine._resolve_showdown 判斷;戰術與魔物效果的攻擊都算)。"""
+    threshold: int = 0
+    duration: str = DUR_TURN
+
+    def run(self, rt, ctx, path):
+        player = ctx["player"]
+        add_modifier(rt.game, rt.batch, kind="negate_attack_upto", source=ctx["source"], owner=player,
+                     duration=self.duration, target_player=1 - player, amount=self.threshold,
+                     data={"value": self.threshold})
+        return True
+
+
+@dataclass(frozen=True)
+class NamedSpellsCostZeroThisTurn(Effect):
+    """本回合自己名稱為 names(完全相符)的戰術「コストは0になる」:最終費用為 0(S-159;不是「本来のコスト」)。"""
+    names: tuple = ()
+
+    def run(self, rt, ctx, path):
+        player = ctx["player"]
+        add_modifier(rt.game, rt.batch, kind="spell_cost_zero_named", source=ctx["source"], owner=player,
+                     duration=DUR_TURN, target_player=player,
+                     data={"names": list(self.names)})
+        return True
+
+
+@dataclass(frozen=True)
+class DamageByAttackTotalTiers:
+    """「この術のダメージは、自分の攻撃の合計魔力が…のとき n になる」(S-174):tiers 為 ((下限, 傷害), ...) 由小到大,
+    取合計魔力達到的最後一段;印刷傷害為空,以此為傷害。簽名 fn(game, battle) -> int(SpellRider.damage_bonus)。"""
+    tiers: tuple = ()
+
+    def __call__(self, game, battle) -> int:
+        total = battle.data.get("attack_total", 0)
+        return next((damage for floor, damage in reversed(self.tiers) if total >= floor), 0)
+
+
+# ---------------------------------------------------------------- 第 5 賽季的 MJ12(season5-mj12)
+
+@dataclass(frozen=True)
+class BeginFieldAttack(Effect):
+    """場上卡的效果攻擊在宣告時處理完成後開始戰鬥(MJ-007 擲出正面;game-engine「場上卡的效果攻擊」)。"""
+
+    def run(self, rt, ctx, path):
+        from ..engine import begin_field_attack
+        begin_field_attack(rt.game, rt.batch, ctx["player"], ctx["field_uid"])
+        return True
+
+
+@dataclass(frozen=True)
+class FieldAttackFailed(Effect):
+    """場上卡的效果攻擊的條件不成立:不攻擊、不開始戰鬥(MJ-007 擲出反面)。費用與使用次數已在戰鬥開始時計入。"""
+
+    def run(self, rt, ctx, path):
+        from ..engine import field_attack_failed
+        field_attack_failed(rt.game, rt.batch, ctx["player"], ctx["source"])
+        return True
+
+
+@dataclass(frozen=True)
+class AttrSpellPowerBonus:
+    """常駐的戰術魔力加成:自己屬性為 attr 的戰術 +amount(MJ-008 / 010 / 011)。簽名 fn(game, player, spell_card) -> int。"""
+    attr: str = ""
+    amount: int = 0
+
+    def __call__(self, game, player, card) -> int:
+        return self.amount if card.attr_name == self.attr else 0
+
+
+@dataclass(frozen=True)
+class DiscardAllMj12(Effect):
+    """雙方場上(獨立卡區)的 MJ12 全部棄掉(MJ-009)。"""
+
+    def run(self, rt, ctx, path):
+        from ..cards import MJ12
+        from ..engine import discard_field_card
+        game = rt.game
+        for p in (ctx["player"], 1 - ctx["player"]):
+            for fc in [f for f in game.state.players[p].field_cards if game.db[f.card].type == MJ12]:
+                discard_field_card(game, rt.batch, p, fc, reason=ctx["source"])
+        return True
+
+
+@dataclass(frozen=True)
+class Mj12PagesInOwnBook:
+    """自己魔書中可放出的 MJ12(任意頁;Ex-060 作用中只有翻開的頁;同名在自己場上限 1 張)(MJ-012)。選項值為頁碼。
+    discarded:以費用棄掉的這張卡(「このカードを捨て札にする→」)視為已不在場上,使用條件依支付後的場面判斷(比照 P-036)。"""
+    discarded: str = ""
+
+    def options(self, game, ctx) -> list[dict]:
+        from ..cards import MJ12
+        from ..engine import own_book_pages
+        player = ctx["player"]
+        ps = game.state.players[player]
+        on_field = {game.db[f.card].name_ja for f in ps.field_cards if f.card != self.discarded}
+        return [page_option(player, p, ps.card_at(p)) for p in own_book_pages(game, player)
+                if game.db[ps.card_at(p)].type == MJ12 and game.db[ps.card_at(p)].name_ja not in on_field]
+
+    def validate(self, game, ctx, value) -> None:
+        from ..engine import IllegalCommand
+        if value not in {o["value"] for o in self.options(game, ctx)}:
+            raise IllegalCommand("choose.invalid", "須選擇魔書中可放出的 MJ12 卡")
+
+
+@dataclass(frozen=True)
+class DeployMj12FromBook(Effect):
+    """把自己魔書 page 綁定的 MJ12 放到獨立卡區(MJ-012)。"""
+    page: Ref = Ref("page")
+
+    def run(self, rt, ctx, path):
+        from ..state import FieldCard
+        game = rt.game
+        player = ctx["player"]
+        page = ctx[self.page.name]
+        ps = game.state.players[player]
+        number = ps.card_at(page)
+        ps.consumed_pages.add(page)
+        fc = FieldCard(uid=game.state.next_uid(), card=number)
+        ps.field_cards.append(fc)
+        game.emit(rt.batch, "card_played", player=player, card=number, zone="field", field_uid=fc.uid)
+        return True
+
+
+@dataclass(frozen=True)
+class ScheduleMj12Assault(Effect):
+    """[待命] 使用時起算的下一個對手回合的結束階段,自己場上有 count 張以上 MJ12 時對手魔書翻 leaves 張(P-054)。
+    自己的回合使用 → 下一回合;對手的回合使用 → 再下一個對手回合(game-engine「指定回合的結束階段待命」)。"""
+    count: int = 12
+    leaves: int = 12
+
+    def run(self, rt, ctx, path):
+        st = rt.game.state
+        player = ctx["player"]
+        turn = st.turn_no + (1 if st.turn_player == player else 2)
+        schedule_standby(rt.game, rt.batch, kind="end_phase_mj12_assault", source=ctx["source"], owner=player,
+                         data={"end_turn": turn, "expires": "end_turn", "count": self.count, "leaves": self.leaves})
+        return True
+
+
+# ================================================================ 第 5 賽季事件卡(season5-events)
+
+@dataclass(frozen=True)
+class OpponentMamodoWithoutPartner:
+    """可選的對手魔物中沒有裝搭檔的(E-055)。選項值為 slot UID。"""
+
+    def options(self, game, ctx) -> list[dict]:
+        opp = 1 - ctx["player"]
+        return [slot_option(opp, s) for s in selectable_opponent_slots(game, ctx["player"]) if s.partner is None]
+
+    def validate(self, game, ctx, value) -> None:
+        from ..engine import IllegalCommand
+        if value not in {o["value"] for o in self.options(game, ctx)}:
+            raise IllegalCommand("choose.invalid", "須選擇對手沒有搭檔的魔物")
+
+
+@dataclass(frozen=True)
+class OpponentStackedMamodo:
+    """可選的對手魔物中疊了 2 張以上卡的(E-057「2枚以上のカードが重なった魔物」;搭檔不算)。"""
+
+    def options(self, game, ctx) -> list[dict]:
+        opp = 1 - ctx["player"]
+        return [slot_option(opp, s) for s in selectable_opponent_slots(game, ctx["player"]) if len(s.stack) >= 2]
+
+    def validate(self, game, ctx, value) -> None:
+        from ..engine import IllegalCommand
+        if value not in {o["value"] for o in self.options(game, ctx)}:
+            raise IllegalCommand("choose.invalid", "須選擇對手疊了 2 張以上的魔物")
+
+
+@dataclass(frozen=True)
+class DiscardUpperCards(Effect):
+    """把 target 綁定的對手魔物最下面以外的卡由上而下逐張棄掉(E-057);搭檔與負傷等狀態留著。"""
+    target: Ref = Ref("choice")
+
+    def run(self, rt, ctx, path):
+        from ..engine import _detach_top
+        opp = 1 - ctx["player"]
+        slot = rt.game.state.slot_by_uid(opp, ctx[self.target.name])
+        while slot is not None and len(slot.stack) >= 2 and slot in rt.game.state.players[opp].slots:
+            _detach_top(rt.game, rt.batch, opp, slot, reason=ctx["source"])
+        return True
+
+
+@dataclass(frozen=True)
+class NoTailsYet:
+    """E-058「ウラが出るまで投げ続ける」:還沒擲出反面(TallyCoin 記在 ctx)。"""
+
+    def test(self, game, ctx) -> bool:
+        return not ctx.get("tails_seen")
+
+
+@dataclass(frozen=True)
+class TallyCoin(Effect):
+    """把這次擲幣(ctx["results"])累計到 ctx["heads_total"],擲出反面時記下 tails_seen(E-058)。"""
+
+    def run(self, rt, ctx, path):
+        results = ctx.get("results", [])
+        ctx["heads_total"] = ctx.get("heads_total", 0) + sum(results)
+        if not all(results):
+            ctx["tails_seen"] = True
+        return True
+
+
+@dataclass(frozen=True)
+class TalliedHeadsAtLeast:
+    count: int = 1
+
+    def test(self, game, ctx) -> bool:
+        return ctx.get("heads_total", 0) >= self.count
+
+
+@dataclass(frozen=True)
+class GainMpPerTalliedHeads(Effect):
+    """依累計的正面數為自己增加 MP(E-058:每正面 +2)。"""
+    per_head: int = 0
+
+    def run(self, rt, ctx, path):
+        from ..engine import gain_mp
+        gain_mp(rt.game, rt.batch, ctx["player"], ctx.get("heads_total", 0) * self.per_head, ctx["source"],
+                by=ctx["player"])
+        return True
+
+
+@dataclass(frozen=True)
+class GiveMpThenScheduleReturn(Effect):
+    """E-059:自己 MP 減 give、對手 MP 增加同數;兩者都實際發生時(「そうしたなら」,使用者確認)排定下一回合
+    結束階段的待命 end_phase_present(engine._resolve_end_phase_effect:對手 MP take 以上且能被減少時
+    對手 -take、自己 +take,否則翻對手魔書 leaves 張)。"""
+    give: int = 1
+    take: int = 3
+    leaves: int = 1
+
+    def run(self, rt, ctx, path):
+        from ..engine import gain_mp
+        game, player = rt.game, ctx["player"]
+        st = game.state
+        reduced = reduce_mp(game, rt.batch, player, self.give, ctx["source"])
+        before = st.players[1 - player].mp
+        gain_mp(game, rt.batch, 1 - player, reduced, ctx["source"], by=player)
+        if reduced == self.give and st.players[1 - player].mp - before == self.give:
+            schedule_standby(game, rt.batch, kind="end_phase_present", source=ctx["source"], owner=player,
+                             data={"end_turn": st.turn_no + 1, "expires": "end_turn", "take": self.take,
+                                   "leaves": self.leaves})
+        return True
+
+
+@dataclass(frozen=True)
+class AnyInjuredMamodo:
+    """雙方場上的負傷魔物(Ex-093);只用來判斷有沒有。"""
+
+    def options(self, game, ctx) -> list[dict]:
+        return [slot_option(p, s) for p in (0, 1) for s in game.state.players[p].slots if s.injured]
+
+
+@dataclass(frozen=True)
+class HealAllMamodoBothSides(Effect):
+    """雙方「負傷状態」的魔物全部回到健康(Ex-093)。"""
+
+    def run(self, rt, ctx, path):
+        for p in (ctx["player"], 1 - ctx["player"]):
+            for s in list(rt.game.state.players[p].slots):
+                if s.injured:
+                    heal_slot(rt.game, rt.batch, p, s, ctx["source"])
+        return True
+
+
+@dataclass(frozen=True)
+class MamodoDiscardedThisTurn:
+    """自己棄牌區中本回合進入、可放出的魔物卡(Ex-094)。同卡號有多張時,只有本回合進入的張數(從後面數)可選。
+    放出規則同 E-012:場上未滿、要疊放的卡需要對象、不與場上同名;M-085、Ex-053 照常。選項值為棄牌區索引。"""
+
+    @staticmethod
+    def _targets(game, player) -> list[dict]:
+        from ..cards import MAMODO
+        from ..engine import MAX_FIELD_MAMODO, discard_return_blocked, name_deploy_blocked, same_name_in_play
+        ps = game.state.players[player]
+        if discard_return_blocked(game, player) or len(ps.slots) >= MAX_FIELD_MAMODO:
+            return []
+        quota = {}
+        for n in ps.discarded_this_turn:
+            quota[n] = quota.get(n, 0) + 1
+        out = []
+        for i in range(len(ps.discard) - 1, -1, -1):
+            number = ps.discard[i]
+            if not quota.get(number):
+                continue
+            quota[number] -= 1
+            card = game.db[number]
+            if card.type != MAMODO or name_deploy_blocked(game, player, card):
+                continue
+            if number in reg.STACK_ON:
+                if stack_base(game, player, number) is None:
+                    continue
+            elif same_name_in_play(game, player, card):
+                continue
+            out.append(discard_option(player, i, number))
+        return sorted(out, key=lambda o: o["value"])
+
+    def options(self, game, ctx) -> list[dict]:
+        return self._targets(game, ctx["player"])
+
+    def validate(self, game, ctx, value) -> None:
+        from ..engine import IllegalCommand
+        if value not in {o["value"] for o in self.options(game, ctx)}:
+            raise IllegalCommand("choose.invalid", "須選擇本回合進入棄牌區、可放出的魔物卡")
+
+    def __call__(self, game, player, slot=None) -> bool:
+        return bool(self._targets(game, player))
+
+
+@dataclass(frozen=True)
+class OwnDiscardMamodoNamed:
+    """自己棄牌區中名稱為 name(完全相符)、可放出的魔物卡(M-092「自分の捨て札の『キャンチョメ』」)。
+    放出規則同 Ex-094:場上未滿、要疊放的卡需要對象、不與場上同名;M-085、Ex-053 照常。選項值為棄牌區索引。"""
+    name: str = ""
+
+    def options(self, game, ctx) -> list[dict]:
+        from ..cards import MAMODO
+        from ..engine import MAX_FIELD_MAMODO, discard_return_blocked, name_deploy_blocked, same_name_in_play
+        player = ctx["player"]
+        ps = game.state.players[player]
+        if discard_return_blocked(game, player) or len(ps.slots) >= MAX_FIELD_MAMODO:
+            return []
+        out = []
+        for i, number in enumerate(ps.discard):
+            card = game.db[number]
+            if card.type != MAMODO or card.name_ja != self.name or name_deploy_blocked(game, player, card):
+                continue
+            if number in reg.STACK_ON:
+                if stack_base(game, player, number) is None:
+                    continue
+            elif same_name_in_play(game, player, card):
+                continue
+            out.append(discard_option(player, i, number))
+        return out
+
+    def validate(self, game, ctx, value) -> None:
+        from ..engine import IllegalCommand
+        if value not in {o["value"] for o in self.options(game, ctx)}:
+            raise IllegalCommand("choose.invalid", "須選擇棄牌區中可放出的魔物卡")
+
+
+@dataclass(frozen=True)
+class ScheduleEndPhaseTree(Effect):
+    """[待命] 本回合的結束階段解決這張卡以 reg.end_phase_tree 登記的效果樹(M-092)。"""
+
+    def run(self, rt, ctx, path):
+        schedule_standby(rt.game, rt.batch, kind="end_phase_tree", source=ctx["source"], owner=ctx["player"],
+                         data={"effect_id": f"{ctx['source']}:end_phase_tree"})
+        return True
+
+
+@dataclass(frozen=True)
+class ContinueEndPhase(Effect):
+    """結束階段的效果樹結束:回到結束階段,解決下一個效果。由 tree.register_end_phase_tree 加在樹尾。"""
+
+    def run(self, rt, ctx, path):
+        from ..engine import _resolve_end_phase_effects
+        _resolve_end_phase_effects(rt.game, rt.batch)
+        return True
+
+
+@dataclass(frozen=True)
+class DeployMamodoFromDiscard(Effect):
+    """把自己棄牌區 index 綁定的魔物卡放到場上;要疊放的卡疊到對象上(Ex-094)。"""
+    index: Ref = Ref("card")
+
+    def run(self, rt, ctx, path):
+        from ..state import MamodoSlot, place_slot
+        game, player = rt.game, ctx["player"]
+        ps = game.state.players[player]
+        idx = ctx[self.index.name]
+        if not 0 <= idx < len(ps.discard):
+            return True
+        number = ps.discard.pop(idx)
+        if game.db[number].w_names:
+            from ..engine import place_w_mamodo
+            place_w_mamodo(game, rt.batch, player, number, from_discard=True)
+            return True
+        if number in reg.STACK_ON:
+            slot = stack_base(game, player, number)
+            slot.stack.append(number)
+            game.emit(rt.batch, "card_played", player=player, card=number, slot=slot.uid,
+                      zone="mamodo", stacked=True, from_discard=True)
+        else:
+            slot = MamodoSlot(uid=game.state.next_uid(), stack=[number])
+            place_slot(ps.slots, slot)
+            game.emit(rt.batch, "card_played", player=player, card=number, slot=slot.uid,
+                      zone="mamodo", from_discard=True)
+        run_on_play(game, rt.batch, player, slot, number)
+        return True
+
+
+def own_three_stone_tablets(game, player, slot=None) -> bool:
+    """自己場上有 3 體以上石版魔物(Ex-095);石版状態的不算(game-engine「石版状態與魔物數量」)。"""
+    return sum(1 for s in active_slots(game.state.players[player].slots) if game.db[s.top].stone_tablet) >= 3
+
+
+@dataclass(frozen=True)
+class OwnMpAmounts:
+    """0 到自己目前 MP 的數(Ex-098「好きなだけ」)。"""
+
+    def options(self, game, ctx) -> list[dict]:
+        return [{"value": n, "label": "mp_amount", "amount": n} for n in range(game.state.players[ctx["player"]].mp + 1)]
+
+    def validate(self, game, ctx, value) -> None:
+        from ..engine import IllegalCommand
+        if not isinstance(value, int) or isinstance(value, bool) or value not in {o["value"] for o in self.options(game, ctx)}:
+            raise IllegalCommand("choose.invalid", "須選擇 0 到自己 MP 的數")
+
+
+@dataclass(frozen=True)
+class ReduceOwnThenOpponentMp(Effect):
+    """自己 MP 減少 amount 綁定的數,對手 MP 減少實際減少的數(Ex-098);0 時沒有效果。"""
+    amount: Ref = Ref("amount")
+
+    def run(self, rt, ctx, path):
+        actual = reduce_mp(rt.game, rt.batch, ctx["player"], ctx[self.amount.name], ctx["source"])
+        if actual:
+            reduce_opponent_mp(rt.game, rt.batch, ctx["player"], actual, ctx["source"])
+        return True
+
+
+@dataclass(frozen=True)
+class GuardChosenPartnerThisGame(Effect):
+    """PR-014:target 綁定的自己魔物身上那張搭檔,這場遊戲中不會被對手的效果棄掉(partner_guard,
+    primitives.partner_discard_guarded 查詢;那張搭檔離場時由 discard_attached_partner 移除)。"""
+    target: Ref = Ref("slot")
+
+    def run(self, rt, ctx, path):
+        from ..state import DUR_GAME
+        slot = rt.game.state.slot_by_uid(ctx["player"], ctx[self.target.name])
+        if slot is None or not slot.partner:
+            return True
+        add_modifier(rt.game, rt.batch, kind="partner_guard", source=ctx["source"], owner=ctx["player"],
+                     duration=DUR_GAME, target_player=ctx["player"], target_slot=slot.uid,
+                     data={"card": slot.partner})
+        return True
+
+
+@dataclass(frozen=True)
+class SwappableOwnMamodo(ReturnableOwnMamodo):
+    """PR-016 可放回魔書的自己魔物:同 S-146(空頁數不少於疊放張數);場上只有 1 隻時,牠放回後魔書中
+    還要有可放出的其他魔物(不能自己讓場上變成 0 體,no-self-empty-field)。"""
+
+    def _ok(self, game, player, slot) -> bool:
+        if not super()._ok(game, player, slot):
+            return False
+        ps = game.state.players[player]
+        if len(ps.slots) > 1:
+            return True
+        idx = ps.slots.index(slot)
+        ps.slots.remove(slot)
+        try:
+            return bool(DeployableMamodoInOwnBook._targets(game, player))
+        finally:
+            ps.slots.insert(idx, slot)
+
+    def __call__(self, game, player, slot=None) -> bool:
+        return bool(self.options(game, {"player": player}))
+
+
+# ================================================================ 第 5 賽季魔物 C1(season5-mamodo-c1)
+
+@dataclass(frozen=True)
+class OwnAttackOngoing:
+    """目前的戰鬥是自己攻擊、且攻擊沒有被無效(M-096「このバトルの、自分の攻撃を無効にする」)。"""
+
+    def __call__(self, game, player, slot=None) -> bool:
+        b = game.state.battle
+        return b is not None and b.attacker == player and not b.attack_negated
+
+
+@dataclass(frozen=True)
+class RefundAttackCost(Effect):
+    """M-096「攻撃のコストとしてへらしていた自分のMPはもどってくる」:退回這場戰鬥攻擊時支付的 MP(含追加費用)。
+    比照 E-052 的退費:不是 MP 增加(不受 P-044 擋、不算效果使 MP 增加)。"""
+
+    def run(self, rt, ctx, path):
+        from ..engine import refund_mp
+        b = rt.game.state.battle
+        if b is None or b.attacker != ctx["player"] or not b.attack_negated:
+            return True
+        usage = b.data.get("attack_usage") or {}
+        mp = usage.get("mp", 0)
+        if mp:
+            usage["mp"] = 0
+            refund_mp(rt.game, rt.batch, ctx["player"], mp)
+        return True
+
+
+def own_mp_reduced_by_opponent(game, player, slot=None) -> bool:
+    """本回合自己的 MP 被對手的效果實際減少過(M-100「相手の効果で自分のMPがへらされていれば」)。"""
+    return game.state.players[player].mp_reduced_by_opponent > 0
+
+
+@dataclass(frozen=True)
+class OwnBookDamageAtLeast:
+    """本回合自己魔書實際受到的傷害合計 amount 以上(Ex-076)。"""
+    amount: int = 3
+
+    def __call__(self, game, player, slot=None) -> bool:
+        return game.state.players[player].book_damage_this_turn >= self.amount
+
+
+# ================================================================ 第 5 賽季魔物 C1 後半(season5-mamodo-c1b)
+
+def opponent_field_card_count(game, player) -> int:
+    """對手場上的卡的張數(M-087「相手の場のカード」):疊放的魔物整疊算 1 張(使用者 2026-11-29),搭檔與獨立卡區的卡各 1 張;
+    石版状態的魔物不數(規則書「魔物の数を数えるときは、石版状態の魔物の数は数えません」),牠的搭檔照數。"""
+    ps = game.state.players[1 - player]
+    return (sum((0 if s.petrified else 1) + (1 if s.partner else 0) for s in ps.slots)
+            + len(ps.field_cards))
+
+
+@dataclass(frozen=True)
+class OpponentFieldCardsAtLeast:
+    count: int = 6
+
+    def __call__(self, game, player, slot=None) -> bool:
+        return opponent_field_card_count(game, player) >= self.count
+
+
+@dataclass(frozen=True)
+class OpponentDiscardableFieldCards:
+    """M-087 可選來棄掉的對手場上的卡:可被選的魔物(石版状態的除外)、搭檔(受「相手の効果では捨て札にならない」
+    保護的除外)、獨立卡區的卡。選項值為 "{玩家}:{zone}:{uid}",附位置供前端在盤面點選。"""
+
+    def options(self, game, ctx) -> list[dict]:
+        player = ctx["player"]
+        opp = 1 - player
+        ps = game.state.players[opp]
+        selectable = {s.uid for s in selectable_opponent_slots(game, player, discard=True)}
+        out = []
+        for s in ps.slots:
+            if s.uid in selectable and not s.petrified:
+                out.append({"value": f"{opp}:mamodo:{s.uid}", "card": s.top, "zone": "slot", "player": opp,
+                            "slot": s.uid})
+            if s.partner and not partner_discard_guarded(game, opp, s):
+                out.append({"value": f"{opp}:partner:{s.uid}", "card": s.partner, "zone": "slot", "player": opp,
+                            "slot": s.uid})
+        for fc in ps.field_cards:
+            out.append({"value": f"{opp}:field:{fc.uid}", "card": fc.card, "zone": "field", "player": opp,
+                        "uid": fc.uid})
+        return out
+
+    def validate(self, game, ctx, value) -> None:
+        from ..engine import IllegalCommand
+        if value not in {o["value"] for o in self.options(game, ctx)}:
+            raise IllegalCommand("choose.invalid", "須選擇對手場上可棄掉的卡")
+
+
+@dataclass(frozen=True)
+class AddPowerToOpponentSide(Effect):
+    """對手全部魔物魔力 +amount(負值為減),之後放出的也算(power_all;《見はり》)。
+    與 AddPowerToAllOpponentMamodo(S-033,只給使用當時在場的魔物)不同。"""
+    amount: int = 0
+    duration: str = DUR_TURN
+
+    def run(self, rt, ctx, path):
+        add_modifier(rt.game, rt.batch, kind="power_all", source=ctx["source"], owner=ctx["player"],
+                     duration=self.duration, target_player=1 - ctx["player"], amount=self.amount)
+        return True
+
+
+@dataclass(frozen=True)
+class DamageOpponentMamodoWithPowerZero(Effect):
+    """《見はり》「相手の、魔力0の魔物すべてを選び、その魔物にダメージをあたえる」:使用當下魔力 0、可被選的對手魔物
+    各受 1 次傷害(可保護,多項時受方決定順序)。"""
+
+    def run(self, rt, ctx, path):
+        from ..engine import _start_damage, slot_power
+        game, player = rt.game, ctx["player"]
+        items = [{"kind": "slot", "player": 1 - player, "slot_uid": s.uid, "amount": 1}
+                 for s in selectable_opponent_slots(game, player) if slot_power(game, 1 - player, s) == 0]
+        if items:
+            _start_damage(game, rt.batch, items, {"cause": "effect", "source": ctx["source"], "source_player": player,
+                                                  "amount": 1})
+        return True

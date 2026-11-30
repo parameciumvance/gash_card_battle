@@ -43,11 +43,14 @@
 電撃フェスタ2004春の陣(Ex-000、049、050、099)、PR-012~013;第 3 賽季補收的 DX赤い魔本附錄
 Ex-100~101 也在 61(--untyped --range Ex-000:Ex-000 --range Ex-049:Ex-050 --range Ex-099:Ex-101
 --range PR-012:PR-013)。
+第 5 賽季:pages/37(LEVEL:5)、55(魔本拡張シート LEVEL:4,Ex-075~098)、1176(LIMITED EDITION Ⅱ),
+以及 61 的 PR-014~018(--untyped --range PR-014:PR-018)。
 """
 
 from __future__ import annotations
 
 import csv
+import html as htmllib
 import re
 import sys
 import time
@@ -64,7 +67,7 @@ UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.3
 FIELDNAMES = [
     "number", "type", "name_ja", "related_mamodo_ja", "related_partner_ja", "cost", "ad",
     "class", "attr_ja", "effect_icon_ja", "effect_ja", "power", "damage", "flavor_ja",
-    "sets_ja", "url", "raw_header_lines", "stone_tablet",
+    "sets_ja", "url", "raw_header_lines", "stone_tablet", "w_mamodo", "spell_no",
 ]
 
 CATEGORY_TO_TYPE = {
@@ -75,6 +78,9 @@ MJ12_HEADER_TOKEN = "ＭＪ１２"
 # 石版魔物(魔物圖示為石版樣式):規則上就是魔物,只有指定石版魔物的效果會區分。資料頭以「石版魔物」取代「魔物」,
 # 類型照舊是魔物,另記 stone_tablet = "1"
 STONE_TABLET_TOKEN = "石版魔物"
+# W魔物(LEVEL:5 起):名字是兩隻魔物以「＆」相連,搭檔行寫兩個搭檔。資料頭以「W魔物」取代「魔物」,
+# 類型照舊是魔物,另記 w_mamodo = "1";兩個名稱與搭檔由 build_cards_json 拆開
+W_MAMODO_TOKEN = "W魔物"
 CLASS_MAP = {"中級": "intermediate", "上級": "superior"}
 ELEMENT_TOKENS = {"水", "火", "雷", "氷", "木", "風", "重力", "土"}
 EFFECT_ICON_TOKENS = {"バトル", "非バトル", "ジャマー"}
@@ -90,7 +96,7 @@ REQUIRE_RELATED_PARTNER = {"mamodo"}
 # PR-012 黒騎士
 KNOWN_NO_PARTNER = {"PR-012"}
 
-# 已知官方頁面本身漏刊必填欄位的卡:{卡號: {欄位: 值}}。人工核對過缺漏(對照英文資料確認)
+# 已知 atwiki 卡頁本身漏刊必填欄位的卡(實體卡有、頁面沒寫):{卡號: {欄位: 值}}。人工核對過缺漏(對照英文資料確認)
 # 才登記於此,不是用來繞過解析錯誤,而是記錄「這張卡的 wiki 頁面漏刊」這個事實。
 KNOWN_DATA_GAPS: dict[str, dict] = {
     "S-021": {"power": "特殊"},  # 效果為「無視魔力」的特殊防禦術,頁面漏刊 power token
@@ -117,17 +123,53 @@ KNOWN_EXTRA_FLAVOR: dict[str, str] = {
     "E-024": "これは私の趣味ではない...断じてだ!!",
 }
 
+# 已確認的風味文錯誤(使用者校對,2026-11-15):卡號 → (頁面上的錯誤原文, 修正後的文字),套用在合併後的風味文;
+# 找不到原文時報錯。S-013:「足」應為「尾」;E-051:兩人的台詞分兩行(比照 P-052)
+KNOWN_FLAVOR_ERRORS: dict[str, tuple[str, str]] = {
+    "S-013": ("自らの足を", "自らの尾を"),
+    "E-051": ("くれるかい?もちろんだ", "くれるかい?\nもちろんだ"),
+}
+
+# 已確認的風味文斷行錯誤:卡號 → 印在第一行行尾、實際屬於第二行行首的版本標記;頁面不是登記的樣子時報錯。
+# E-024:「森の妖精･･････? (LEVEL:S)」換行「これは私の趣味ではない...」,(LEVEL:S) 是第二行(再錄版)的標記
+KNOWN_FLAVOR_MARK_ON_WRONG_LINE: dict[str, str] = {
+    "E-024": "(LEVEL:S)",
+}
+
 # 已確認的風味文位置錯誤:卡號 → 印在第一段最後(對應搭檔尾行之後)的風味文,移回 flavor_ja;
 # 第一段最後一行不是登記的文字時報錯。Ex-005:風味文接在「パートナー＝大海恵」之後
 KNOWN_MISPLACED_FLAVOR: dict[str, str] = {
     "Ex-005": "私もやさしい王様を目指してあげるわ。",
 }
 
+# 已確認的產品行被拆開:卡號 → (接在風味文行尾的產品名, 下一行的稀有度);合併回一個產品行。
+# 頁面不是登記的樣子時報錯。M-106:「…様だ!!　LEVEL:5」換行「シク自販機」
+KNOWN_SPLIT_PRODUCT: dict[str, tuple[str, str]] = {
+    "M-106": ("LEVEL:5", "シク自販機"),
+}
+
+# 已確認的產品頁清單卡名錯誤:卡號 → (清單上的錯誤原文, 卡頁上的卡名);清單已不是錯誤原文時報錯。
+# PR-015:特典卡頁的清單寫「ガッシュベル＆ブラゴ」,卡頁是「ガッシュ・ベル＆ブラゴ」
+KNOWN_LIST_NAME_ERRORS: dict[str, tuple[str, str]] = {
+    "PR-015": ("ガッシュベル＆ブラゴ", "ガッシュ・ベル＆ブラゴ"),
+}
+
+
+def fix_list_name(number: str, name: str) -> str:
+    """產品頁清單的卡名,套用 KNOWN_LIST_NAME_ERRORS。"""
+    if number not in KNOWN_LIST_NAME_ERRORS:
+        return name
+    wrong, fixed = KNOWN_LIST_NAME_ERRORS[number]
+    if name != wrong:
+        raise ValueError(f"{number}: 清單卡名不是登記的錯誤原文({name!r}),來源可能已修正,請確認後更新 KNOWN_LIST_NAME_ERRORS")
+    return fixed
+
+
 # 收錄產品行的產品名(全形空白前):與 build_cards_json.PRODUCTS 的日文名相同,另加 KNOWN_SET_ERRORS
 # 修正前的「TBB」。最後一段中,第一個產品行之前的行是風味文,之後都是收錄產品
 PRODUCT_NAMES = {
     "LEVEL:1", "LEVEL:2", "別売魔本", "LEVEL:3", "ガッシュ・ベルと仲間たち", "ゼオンと最凶魔物達",
-    "LTD1", "SPBOX", "拡張1", "拡張2", "LEVEL:4", "拡張3", "限定拡張", "プロモ", "LEVEL:S", "TBB1", "TBB2", "RE",
+    "LTD1", "SPBOX", "拡張1", "拡張2", "LEVEL:4", "拡張3", "限定拡張", "LEVEL:5", "LTD2", "拡張4", "プロモ", "LEVEL:S", "TBB1", "TBB2", "RE",
     "FILE:1", "TBB",
 }
 
@@ -137,7 +179,7 @@ KNOWN_SET_ERRORS: dict[str, tuple[str, str]] = {
     "P-018": ("TBB\u3000N", "TBB2\u3000N"),
 }
 
-POWER_X_RE = re.compile(r"^\d+[x×]$", re.I)  # 擲幣倍率型,如 S-040 的 "2000×"(乘號,非字母 x)
+POWER_X_RE = re.compile(r"^(\d+[x×]|×\d+)$", re.I)  # 擲幣倍率型,如 S-040 的 "2000×"(乘號,非字母 x);S-160 寫在前面「×3000」
 POWER_PLUS_RE = re.compile(r"^[＋+](\d+)$")  # 術的魔力加值,如 "＋4000"
 
 TAG_RE = re.compile(r"<[^>]+>")
@@ -154,7 +196,8 @@ def fetch(url_or_path: str) -> str:
 
 
 def strip_tags(html: str) -> str:
-    return TAG_RE.sub("", html).strip()
+    """去掉標籤並還原 HTML 實體(如 E-029 風味文的 &quot;)。"""
+    return htmllib.unescape(TAG_RE.sub("", html)).strip()
 
 
 # ---------------------------------------------------------------- 產品頁:収録カード 清單
@@ -221,6 +264,9 @@ def classify_token(tok: str, header: dict, number: str) -> None:
     if tok == STONE_TABLET_TOKEN:
         header["stone_tablet"] = "1"
         return
+    if tok == W_MAMODO_TOKEN:
+        header["w_mamodo"] = "1"
+        return
     if tok in CLASS_MAP:
         header["class"] = CLASS_MAP[tok]
         return
@@ -265,7 +311,7 @@ def parse_header(main_lines: list[str], type_: str, number: str) -> tuple[dict, 
         raise ValueError(f"{number}: 沒有資料列")
     required = REQUIRED_FIELDS.get(type_, set())
     header = {"class": "none", "cost": None, "power": None, "damage": None,
-              "attr_ja": None, "ad_hits": set(), "effect_icons": [], "stone_tablet": ""}
+              "attr_ja": None, "ad_hits": set(), "effect_icons": [], "stone_tablet": "", "w_mamodo": ""}
 
     def missing_fields() -> set[str]:
         m = set()
@@ -343,7 +389,7 @@ def card_page_category(html: str, number: str) -> str:
     lines = [strip_tags(x) for x in BR_RE.split(divs[0])] if divs else []
     lines = [x for x in lines if x]
     token = lines[1].split("\u3000")[0] if len(lines) > 1 else ""
-    if token == STONE_TABLET_TOKEN:
+    if token in (STONE_TABLET_TOKEN, W_MAMODO_TOKEN):
         return "魔物"
     if token == MJ12_HEADER_TOKEN:
         return "MJ12"
@@ -382,7 +428,7 @@ def parse_card_page(html: str, category_ja: str, number: str) -> dict:
         lines += [x for x in BR_RE.split(extra)
                   if strip_tags(x) and strip_tags(x) != FRAME_NOTE]
     header, consumed = parse_header(lines, type_, number)
-    result: dict = {"related_mamodo_ja": "", "related_partner_ja": "", "effect_ja": "",
+    result: dict = {"related_mamodo_ja": "", "related_partner_ja": "", "effect_ja": "", "spell_no": "",
                      "raw_header_lines": "|".join(strip_tags(x) for x in lines[:consumed]),
                      **header}
 
@@ -393,6 +439,7 @@ def parse_card_page(html: str, category_ja: str, number: str) -> dict:
         cmd = COMMAND_SPELL_TAIL_RE.search(last) if not m else None
         if m:
             result["related_mamodo_ja"] = m.group(1)
+            result["spell_no"] = "X" if m.group(2) in ("X", "Ｘ") else m.group(2)   # 「第Xの術」:編號未公開(S-100)
             remainder = last[:m.start()]  # 保留最後一個句號之前的敘述文字(可能與尾巴同一行)
             body_lines = body_lines[:-1] + ([remainder] if remainder else [])
         elif cmd:
@@ -433,13 +480,30 @@ def parse_card_page(html: str, category_ja: str, number: str) -> dict:
         result["effect_ja"] = result["effect_ja"].replace(wrong, fixed)
 
     flavor_lines = misplaced + last_lines
+    if number in KNOWN_SPLIT_PRODUCT:
+        product, rarity = KNOWN_SPLIT_PRODUCT[number]
+        tail = "\u3000" + product
+        if len(flavor_lines) < 2 or not flavor_lines[0].endswith(tail) or flavor_lines[1] != rarity:
+            raise ValueError(f"{number}: 產品行不是登記的拆開樣子,來源可能已修正,請確認後更新 KNOWN_SPLIT_PRODUCT")
+        flavor_lines = [flavor_lines[0][:-len(tail)], f"{product}\u3000{rarity}", *flavor_lines[2:]]
     # 第一個產品行之前都是風味文(可能沒有,也可能有多行,如拡張シート的「(スナック)」「(TBB)」兩版)
     flavor_count = next((i for i, x in enumerate(flavor_lines) if _is_product_line(x)), len(flavor_lines))
     if number in KNOWN_EXTRA_FLAVOR:
         if flavor_lines[1:2] != [KNOWN_EXTRA_FLAVOR[number]]:
             raise ValueError(f"{number}: 第二行不是登記的風味文,來源可能已修正,請確認後更新 KNOWN_EXTRA_FLAVOR")
         flavor_count = 2
+    if number in KNOWN_FLAVOR_MARK_ON_WRONG_LINE:
+        mark = KNOWN_FLAVOR_MARK_ON_WRONG_LINE[number]
+        if flavor_count < 2 or not flavor_lines[0].endswith(mark):
+            raise ValueError(f"{number}: 第一行風味文的行尾不是登記的版本標記,來源可能已修正,"
+                             "請確認後更新 KNOWN_FLAVOR_MARK_ON_WRONG_LINE")
+        flavor_lines = [flavor_lines[0][:-len(mark)].rstrip(), mark + flavor_lines[1], *flavor_lines[2:]]
     result["flavor_ja"] = "\n".join(flavor_lines[:flavor_count])
+    if number in KNOWN_FLAVOR_ERRORS:
+        wrong, fixed = KNOWN_FLAVOR_ERRORS[number]
+        if wrong not in result["flavor_ja"]:
+            raise ValueError(f"{number}: 找不到登記的風味文錯誤原文,來源可能已修正,請確認後更新 KNOWN_FLAVOR_ERRORS")
+        result["flavor_ja"] = result["flavor_ja"].replace(wrong, fixed)
     sets = flavor_lines[flavor_count:]
     if number in KNOWN_SET_ERRORS:
         wrong, fixed = KNOWN_SET_ERRORS[number]
@@ -492,7 +556,7 @@ def main() -> None:
         listed = parse_card_list(html, src) if untyped else parse_product_page(html, src)
         for number, url, name, category in listed:
             if in_ranges(number, ranges):
-                entries[number] = (url, name, category)
+                entries[number] = (url, fix_list_name(number, name), category)
     print(f"從 {len(sources)} 個產品頁取得 {len(entries)} 張卡(去重後)")
 
     def flush() -> None:

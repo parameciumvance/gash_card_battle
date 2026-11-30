@@ -169,6 +169,48 @@ def test_nested_sequence_resumes_inner_then_outer():
     assert LOG == ["A", "B", "C", "D", "E"]
 
 
+@dataclass(frozen=True)
+class Count(tree.Effect):
+    """測試用:ctx["n"] 加 1 並記錄。"""
+
+    def run(self, rt, ctx, path):
+        ctx["n"] = ctx.get("n", 0) + 1
+        LOG.append(f"n{ctx['n']}")
+        return True
+
+
+@dataclass(frozen=True)
+class Below:
+    limit: int = 2
+
+    def test(self, game, ctx):
+        return ctx.get("n", 0) < self.limit
+
+
+def test_repeat_while_resumes_loop_after_suspension():
+    # RepeatWhile 的 body 停下後恢復:_ascend 回到迴圈再判斷條件,結束後外層的兄弟節點只執行一次
+    g, a, b = two_slot_game()
+    root = Sequence(steps=(
+        Record("A"),
+        tree.RepeatWhile(cond=Below(), body=Choose(target=OwnMamodo(), bind="s", prompt="t_pick", then=Count())),
+        Record("E"),
+    ))
+    run(g, root)
+    assert LOG == ["A"]
+    roundtrip_pending(g, CHOICE_KEY)
+    submit(g, {"type": "choose", "player": 0, "value": a.uid})
+    assert LOG == ["A", "n1"] and g.state.pending is not None
+    roundtrip_pending(g, CHOICE_KEY)
+    submit(g, {"type": "choose", "player": 0, "value": b.uid})
+    assert LOG == ["A", "n1", "n2", "E"] and g.state.pending is None
+
+
+def test_repeat_while_sync_body():
+    g = game()
+    run(g, Sequence(steps=(tree.RepeatWhile(cond=Below(3), body=Count()), Record("E"))))
+    assert LOG == ["n1", "n2", "n3", "E"]
+
+
 # ================================================================ Coin
 
 def coin_root():
@@ -644,16 +686,16 @@ def test_mark_injured_mamodo_discarded_sets_flag_without_event():
     assert g.state.battle.data["injure_to_discard"] is True
 
 
-def test_add_power_to_all_opponent_mamodo_one_modifier_per_slot():
+def test_add_power_to_all_opponent_mamodo_is_one_side_modifier():
+    # S-033「相手の魔物すべて」:對手玩家層級一筆持續效果,記下「選ぶ」(計算時排除選不到的魔物)
     from gash.engine.state import DUR_UNTIL_END_NEXT_TURN
     g = game()
-    extra = give(g, 1, "M-002")
+    give(g, 1, "M-002")
     batch = run(g, tree.AddPowerToAllOpponentMamodo(amount=-2000, duration=DUR_UNTIL_END_NEXT_TURN))
-    assert [e["type"] for e in batch] == ["modifier_added", "modifier_added"]
-    mods = g.state.modifiers
-    assert sorted(m.target_slot for m in mods) == sorted([slot0(g, 1).uid, extra.uid])
-    assert all((m.kind, m.owner, m.target_player, m.amount, m.source)
-               == ("power", 0, 1, -2000, "T-000") for m in mods)
+    assert [e["type"] for e in batch] == ["modifier_added"]
+    (m,) = g.state.modifiers
+    assert (m.kind, m.owner, m.target_player, m.target_slot, m.amount, m.source, m.data.get("selects")) \
+        == ("power_all", 0, 1, None, -2000, "T-000", True)
 
 
 def test_opponent_partnered_mamodo_options_and_validate():

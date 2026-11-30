@@ -200,6 +200,7 @@ def test_use_id_separate_for_bullets():
     g = _setup()
     st = g.state
     a = st.players[0].slots[0]
+    add_slot(g, 0, "M-005")                                                 # Ex-021 不能選唯一的魔物
     _apply_event(g, "Ex-021", 0, a.uid)
     power = next(m for m in st.modifiers if m.source == "Ex-021")
     discard = next(sb for sb in st.standby if sb.source == "Ex-021")
@@ -278,6 +279,7 @@ def test_ex070_keeps_reductions_set_values_and_other_effects():
     st = g.state
     a, b = st.players[0].slots[0], st.players[1].slots[0]
     c = add_slot(g, 1, "M-017")
+    add_slot(g, 0, "M-005")                                                 # Ex-021 不能選唯一的魔物
     b.stack = ["Ex-002"]
     _apply_ability(g, "Ex-002", 1, b, a.uid)                                # 相手の魔物の魔力を-2000
     _apply_ability(g, "P-011", 0, None, c.uid)                              # 魔力を0にする
