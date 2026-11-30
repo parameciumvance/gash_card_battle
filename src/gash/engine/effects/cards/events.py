@@ -637,6 +637,10 @@ reg.event("Ex-095", when=All(own_three_stone_tablets, opponent_has_mamodo), effe
     then=SetPowerZeroThisTurn(),
 ))
 
+# Ex-096:干擾圖示的事件卡;對手的行動使自己場上的卡因傷害以外的原因被棄掉後,從可使用的頁提供(費用 0、計入事件卡張數)。
+# 1 張時整個行動無效;2 張以上時選 1 張留下、其餘棄掉(engine「事件卡的干擾」;使用者 2026-11-29)
+reg.jammer("Ex-096", on="field_discard", per_turn=None)
+
 reg.event("Ex-097", when=HasOptions(OpponentStoneTabletMamodo()), effect=Choose(
     OpponentStoneTabletMamodo(), bind="choice", prompt="pick_opponent_mamodo",
     then=PetrifyChosenOpponentMamodo(),

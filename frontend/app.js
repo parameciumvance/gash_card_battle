@@ -2678,8 +2678,9 @@ function pageButtons(p, entry) {
           : send({ type: "play_card", player: p, page: entry.page })),
       });
     } else if (def.type === "event") {
-      // 有戰鬥圖示的事件卡(E-053)只能在戰鬥中的「効果の使用」使用
-      buttons.push(eventButton(p, entry, def, def.effect_icon === "battle" ? t("ui.why.battle_only") : null));
+      // 有戰鬥圖示的事件卡(E-053)只能在戰鬥中的「効果の使用」使用;干擾圖示的(Ex-096)只能在對手的行動後回應
+      buttons.push(eventButton(p, entry, def, def.effect_icon === "battle" ? t("ui.why.battle_only")
+        : def.effect_icon === "jammer" ? t("ui.why.jammer_only") : null));
     }
     // 非戰鬥戰術:非戰鬥中輪到自己,或確認進入戰鬥時非回合玩家插入的 1 個行動(由 canActNow 判斷)
     if (def.type === "spell" && def.effect_icon === "nonbattle") {
@@ -3377,8 +3378,8 @@ function choiceLabel(opt, results) {
     case "stop": return t("choice.stop");
     case "skip": return t("choice.skip");
     case "jammer_use": {   // 多張ジャマー可用時同時列出(named):前面加上ジャマー的卡名
-      const text = t(opt.redo ? "choice.jammer_use.redo" : opt.coin ? "choice.jammer_use.coin"
-        : opt.discard ? "choice.jammer_use.discard" : "choice.jammer_use",
+      const text = t(opt.event ? "choice.jammer_use.event" : opt.redo ? "choice.jammer_use.redo"
+        : opt.coin ? "choice.jammer_use.coin" : opt.discard ? "choice.jammer_use.discard" : "choice.jammer_use",
       { card: cname(opt.card), cost: opt.cost, redo: opt.redo });
       return opt.named ? t("choice.jammer_use.named", { jammer: cname(opt.jammer), text }) : text;
     }
