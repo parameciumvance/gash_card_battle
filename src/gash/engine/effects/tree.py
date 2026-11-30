@@ -29,7 +29,7 @@ from .primitives import (
     mp_counter_after_reduction, mp_zero_bonus, reduce_opponent_mp, return_to_book, run_on_play, selectable_opponent_slots,
     selectable_own_slots,
     card_name_key,
-    schedule_standby, slot_option, stack_base, take_from_book,
+    schedule_standby, slot_option, stack_base, stack_card, take_from_book,
     turn_pages,
 )
 
@@ -2271,15 +2271,11 @@ class DeployMamodoFromBook(Effect):
             place_w_mamodo(game, rt.batch, player, number)
             return True
         if number in reg.STACK_ON:
-            slot = stack_base(game, player, number)
-            slot.stack.append(number)   # 疊放繼承前身的負傷狀態
-            game.emit(rt.batch, "card_played", player=player, card=number, slot=slot.uid,
-                      zone="mamodo", stacked=True)
-        else:
-            slot = MamodoSlot(uid=game.state.next_uid(), stack=[number])
-            place_slot(ps.slots, slot)
-            game.emit(rt.batch, "card_played", player=player, card=number, slot=slot.uid,
-                      zone="mamodo")
+            stack_card(game, rt.batch, player, stack_base(game, player, number), number)
+            return True
+        slot = MamodoSlot(uid=game.state.next_uid(), stack=[number])
+        place_slot(ps.slots, slot)
+        game.emit(rt.batch, "card_played", player=player, card=number, slot=slot.uid, zone="mamodo")
         run_on_play(game, rt.batch, player, slot, number)
         return True
 
@@ -2311,10 +2307,7 @@ class StackFromBookOnto(Effect):
         if slot is None:
             return True
         number = take_from_book(game, rt.batch, player, page)
-        slot.stack.append(number)   # 疊放繼承前身的負傷狀態
-        game.emit(rt.batch, "card_played", player=player, card=number, slot=slot.uid,
-                  zone="mamodo", stacked=True, from_book=True)
-        run_on_play(game, rt.batch, player, slot, number)   # 「このカードが場に出たとき」(M-102)
+        stack_card(game, rt.batch, player, slot, number, from_book=True)
         return True
 
 
@@ -5617,15 +5610,12 @@ class DeployMamodoFromDiscard(Effect):
             place_w_mamodo(game, rt.batch, player, number, from_discard=True)
             return True
         if number in reg.STACK_ON:
-            slot = stack_base(game, player, number)
-            slot.stack.append(number)
-            game.emit(rt.batch, "card_played", player=player, card=number, slot=slot.uid,
-                      zone="mamodo", stacked=True, from_discard=True)
-        else:
-            slot = MamodoSlot(uid=game.state.next_uid(), stack=[number])
-            place_slot(ps.slots, slot)
-            game.emit(rt.batch, "card_played", player=player, card=number, slot=slot.uid,
-                      zone="mamodo", from_discard=True)
+            stack_card(game, rt.batch, player, stack_base(game, player, number), number, from_discard=True)
+            return True
+        slot = MamodoSlot(uid=game.state.next_uid(), stack=[number])
+        place_slot(ps.slots, slot)
+        game.emit(rt.batch, "card_played", player=player, card=number, slot=slot.uid,
+                  zone="mamodo", from_discard=True)
         run_on_play(game, rt.batch, player, slot, number)
         return True
 

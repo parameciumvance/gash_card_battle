@@ -230,3 +230,66 @@ def test_npc_selfplay_places_w_mamodo():
         assert [e["seq"] for e in g.events] == list(range(len(g.events)))
         placed += sum(1 for e in g.events if e["type"] == "card_played" and e.get("w_base") is not None)
     assert placed > 0
+
+
+# ---------------------------------------------------------------- 疊放在 W 魔物上(FAQ「W魔物カード」Q4)
+# 「ウマゴン」として扱いますので、ついていた「高嶺清麿」は捨て札にします(fix-w-mamodo-stack-anim)
+
+def _on_w(b0, partner, base="M-104"):
+    g = setup(b0=b0)
+    slot = g.state.players[0].slots[0]
+    slot.stack[:] = [base]
+    slot.partner = partner
+    return g, slot
+
+
+def _partner_discards(g):
+    return [e["card"] for e in g.events if e["type"] == "card_discarded" and e.get("zone") == "partner"]
+
+
+@pytest.mark.parametrize("form", ["M-046", "Ex-077"])
+def test_spell_stack_on_w_discards_unmatched_partner(form):
+    g, slot = _on_w(("M-001", "S-086", form), "P-001")                   # 高嶺清麿
+    submit(g, {"type": "use_book_card", "player": 0, "page": 2})
+    assert slot.stack == ["M-104", form]
+    assert slot.partner is None and "P-001" in g.state.players[0].discard
+    assert _partner_discards(g) == ["P-001"]
+
+
+def test_spell_stack_on_w_keeps_matching_partner():
+    g, slot = _on_w(("M-001", "S-086", "M-046"), "Ex-083")               # カフカ・サンビーム
+    submit(g, {"type": "use_book_card", "player": 0, "page": 2})
+    assert slot.stack == ["M-104", "M-046"] and slot.partner == "Ex-083" and _partner_discards(g) == []
+
+
+@pytest.mark.parametrize("partner,kept", [("Ex-083", False), ("P-001", True)])
+def test_play_stack_on_w(partner, kept):
+    g, slot = _on_w(("M-001", "M-047"), partner)                         # 疊上後只算ガッシュ・ベル
+    play(g)
+    assert slot.stack == ["M-104", "M-047"]
+    assert (slot.partner == partner) is kept and _partner_discards(g) == ([] if kept else [partner])
+
+
+def test_book_effect_stack_on_w_discards_unmatched_partner():
+    g, slot = _on_w(("M-001", "E-012", "S-029", "S-029", "M-047"), "Ex-083")
+    submit(g, {"type": "use_book_card", "player": 0, "page": 2})
+    if g.state.pending is not None:
+        choose(g, 5)
+    assert slot.stack == ["M-104", "M-047"] and slot.partner is None and _partner_discards(g) == ["Ex-083"]
+
+
+def test_discard_effect_stack_on_w_discards_unmatched_partner():
+    from gash.engine.engine import to_discard
+    g, slot = _on_w(("M-001", "Ex-094"), "Ex-083")
+    to_discard(g.state.players[0], "M-047")
+    submit(g, {"type": "use_book_card", "player": 0, "page": 2})
+    if g.state.pending is not None:
+        choose(g, next(o["value"] for o in g.state.pending.options if o["value"] is not None))
+    assert slot.stack == ["M-104", "M-047"] and slot.partner is None and _partner_discards(g) == ["Ex-083"]
+
+
+def test_stack_on_normal_mamodo_keeps_partner():
+    # 疊在非 W 魔物上不判斷搭檔(以效果裝上的不對應搭檔也留著)
+    g, slot = _on_w(("M-001", "M-047"), "Ex-083", base="M-001")
+    play(g)
+    assert slot.stack == ["M-001", "M-047"] and slot.partner == "Ex-083" and _partner_discards(g) == []

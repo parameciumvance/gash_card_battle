@@ -14,6 +14,7 @@
       {"kind": "new", "text": "New W MAMODO cards: play one in place of your matching MAMODO, which is discarded. One card counts as two MAMODO and can use the spells of both"},
       {"kind": "new", "text": "New Stone Tablet state: a MAMODO in this state is not counted when effects count MAMODO. In your own END PHASE you can pay 2 MP to make it Healthy, discard it, or leave it"},
       {"kind": "new", "text": "Card details now follow the printed cards, showing identity (spell number, matching Partner or MAMODO, etc.) and flavor text"},
+      {"kind": "new", "text": "Deck builder and cheat panel card pool: the Tags filter now has W MAMODO and the A, D and AD icons"},
       {"kind": "change", "text": "P-048 is now checked when a card is used or played: while it applies, you cannot use Ex-021, play M-047, or use E-042 with 2 or more MAMODO of your own. Discards already scheduled still happen"},
       {"kind": "change", "text": "Transformed MAMODO can be stacked on other forms of the same MAMODO (unless the card names are identical). MAMODO whose names differ only inside ( ) count as having the same name"},
       {"kind": "change", "text": "P-041 now takes effect as soon as the opponent turns their Spell Book back, instead of after the whole effect ends"},
@@ -24,7 +25,8 @@
       {"kind": "fix", "text": "Fixed S-033's -2000 power not applying to MAMODO played later"},
       {"kind": "fix", "text": "Fixed S-115's damage order: the Spell Book first, then the MAMODO"},
       {"kind": "fix", "text": "Fixed Ex-054 not blocking the activated effects of MJ12 cards"},
-      {"kind": "fix", "text": "Fixed spell names in active effects not being shown in the selected language"}
+      {"kind": "fix", "text": "Fixed spell names in active effects not being shown in the selected language"},
+      {"kind": "fix", "text": "Fixed cards appearing in play before their fly-in animation finished"}
     ]
   },
   {

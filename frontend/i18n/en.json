@@ -981,6 +981,7 @@
   "choice.damage_opponent_stone_tablet": "Damage 1 of your opponent's Stone Tablet MAMODO",
   "choice.damage_opponent_non_stone_tablet": "Damage 1 of your opponent's MAMODO that is not a Stone Tablet MAMODO",
   "card.tag.stone_tablet": "STONE",
+  "card.tag.w_mamodo": "W MAMODO",
   "card.identity.spell": "{mamodo}'s {n} Spell",
   "card.identity.command": "Command",
   "card.identity.mamodo": "Partner: {names}",
