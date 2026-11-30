@@ -28,19 +28,19 @@ def test_create_with_season():
     assert r["room"]["season"] == 1
 
 
-def test_default_season_is_4():
-    # v1.4 開放第 4 賽季(season4-open),未指定時為最新的第 4 賽季
+def test_default_season_is_5():
+    # v1.5 開放第 5 賽季(season5-open),未指定時為最新的第 5 賽季
     r = create(mode="online").json()
-    assert r["room"]["season"] == 4
+    assert r["room"]["season"] == 5
 
 
-def test_season_4_selectable():
-    assert create(mode="online", season=4).json()["room"]["season"] == 4
+def test_season_5_selectable():
+    assert create(mode="online", season=5).json()["room"]["season"] == 5
 
 
 def test_unknown_season_rejected():
     before = set(store.rooms)
-    resp = create(mode="online", season=5)
+    resp = create(mode="online", season=6)
     assert resp.status_code == 422
     assert resp.json()["detail"]["code"] == "room.bad_season"
     assert set(store.rooms) == before
