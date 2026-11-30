@@ -421,5 +421,9 @@ Python 的呼叫堆疊不能存進 state,所以誘發效果要決策時,不在�
   - `place_w_mamodo`:先取下對應的搭檔,以 `_discard_slot(..., whole=True)` 整疊棄掉底(規則處理;`ON_DISCARD` 照常,M-092 會誘發),W 魔物放到新的槽(新 UID,沿用底的欄位與位置),再裝回搭檔。不對應的搭檔隨底入墓。`card_played` 事件帶 `w_base`。
   - 從翻開的頁(`_play_card`)、E-012 等從魔書(`DeployableMamodoInOwnBook` / `DeployMamodoFromBook`)、Ex-094 等從棄牌區(`DeployMamodoFromDiscard`)放出都走這裡;選項規格中 W 魔物要有底,場上已滿也列出。
 - **不繼承**:新的槽沒有負傷、石版状態;綁在底的 UID 上的持續效果與限制自然不適用。
+- **疊放在 W 魔物上**(fix-w-mamodo-stack-anim):4 條疊放路徑(`_play_card`、`StackFromBookOnto`、`DeployMamodoFromBook`、`DeployMamodoFromDiscard`)共用 `primitives.stack_card`。疊上卡、發出 `card_played` 後,原本的最上層是 W 魔物而搭檔不對應新的 `families` 時,以 `discard_attached_partner(reason="w_stack")` 棄掉,再執行 `run_on_play`。
+  - 只在原本的最上層是 W 魔物時判斷;其他疊放名稱不變,以效果裝上的不對應搭檔不受影響。
+  - 依據:atwiki pages/132「W魔物カード」Q4,使用者 2026-11-30 決定修正(`Confirmed`)。這是規則處理,不檢查「不會被棄掉」的效果,同放出 W 魔物時棄掉不對應的搭檔(`Inferred`)。
+  - 疊放後放出 W 魔物另一個名稱的魔物、之後又移除最上層時,沒有規則依據,不處理。
 - **以哪一方行動**:`primitives.acting_names(game, battle, slot)`。W 魔物以戰術攻防時只有那張戰術所屬的一方,魔物效果的攻防兩方都算。`AttackStart.spell_of` / `by` 本來就看戰術的所屬;以攻防魔物本身判斷的 `OwnAttackBy`(P-003 / P-004)、`TotalPowerWhenBattlingWith`(Ex-036)改用它。
 
