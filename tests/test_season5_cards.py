@@ -2,12 +2,7 @@
 
 import json
 
-import pytest
-from fastapi.testclient import TestClient
-
-from gash.api.app import app
 from gash.engine.cards import DATA_DIR, card_db, pending_cards
-from gash.engine.deck import load_deck
 
 RANGES = {"M": (86, 107), "S": (147, 179), "P": (51, 56), "E": (55, 60), "Ex": (75, 98), "MJ": (7, 12), "PR": (14, 18)}
 NEW = [f"{p}-{i:03d}" for p, (lo, hi) in RANGES.items() for i in range(lo, hi + 1)]
@@ -28,7 +23,8 @@ IMPLEMENTED: set[str] = {"S-179", "Ex-097", "E-060",                 # stone-tab
                         "M-088", "M-091", "M-095", "M-107", "Ex-082", "PR-017", "S-157",   # season5-mamodo-c2a
                         "M-089", "M-092", "S-153",                   # season5-mamodo-c2b
                         "M-103", "M-104", "M-105", "PR-015",        # season5-w-mamodo-cards
-                        "Ex-077"}                                    # ex077-umagon-jammer
+                        "Ex-077",                                    # ex077-umagon-jammer
+                        "Ex-096"}                                    # ex096-field-discard-jammer
 
 
 def _raw():
@@ -49,12 +45,8 @@ def test_new_cards_pending():
     assert not IMPLEMENTED & pending_cards()
 
 
-@pytest.mark.parametrize("number", ["Ex-096"])
-def test_room_with_new_card_rejected(number):
-    pages = list(load_deck(DATA_DIR / "decks/level1.json", card_db()).pages)
-    pages[20] = number
-    res = TestClient(app).post("/api/rooms", json={"mode": "online", "deck": {"pages": pages}})
-    assert res.status_code == 422 and res.json()["detail"]["code"] == "deck.card_pending"
+def test_all_new_cards_open():
+    assert not set(NEW) & pending_cards()                     # 第 5 賽季全部開放(ex096-field-discard-jammer)
 
 
 def test_products():

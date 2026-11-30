@@ -967,17 +967,19 @@ def to_discard(ps: PlayerState, number: str) -> None:
     ps.discarded_this_turn.append(number)
 
 
-def discard_field_card(game: Game, batch: list[dict], player: int, fc: FieldCard, reason: str) -> str:
+def discard_field_card(game: Game, batch: list[dict], player: int, fc: FieldCard, reason: str,
+                       source: str | None = None) -> str:
     """把 player 獨立卡區的 fc 棄掉(MJ12 的「このカードを捨て札にする」、Ex-074)。"""
     ps = game.state.players[player]
     ps.field_cards = [f for f in ps.field_cards if f.uid != fc.uid]
     to_discard(ps, fc.card)
-    game.emit(batch, "card_discarded", player=player, card=fc.card, zone="field", reason=reason, field_uid=fc.uid)
+    game.emit(batch, "card_discarded", player=player, card=fc.card, zone="field", reason=reason, field_uid=fc.uid,
+              **({"source": source} if source else {}))
     return fc.card
 
 
 def discard_attached_partner(game: Game, batch: list[dict] | None, player: int, slot: MamodoSlot,
-                             reason: str) -> str:
+                             reason: str, source: str | None = None) -> str:
     """把 player 的 slot 所裝的搭檔棄掉,進持有者的捨て札(M-058 借來的搭檔進對手的,
     game-engine「場上卡片的持有者」)。batch 為 None 時不發事件(還原時補回,事件已在當時發出)。"""
     number = slot.partner
@@ -988,7 +990,7 @@ def discard_attached_partner(game: Game, batch: list[dict] | None, player: int, 
     to_discard(game.state.players[owner], number)
     if batch is not None:
         game.emit(batch, "card_discarded", player=player, card=number, zone="partner", reason=reason,
-                  slot=slot.uid, owner=owner)
+                  slot=slot.uid, owner=owner, **({"source": source} if source else {}))
     return number
 
 
@@ -1610,6 +1612,41 @@ def _battle_icon_event(game: Game, player: int, page) -> bool:
     return card.type == EVENT and card.effect_icon == "battle"
 
 
+def event_use_block(game: Game, player: int, number: str, any_page: Standby | None = None) -> tuple[str, str] | None:
+    """player 使用事件卡 number 的條件(一般使用與事件卡的干擾 Ex-096 共用):不能使用時回傳 (錯誤碼, 訊息)。
+    any_page 為允許從其他頁使用的待命(P-037 / Ex-037),費用依它的增減。"""
+    st = game.state
+    card = game.db[number]
+    if card.effect_icon == "battle" and (st.battle is None or st.battle.step != STEP_EFFECTS):
+        return "event.timing", "有戰鬥圖示的事件卡只能在戰鬥中的「効果の使用」使用"
+    if st.players[player].events_used_this_turn >= event_limit(game, player):
+        return "event.limit", "本回合已達事件卡的使用上限"
+    if card.ad == "A" and player != st.turn_player:
+        return "event.timing", "此事件卡只能在自己的回合使用"
+    if card.ad == "D" and player == st.turn_player:
+        return "event.timing", "此事件卡只能在對手的回合使用"
+    if any(card.name_ja == name for _, (_, name) in _opponent_family_blocks(game, player)):
+        return "event.restricted", "對手的效果使你不能使用此事件卡"
+    if restricted(game, player, NO_EVENTS) or _opponent_event_locks(game, player) \
+            or last_page_lock_sources(game, player):   # Ex-051
+        return "event.restricted", "對手的效果使你不能使用事件卡"
+    if views_opponent_book(card) and book_hidden(game, 1 - player):
+        return "event.book_hidden", "對手的魔書不能被看(M-079)"
+    if other_pages_blocked(game, player, number):
+        return "event.other_pages", "不能使用今のページ以外的卡的效果(Ex-060)"
+    if number not in reg.EVENT and number not in reg.JAMMER:
+        return "event.not_implemented", f"{number} 尚未實作"
+    if turns_book_back(f"{number}:event") and turn_back_effects_blocked(game):
+        return "event.turn_back_blocked", "戰鬥階段中不能使用回翻魔書的效果(M-086)"
+    condition = reg.EVENT_CONDITION.get(number)
+    if condition and not condition(game, player):
+        return "event.condition", "不符合此事件卡的使用條件"
+    cost = event_cost(game, player, card, any_page.data.get("cost_delta", 0) if any_page else 0)
+    if st.players[player].mp < cost:
+        return "event.mp", "MP 不足"
+    return None
+
+
 def _use_book_card(game: Game, batch: list[dict], player: int, command: dict) -> None:
     st = game.state
     page = command.get("page")
@@ -1620,34 +1657,13 @@ def _use_book_card(game: Game, batch: list[dict], player: int, command: dict) ->
     number = st.players[player].card_at(page) if any_page else _require_open_page(game, player, page)
     card = game.db[number]
     if card.type == EVENT:
-        if card.effect_icon == "battle" and (st.battle is None or st.battle.step != STEP_EFFECTS):
-            raise IllegalCommand("event.timing", "有戰鬥圖示的事件卡只能在戰鬥中的「効果の使用」使用")
-        if st.players[player].events_used_this_turn >= event_limit(game, player):
-            raise IllegalCommand("event.limit", "本回合已達事件卡的使用上限")
-        if card.ad == "A" and player != st.turn_player:
-            raise IllegalCommand("event.timing", "此事件卡只能在自己的回合使用")
-        if card.ad == "D" and player == st.turn_player:
-            raise IllegalCommand("event.timing", "此事件卡只能在對手的回合使用")
-        if any(card.name_ja == name for _, (_, name) in _opponent_family_blocks(game, player)):
-            raise IllegalCommand("event.restricted", "對手的效果使你不能使用此事件卡")
-        if restricted(game, player, NO_EVENTS) or _opponent_event_locks(game, player) \
-                or last_page_lock_sources(game, player):   # Ex-051
-            raise IllegalCommand("event.restricted", "對手的效果使你不能使用事件卡")
-        if views_opponent_book(card) and book_hidden(game, 1 - player):
-            raise IllegalCommand("event.book_hidden", "對手的魔書不能被看(M-079)")
-        if other_pages_blocked(game, player, number):
-            raise IllegalCommand("event.other_pages", "不能使用今のページ以外的卡的效果(Ex-060)")
-        handler = reg.EVENT.get(number)
-        if handler is None:
-            raise IllegalCommand("event.not_implemented", f"{number} 尚未實作")
-        if turns_book_back(f"{number}:event") and turn_back_effects_blocked(game):
-            raise IllegalCommand("event.turn_back_blocked", "戰鬥階段中不能使用回翻魔書的效果(M-086)")
-        condition = reg.EVENT_CONDITION.get(number)
-        if condition and not condition(game, player):
-            raise IllegalCommand("event.condition", "不符合此事件卡的使用條件")
+        if number in reg.JAMMER:   # Ex-096:干擾圖示的事件卡只能在對手的行動之後回應使用
+            raise IllegalCommand("event.jammer_only", "此事件卡只能在對手的行動之後當作干擾使用")
+        block = event_use_block(game, player, number, any_page)
+        if block is not None:
+            raise IllegalCommand(*block)
+        handler = reg.EVENT[number]
         cost = event_cost(game, player, card, any_page.data.get("cost_delta", 0) if any_page else 0)
-        if st.players[player].mp < cost:
-            raise IllegalCommand("event.mp", "MP 不足")
         if any_page:
             _consume_any_page(game, batch, player, page, use="event")   # P-037 / Ex-037:從其他頁使用
         st.players[player].events_used_this_turn += 1
@@ -3375,8 +3391,9 @@ def _jammer_holder(game: Game, player: int, on: str = "mamodo_effect"):
     return next(_jammer_holders(game, player, on), None)
 
 
-def _jammer_holders(game: Game, player: int, on: str):
-    """player 場上所有可用、回應 on 動作的ジャマー (卡號, slot, spec),依場上順序。"""
+def _jammer_holders(game: Game, player: int, on: str, offer: dict | None = None):
+    """player 所有可用、回應 on 動作的ジャマー (卡號, slot, spec):場上的依場上順序,之後是魔書中的事件卡
+    (slot 為 None,spec 的 zone 為 "book")。offer 為這次的詢問(field_discard 判斷留下選項用)。"""
     ps = game.state.players[player]
     for slot in ps.slots:
         for zone, number in (("mamodo", slot.top), ("partner", slot.partner)):
@@ -3403,13 +3420,53 @@ def _jammer_holders(game: Game, player: int, on: str):
             if spec["discard_self"] and zone == "mamodo" and empties_own_field(game, player, slot):
                 continue                              # 不能自己讓場上變成 0 體
             yield number, slot, {**spec, "zone": zone}
+    yield from _book_jammer_holders(game, player, on, offer)
+
+
+def _book_jammer_pages(game: Game, player: int) -> list[tuple[int, Standby | None]]:
+    """player 魔書中可以使用事件卡的頁:翻開的頁,以及 P-037 / Ex-037 等待命允許的其他頁(附該待命)。"""
+    ps = game.state.players[player]
+    pages = [(p, None) for p in ps.open_pages()]
+    if any(sb.kind == "spell_any_page" and sb.owner == player for sb in game.state.standby):
+        opened = {p for p, _ in pages}
+        for p in range(1, BOOK_SIZE + 1):
+            if p in opened or game.db[ps.card_at(p)].type != EVENT:
+                continue
+            sb = _spell_any_page_standby(game, player, p, use="event")
+            if sb is not None:
+                pages.append((p, sb))
+    return pages
+
+
+def _book_jammer_holders(game: Game, player: int, on: str, offer: dict | None):
+    """魔書中帶干擾圖示的事件卡(Ex-096):符合一般事件卡的使用條件(張數、限制、費用)才列出;
+    field_discard 有 2 張以上要處理時,還要有合法的留下選項(card-effects「無效棄掉自己場上的卡的效果」)。"""
+    st = game.state
+    if st.battle is not None:
+        return                                        # 戰鬥中只能使用帶戰鬥圖示的效果(目前沒有帶戰鬥圖示的事件卡干擾)
+    ps = st.players[player]
+    for page, sb in _book_jammer_pages(game, player):
+        number = ps.card_at(page)
+        spec = reg.JAMMER.get(number)
+        if spec is None or spec["on"] != on or game.db[number].type != EVENT:
+            continue
+        if event_use_block(game, player, number, sb) is not None:
+            continue
+        if on == "field_discard" and offer is not None:
+            discarded = offer.get("discarded") or []
+            if not discarded:
+                continue
+            if len(discarded) >= 2 and not _keep_options_on(game, offer["snapshot"], player, discarded):
+                continue                              # P-048 / 不能讓場上沒有魔物:沒有合法的留下選項
+        cost = event_cost(game, player, game.db[number], sb.data.get("cost_delta", 0) if sb else 0)
+        yield number, None, {**spec, "zone": "book", "page": page, "any_page": sb is not None, "mp_cost": cost}
 
 
 def _offered_jammers(game: Game, offer: dict) -> list:
     """這次可提供的ジャマー:offer 的各種回應(ons)的持有者,依種類、場上順序;同一卡號只列一次。"""
     out, seen = [], set()
     for on in offer.get("ons") or [offer.get("on", "mamodo_effect")]:
-        for holder in _jammer_holders(game, offer["player"], on):
+        for holder in _jammer_holders(game, offer["player"], on, offer):
             if holder[0] not in seen:
                 seen.add(holder[0])
                 out.append(holder)
@@ -3418,7 +3475,7 @@ def _offered_jammers(game: Game, offer: dict) -> list:
 
 def _jammer_snapshot(game: Game, player: int, ons: tuple[str, ...]):
     """player 的行動開始前:對手有可能回應(ons 或 mp_reduced)的ジャマー時存快照(費用已付),否則 None。"""
-    if any(_jammer_holder(game, 1 - player, on) for on in (*ons, "mp_reduced")):
+    if any(_jammer_holder(game, 1 - player, on) for on in (*ons, "mp_reduced", "field_discard")):
         return copy.deepcopy(game.state)
     return None
 
@@ -3432,8 +3489,9 @@ def _queue_action_jammer(game: Game, batch: list[dict], player: int, number: str
     reduced = any(e["type"] == "mp_changed" and e["player"] == 1 - player and e["delta"] < 0
                   for e in batch[start:])
     ons = tuple(ons) + (("mp_reduced",) if reduced else ())
-    if ons:
-        _queue_jammer(game, batch, 1 - player, number, snapshot, ons=ons, **extra)
+    # Ex-096:自己場上的卡被棄掉要等行動的選擇都完成後才知道 → 記下行動開始時的事件位置,詢問時再判斷
+    events_start = len(game.events) - (len(batch) - start)
+    _queue_jammer(game, batch, 1 - player, number, snapshot, ons=ons, field_events=events_start, **extra)
 
 
 def _queue_jammer(game: Game, batch: list[dict], player: int, negated: str, snapshot,
@@ -3443,8 +3501,8 @@ def _queue_jammer(game: Game, batch: list[dict], player: int, negated: str, snap
     if st.phase == GAME_OVER or (snapshot.battle is None) != (st.battle is None):
         return  # 遊戲結束,或效果使戰鬥開始 / 結束:不提供無效化(避免復活已結束的戰鬥)
     ons = list(ons if ons is not None else (on,))
-    game.jammer = {"player": player, "negated": negated, "snapshot": snapshot, "on": ons[0],
-                   "ons": ons, **extra}
+    game.jammer = {"player": player, "negated": negated, "snapshot": snapshot,
+                   "on": ons[0] if ons else "field_discard", "ons": ons, **extra}
     _offer_jammer_if_ready(game, batch)
 
 
@@ -3453,6 +3511,13 @@ def _offer_jammer_if_ready(game: Game, batch: list[dict]) -> None:
     st = game.state
     if game.jammer is None or st.pending is not None:
         return
+    offer = game.jammer
+    if "field_events" in offer:   # 對手的行動(含選擇)結束:判斷自己場上的卡是否被棄掉(Ex-096)
+        discarded = field_discards(game.events[offer.pop("field_events"):], offer["player"])
+        if discarded:
+            offer["discarded"] = discarded
+            offer["ons"] = [*offer["ons"], "field_discard"]
+            offer["on"] = offer["ons"][0]
     holders = [] if st.phase == GAME_OVER else _offered_jammers(game, game.jammer)
     if not holders:
         offer, game.jammer = game.jammer, None
@@ -3463,7 +3528,8 @@ def _offer_jammer_if_ready(game: Game, batch: list[dict]) -> None:
     player, negated = game.jammer["player"], game.jammer["negated"]
     options = [{"value": None, "label": "skip"}] + [
         {"value": number, "label": "jammer_use", "card": negated, "jammer": number, "named": len(holders) > 1,
-         "cost": spec["mp_cost"], "discard": spec["discard_self"], "coin": spec["coin"], "redo": spec["redo_cost"]}
+         "cost": spec["mp_cost"], "discard": spec["discard_self"], "coin": spec["coin"], "redo": spec["redo_cost"],
+         "event": spec["zone"] == "book"}
         for number, _slot, spec in holders]
     st.pending = PendingChoice(kind="jammer_negate", player=player,
                                source=holders[0][0] if len(holders) == 1 else None,
@@ -3573,6 +3639,9 @@ def _jammer_resolver(game: Game, batch: list[dict], value, data) -> None:
     if holder is None:
         raise IllegalCommand("choose.invalid", "目前無法使用此效果")
     number, slot, spec = holder
+    if spec["zone"] == "book":
+        _event_jammer_use(game, batch, offer, number, spec)
+        return
     if spec["coin"] or spec["redo_cost"] is not None:
         _special_jammer_use(game, batch, offer, number, slot, spec)
         return
@@ -3692,6 +3761,9 @@ def _redo_event(game: Game, batch: list[dict], offer: dict, number: str, slot_ui
     st = game.state
     player = offer["player"]
     opp = 1 - player
+    if "field_keep" in offer and st.players[opp].mp >= spec["redo_cost"]:
+        _redo_field_keep(game, batch, offer, number, slot_uid, spec)
+        return
     _restore_effect_state(st, offer["snapshot"])
     restored = st.slot_by_uid(player, slot_uid)
     if spec["discard_self"] and restored is not None:   # 費用在還原之後支付,不會被還原回場上
@@ -3712,6 +3784,191 @@ def _redo_event(game: Game, batch: list[dict], offer: dict, number: str, slot_ui
         game.emit(batch, "mp_changed", player=opp, delta=delta, mp=0, reason=f"ability:{number}")
     game.emit(batch, "effect_negated", player=player, source=number, negated=offer["negated"])
     record_negated(game, opp, offer.get("usage"))
+
+
+# ---------------------------------------------------------------- 事件卡的干擾(Ex-096 大切な人)
+# 對手的行動使自己場上的卡因傷害以外的原因被棄掉:還原整個行動;被棄掉的自己的卡 2 張以上時,
+# 由持有者選 1 張留下,其餘由 Ex-096 棄掉(card-effects「無效棄掉自己場上的卡的效果(Ex-096)」)。
+
+FIELD_DISCARD_DAMAGE_REASONS = frozenset({"damage"})   # 傷害造成的入墓(_finish_damage、S-031 的「捨て札になる」)
+KEEP_FIELD_CARD = "pick_field_card_to_keep"
+
+
+def field_discards(events: list[dict], player: int) -> list[dict]:
+    """events 中 player 場上的卡因傷害以外的原因被棄掉的紀錄,一筆算 1 張(一疊魔物算 1 張,stack-counts-as-one):
+    slot(整隻)、partner(搭檔;attached 為隨魔物離場)、field(獨立卡區)、layers(同一隻魔物分離的上層,
+    E-057 分離多張也合起來算 1 張,使用者 2026-11-30)。魔書中的卡(zone book)不算。隨傷害入墓的魔物離場的搭檔也不算。"""
+    damaged = {e["slot"] for e in events if e["type"] == "mamodo_discarded" and e["player"] == player
+               and e.get("reason") in FIELD_DISCARD_DAMAGE_REASONS}
+    out = []
+    for e in events:
+        if e.get("player") != player or e.get("reason") in FIELD_DISCARD_DAMAGE_REASONS:
+            continue
+        if e["type"] == "mamodo_discarded":
+            out.append({"kind": "slot", "slot": e["slot"], "cards": list(e["cards"])})
+        elif e["type"] == "card_discarded":
+            zone = e.get("zone")
+            if zone == "partner":
+                attached = e.get("reason") == "attached"
+                if attached and e.get("slot") in damaged:
+                    continue
+                out.append({"kind": "partner", "slot": e.get("slot"), "card": e["card"], "attached": attached})
+            elif zone == "field":
+                out.append({"kind": "field", "uid": e["field_uid"], "card": e["card"]})
+            elif zone == "mamodo" and e.get("slot") is not None:
+                group = next((o for o in out if o["kind"] == "layers" and o["slot"] == e["slot"]), None)
+                if group is None:
+                    out.append({"kind": "layers", "slot": e["slot"], "cards": [e["card"]]})
+                else:
+                    group["cards"].append(e["card"])   # 由上而下分離的順序
+    return out
+
+
+def _keep_value(player: int, entry: dict) -> str:
+    kind = entry["kind"]
+    if kind == "slot":
+        return f"{player}:mamodo:{entry['slot']}"
+    if kind == "partner":
+        return f"{player}:partner:{entry['slot']}"
+    if kind == "field":
+        return f"{player}:field:{entry['uid']}"
+    return f"{player}:layers:{entry['slot']}"
+
+
+def ex096_keep_options(game: Game, player: int, discarded: list[dict]) -> list[dict]:
+    """Ex-096 留下的卡的合法選項(以目前的狀態判斷,解決時已還原到對手行動之前):
+    - 搭檔只有在牠的魔物不在 discarded 中時才能選;
+    - 其餘棄掉後自己場上沒有魔物的不能選(不能自己讓場上變成 0 體);
+    - 對手的 P-048 作用中,其餘含自己的魔物卡(整隻或分離的上層)的不能選(P-048 擋產生棄牌的選擇,使用者 2026-11-29)。"""
+    ps = game.state.players[player]
+    discarded_slots = {e["slot"] for e in discarded if e["kind"] == "slot"}
+    p048 = own_mamodo_discard_blocked(game, player)
+    out = []
+    for i, keep in enumerate(discarded):
+        if keep["kind"] == "partner" and keep["slot"] in discarded_slots:
+            continue
+        rest = [e for j, e in enumerate(discarded) if j != i]
+        if p048 and any(e["kind"] in ("slot", "layers") for e in rest):
+            continue
+        gone = {e["slot"] for e in rest if e["kind"] == "slot"}
+        if ps.slots and not any(s.uid not in gone for s in ps.slots):
+            continue
+        card = keep.get("card") or (keep["cards"][0] if keep["kind"] == "layers" else keep["cards"][-1])   # 最上面的卡
+        opt = {"value": _keep_value(player, keep), "card": card, "player": player}
+        if keep["kind"] == "field":
+            opt.update(zone="field", uid=keep["uid"])
+        else:
+            opt.update(zone="slot", slot=keep["slot"])
+        out.append(opt)
+    return out
+
+
+def _keep_options_on(game: Game, state: GameState, player: int, discarded: list[dict]) -> list[dict]:
+    """在 state(對手行動之前的快照)上計算留下選項(唯讀;詢問前判斷是否有合法選項)。"""
+    saved, game.state = game.state, state
+    try:
+        return ex096_keep_options(game, player, discarded)
+    finally:
+        game.state = saved
+
+
+def _event_jammer_use(game: Game, batch: list[dict], offer: dict, number: str, spec: dict) -> None:
+    """使用魔書中的事件卡干擾(Ex-096):還原到對手行動之前,再支付事件卡的費用、計入張數(同其他干擾「還原後支付」);
+    2 張以上時詢問留下的卡。Ex-096 是事件卡:對手可再以回應事件卡的干擾回應(連鎖快照為還原前、已付費用的狀態)。"""
+    st = game.state
+    player, page, cost = offer["player"], spec["page"], spec["mp_cost"]
+    any_page = _spell_any_page_standby(game, player, page, use="event") if spec["any_page"] else None
+    chain = None
+    if _jammer_holder(game, 1 - player, "event") is not None:
+        chain = copy.deepcopy(st)
+        cp = chain.players[player]
+        cp.mp -= cost
+        cp.events_used_this_turn += 1
+        if any_page is not None:
+            chain.standby.pop(st.standby.index(any_page))
+    _restore_effect_state(st, offer["snapshot"])
+    game.jammer = None
+    if any_page is not None:
+        _consume_any_page(game, batch, player, page, use="event")
+    st.players[player].events_used_this_turn += 1
+    pay_mp(game, batch, player, cost, f"event:{number}")
+    game.emit(batch, "book_card_used", player=player, card=number, page=page)
+    game.emit(batch, "effect_negated", player=player, source=number, negated=offer["negated"])
+    record_negated(game, 1 - player, offer.get("usage"))
+    _jammer_action_taken(game, player)
+    discarded = offer.get("discarded") or []
+    if chain is not None:
+        game.jammer = {"player": 1 - player, "negated": number, "snapshot": chain, "on": "event", "ons": ["event"],
+                       "page": page, "usage": usage_record(number, "event", cost, {"events": 1}),
+                       "field_keep": {"base": copy.deepcopy(st), "discarded": discarded, "source": number}}
+    _ask_keep_field_card(game, player, number, discarded)
+
+
+def _ask_keep_field_card(game: Game, player: int, source: str, discarded: list[dict]) -> None:
+    if len(discarded) < 2:
+        return
+    options = ex096_keep_options(game, player, discarded)
+    if options:
+        game.state.pending = PendingChoice(kind=KEEP_FIELD_CARD, player=player, source=source, options=options,
+                                           data={"discarded": discarded})
+
+
+def _keep_field_card_resolver(game: Game, batch: list[dict], value, data) -> None:
+    st = game.state
+    player, source = st.pending.player, st.pending.source
+    discarded = data["discarded"]
+    if value not in {o["value"] for o in ex096_keep_options(game, player, discarded)}:
+        raise IllegalCommand("choose.invalid", "須選擇要留下的卡")
+    st.pending = None
+    _discard_rest(game, batch, player, source, [e for e in discarded if _keep_value(player, e) != value])
+
+
+reg.CHOICE_RESOLVERS[KEEP_FIELD_CARD] = _keep_field_card_resolver
+
+
+def _discard_rest(game: Game, batch: list[dict], player: int, source: str, rest: list[dict]) -> None:
+    """Ex-096「そのカードを残して残りのカードを捨て札にする」:自己的效果棄掉其餘的卡(依原本被棄掉的方式)。"""
+    st = game.state
+    rest_slots = {e["slot"] for e in rest if e["kind"] == "slot"}
+    for e in rest:
+        kind = e["kind"]
+        if kind == "field":
+            fc = st.field_card_by_uid(player, e["uid"])
+            if fc is not None:
+                discard_field_card(game, batch, player, fc, reason="effect", source=source)
+            continue
+        slot = st.slot_by_uid(player, e["slot"]) if e.get("slot") is not None else None
+        if slot is None:
+            continue
+        if kind == "slot":
+            _discard_slot(game, batch, player, slot, reason="effect", source=source, whole=True)
+        elif kind == "partner":
+            if e["slot"] not in rest_slots and slot.partner == e["card"]:   # 魔物也要棄掉時隨魔物離場
+                discard_attached_partner(game, batch, player, slot, reason="effect", source=source)
+        elif kind == "layers":   # 依原本分離的順序由上而下再分離
+            for card in e["cards"]:
+                if len(slot.stack) > 1 and slot.top == card:
+                    _detach_top(game, batch, player, slot, "effect")
+
+
+def _redo_field_keep(game: Game, batch: list[dict], offer: dict, number: str, slot_uid: int, spec: dict) -> None:
+    """Ex-034 重新解決 Ex-096:回到 Ex-096 剛解決(已還原對手的行動、已付 Ex-096 的費用)的狀態,
+    Ex-034 的費用與追加的 redo_cost 在那之上支付,再重新選擇留下的卡(重新解決不再詢問干擾)。"""
+    st = game.state
+    player = offer["player"]
+    opp = 1 - player
+    keep = offer["field_keep"]
+    _restore_effect_state(st, copy.deepcopy(keep["base"]))
+    restored = st.slot_by_uid(player, slot_uid)
+    if spec["discard_self"] and restored is not None:
+        if spec["zone"] == "partner":
+            from .effects.primitives import discard_partner
+            discard_partner(game, batch, player, restored, number)
+        else:
+            _discard_slot(game, batch, player, restored, reason="cost")
+    pay_mp(game, batch, opp, spec["redo_cost"], f"ability:{number}")
+    game.emit(batch, "effect_redone", player=player, source=number, card=offer["negated"])
+    _ask_keep_field_card(game, opp, keep["source"], keep["discarded"])
 
 
 def _end_battle(game: Game, batch: list[dict]) -> None:

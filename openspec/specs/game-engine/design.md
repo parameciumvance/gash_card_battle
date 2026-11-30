@@ -326,6 +326,17 @@ Python 的呼叫堆疊不能存進 state,所以誘發效果要決策時,不在�
   - 保護的後果預告在副本上直接 `_handle_choose`,遇到 `TriggerSuspended` 時視為無法判定。
 - 金手指在中止期間被拒絕(`local-test-mode`「效果解決途中不能使用金手指」)。
 
+## 事件卡的干擾與場上卡被棄掉的偵測(ex096-field-discard-jammer)
+
+- **偵測 `field_discard`**:`_queue_action_jammer` 在行動開始時記下 `game.events` 的位置(`field_events`);`_offer_jammer_if_ready` 在對手的選擇都完成、第一次可以詢問時,以 `field_discards(events, player)` 判斷持有者場上的卡是否被棄掉,記成 offer 的 `discarded`,並在 `ons` 加上 `field_discard`。
+  - 一筆算 1 張:`slot`(`mamodo_discarded`,一疊算 1 張)、`partner`(含隨魔物離場的 `attached`)、`field`(獨立卡區)、`layers`(疊放上層單獨離場,`card_discarded` zone `mamodo`;同一隻魔物在這次行動中分離的上層合起來 1 張,E-057 分離多張也是)。
+  - 不算:reason 在 `FIELD_DISCARD_DAMAGE_REASONS`(目前只有 `damage`,傷害流程與 S-031 的「捨て札になる」都用它)的,以及隨傷害入墓的魔物離場的搭檔;zone `book`(魔本破壊)。
+  - `mp_reduced` 仍以行動 handler 結束時的 batch 判斷(既有行為)。
+  - 有快照時一律排定詢問(`ons` 可能為空,等 `field_discard` 的判斷),沒有可用的干擾就清掉。
+- **魔書中的事件卡干擾**:`_jammer_holders(..., offer)` 在場上的之後列出 `_book_jammer_holders`:可使用的頁為翻開的頁,以及 `spell_any_page` 待命允許的頁(P-037 / Ex-037);以 `event_use_block`(從 `_use_book_card` 抽出,一般使用共用)判斷條件,費用為 `event_cost`(含待命的增減),spec 的 `zone` 為 `"book"`、附 `page` / `any_page`。戰鬥中不列出。field_discard 有 2 張以上時,以 `_keep_options_on`(把 `game.state` 暫時換成 offer 的快照)檢查有合法的留下選項才列出。一般的 `use_book_card` 對 `reg.JAMMER` 中的事件卡回 `event.jammer_only`。
+- **使用**(`_event_jammer_use`):對手可能以 `on="event"` 的干擾回應時,先以目前(還原前)狀態加上 Ex-096 的費用、張數與任意頁待命的消耗做連鎖快照;還原到對手行動之前,再支付費用、計入張數、消耗待命,發 `book_card_used` 與 `effect_negated`,記錄對手被無效的效果。2 張以上時設 `pick_field_card_to_keep` 決策(`ex096_keep_options`),選完以 `_discard_rest` 依原本的方式(整隻 `whole=True`、搭檔、獨立卡區、上層依原順序再分離)由 Ex-096 棄掉其餘的卡(`reason="effect"`、`source`)。
+- **連鎖**:連鎖的 offer 帶 `field_keep`(Ex-096 剛解決的基準狀態、`discarded`)。M-032 / P-046 照一般路徑還原到連鎖快照;M-090 走擲幣路徑。Ex-034 付得起時 `_redo_field_keep`:還原到基準狀態,在那之上棄掉 Ex-034、支付 +3,重新詢問留下的卡(重新解決不再詢問干擾);付不起時照 `_redo_event` 還原到連鎖快照、MP 變 0。NPC 的 `determinize` 對 `field_keep` 的基準狀態一併替換對手魔書。
+
 ## 行為決定與理由
 
 ### 同時誘發的順序
@@ -384,6 +395,20 @@ Python 的呼叫堆疊不能存進 state,所以誘發效果要決策時,不在�
 - 使用者 2026-11-29 決定標準(擋排定、不擋已排定的棄牌)與 E-042 整張不能用(p048-schedule-check)
 
 **確認狀態:** `Confirmed`
+
+### 事件卡干擾的使用範圍與偵測時點(Ex-096)
+
+**相關規格:** `game-engine` › 需求「ジャマー的使用時機與對應動作」 › 情境「選擇完成後才詢問」「排定的棄牌不詢問」「事件卡的ジャマー不能主動使用」「事件卡的ジャマー受事件卡的限制」
+
+**決定:** 帶干擾圖示的事件卡從持有者魔書可使用的頁(翻開的頁、P-037 / Ex-037 待命允許的頁)提供,使用時符合一般事件卡的條件並計入張數,不能主動使用。「自己場上的卡被棄掉」在對手的行動(含選擇)結束後以這次行動的事件判斷,只算當下實際棄掉的;排定之後才執行的棄牌不詢問。對手的行動範圍同 M-065(事件卡、魔物效果、搭檔效果、非戰鬥戰術)。
+
+**理由:** Ex-096 是事件卡,使用它就是使用事件卡;任意頁依 P-037「イベントカード1枚を使うことができる」字面。干擾回應的是「相手が直前に使った」效果,排定的棄牌在結束階段執行,不是剛完成的行動(和 M-065 只看實際減少一致)。有選擇的行動(M-087)要等選擇完成才知道棄掉了什麼。
+
+**依據:**
+- Ex-096 日文效果文;atwiki Ex-096 卡頁(pages/412)
+- 使用者 2026-11-29 確認(Q1 只算立即的棄牌、可從任意頁使用)
+
+**確認狀態:** `Confirmed`(對手行動的範圍沿用 M-065:`Inferred`)
 
 ## W 魔物(season5-w-mamodo-rules)
 

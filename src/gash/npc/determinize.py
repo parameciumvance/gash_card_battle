@@ -98,6 +98,10 @@ class Determinizer:
             snap = copy.deepcopy(jammer["snapshot"])
             _apply(snap, opp, book)
             jammer["snapshot"] = snap
+            if "field_keep" in jammer:   # Ex-096 被 Ex-034 重新解決時的基準狀態
+                keep = copy.deepcopy(jammer["field_keep"])
+                _apply(keep["base"], opp, book)
+                jammer["field_keep"] = keep
         suspended = None
         if self.game.suspended is not None:   # 中止中的誘發:重跑用的快照也替換對手魔書(以頁碼對應)
             suspended = copy.deepcopy(self.game.suspended)
