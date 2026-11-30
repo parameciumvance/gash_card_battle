@@ -25,7 +25,7 @@ def test_type_badge_shows_check_when_selected(builder):  # noqa: F811
 def test_tag_grid_lists_tags(builder):  # noqa: F811
     menu(builder, "tag").click()
     keys = panel(builder, "tag").locator(".filter-tile[data-key]").evaluate_all("(ts) => ts.map((t) => t.dataset.key)")
-    assert keys == ["jammer", "stone_tablet", "intermediate", "superior"] + [f"attr:{a}" for a in ATTRS]
+    assert keys == ["jammer", "stone_tablet", "w_mamodo", "ad:A", "ad:D", "ad:AD", "intermediate", "superior"] + [f"attr:{a}" for a in ATTRS]
     assert tile(builder, "tag", "attr:氷").inner_text().strip().endswith("冰")      # 屬性名依語言
 
 
@@ -77,6 +77,38 @@ def test_stone_tablet_tag(builder):  # noqa: F811
     assert pool_numbers(builder) == []                                       # 沒有同時是干擾與石版的卡
 
 
+def test_w_mamodo_tag(builder):  # noqa: F811
+    # W 魔物自成一組,與干擾、石版不互斥(pool-tags-w-ad)
+    menu(builder, "tag").click()
+    assert tile(builder, "tag", "w_mamodo").inner_text().strip().endswith("W 魔物")
+    tile(builder, "tag", "w_mamodo").click()
+    assert sorted(pool_numbers(builder)) == ["M-103", "M-104", "M-105", "PR-015"]
+    tile(builder, "tag", "jammer").click()
+    assert pressed(builder, "jammer") and pressed(builder, "w_mamodo")
+    assert pool_numbers(builder) == []
+
+
+def test_ad_tags_exact_and_exclusive(builder):  # noqa: F811
+    # A、D、AD 三選一,圖示完全相符(使用者 2026-11-30)
+    menu(builder, "tag").click()
+    for ad in ("A", "D", "AD"):
+        tile(builder, "tag", f"ad:{ad}").click()
+        assert [x for x in ("A", "D", "AD") if pressed(builder, f"ad:{x}")] == [ad]
+        assert tile(builder, "tag", f"ad:{ad}").inner_text().split()[-1] == ad
+        expected = cards_where(builder, f"c.ad === '{ad}'")
+        assert expected and pool_numbers(builder) == expected
+    tile(builder, "tag", "ad:AD").click()                                    # 再點一次取消
+    assert not pressed(builder, "ad:AD")
+
+
+def test_ad_tag_with_type(builder):  # noqa: F811
+    type_badge(builder, "spell").click()
+    menu(builder, "tag").click()
+    tile(builder, "tag", "ad:D").click()
+    expected = cards_where(builder, "c.type === 'spell' && c.ad === 'D'")
+    assert expected and pool_numbers(builder) == expected
+
+
 def test_attr_tag_with_type(builder):  # noqa: F811
     type_badge(builder, "spell").click()
     menu(builder, "tag").click()
@@ -96,6 +128,11 @@ def test_cheat_pool_has_tag_filter(page):
     filters.locator(".filter-panel[data-group=tag] .filter-tile[data-key=stone_tablet]").click()
     stones = page.locator("#cheat-pool-grid .card .cnum").all_text_contents()
     assert stones and all(page.evaluate(f"CARDS['{n}'].stone_tablet") for n in stones)
+    filters.locator(".filter-panel[data-group=tag] .filter-all").click()       # 金手指也有圖示與 W 魔物
+    assert filters.locator(".filter-panel[data-group=tag] .filter-tile[data-key=w_mamodo]").count() == 1
+    filters.locator(".filter-panel[data-group=tag] .filter-tile[data-key='ad:D']").click()
+    ds = page.locator("#cheat-pool-grid .card .cnum").all_text_contents()
+    assert ds and all(page.evaluate(f"CARDS['{n}'].ad") == "D" for n in ds)
 
 
 # ---------------------------------------------------------------- 網格收起、分列、重置、寬度
@@ -115,7 +152,8 @@ def test_tag_grid_rows_by_group(builder):  # noqa: F811
     menu(builder, "tag").click()
     rows = panel(builder, "tag").locator(".filter-tag-row").evaluate_all(
         "(rs) => rs.map((r) => [...r.querySelectorAll('.filter-tile')].map((t) => t.dataset.key))")
-    assert rows == [["jammer", "stone_tablet"], ["intermediate", "superior"], [f"attr:{a}" for a in ATTRS]]
+    assert rows == [["jammer", "stone_tablet", "w_mamodo"], ["ad:A", "ad:D", "ad:AD"], ["intermediate", "superior"],
+                    [f"attr:{a}" for a in ATTRS]]
 
 
 def test_reset_clears_all_filters(builder):  # noqa: F811

@@ -981,6 +981,7 @@
   "choice.damage_opponent_stone_tablet": "對對手的 1 隻石版魔物造成傷害",
   "choice.damage_opponent_non_stone_tablet": "對對手的 1 隻石版魔物以外的魔物造成傷害",
   "card.tag.stone_tablet": "石版",
+  "card.tag.w_mamodo": "W 魔物",
   "card.identity.spell": "{mamodo}第{n}咒語",
   "card.identity.command": "指令",
   "card.identity.mamodo": "搭檔:{names}",
