@@ -240,13 +240,13 @@ def test_open_table_with_season():
     assert table(3)["season"] is None
 
 
-def test_default_table_season_is_4():
+def test_default_table_season_is_5():
     sit(4, "小明")
-    assert table(4)["season"] == 4
+    assert table(4)["season"] == 5
 
 
 def test_bad_table_season_rejected():
-    res = sit_season(4, "小明", 5, status=422)
+    res = sit_season(4, "小明", 6, status=422)
     assert res["detail"]["code"] == "room.bad_season"
     assert table(4)["state"] == "empty"
 
