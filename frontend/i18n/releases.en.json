@@ -24,7 +24,8 @@
       {"kind": "fix", "text": "Fixed S-033's -2000 power not applying to MAMODO played later"},
       {"kind": "fix", "text": "Fixed S-115's damage order: the Spell Book first, then the MAMODO"},
       {"kind": "fix", "text": "Fixed Ex-054 not blocking the activated effects of MJ12 cards"},
-      {"kind": "fix", "text": "Fixed spell names in active effects not being shown in the selected language"}
+      {"kind": "fix", "text": "Fixed spell names in active effects not being shown in the selected language"},
+      {"kind": "fix", "text": "Fixed cards appearing in play before their fly-in animation finished"}
     ]
   },
   {
