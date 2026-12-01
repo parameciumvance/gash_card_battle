@@ -209,7 +209,8 @@ watchtower 下一次輪詢(預設 5 分鐘)。
    測試一次(條件見 `tools/ci_tag_gate.py`)。分開推送時可能重複測試,但不會漏測;Deploy 與 PR 一律測試。
    Deploy 失敗時不會建置,要重測就重跑 Deploy(重跑 `main`、`dev` 的 Test 會再次跳過)。
 
-推 tag 後 GitHub Actions 先對這個 commit 跑全套測試(含瀏覽器測試,上限 45 分鐘),通過後以
+推 tag 後 GitHub Actions 先對這個 commit 跑全套測試(含瀏覽器測試,分兩台機器同時執行,
+實測約 11 分鐘、依分到的機器而不同,每台上限 45 分鐘),通過後以
 `tools/release_notes.py check` 確認更新內容的最新一版就是這個 tag,再建置映像檔並推上 GHCR,
 最後以繁中更新內容建立 GitHub Release;測試失敗時不建置,線上維持原版本。可以到 repo 的
 Actions 頁面看執行進度。push / PR 到 `main`、`dev` 時也會跑同一套全套測試

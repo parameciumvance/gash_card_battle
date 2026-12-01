@@ -30,20 +30,25 @@
   結果:3 次都是 2971 passed / 15 skipped(245、237、232 秒);依序執行為 2937 passed / 15 skipped,差異是新增的 34 項。測試行程的記憶體合計最高 614MB,沒有用到 swap。
 - [x] 3.3 用兩部分的指令跑完全套,通過與略過的合計和依序執行的結果一致(加上這個 change 新增的測試);記錄總時間。
   結果:2971 + 651 = 3622 passed / 15 skipped,共 673 秒(246 + 426 秒)。
-- [ ] 3.4 **徵得使用者同意後**推送 feature 分支並開 PR 到 `dev`:確認 `gate` 輸出 `false`、兩部分都有執行,記錄核心數與各步驟的時間。不同意時保留這一項,並告知使用者 CI 的時間尚未確認。
+- [x] 3.4 **徵得使用者同意後**推送 feature 分支並開 PR 到 `dev`:確認 `gate` 輸出 `false`、兩部分都有執行,記錄核心數與各步驟的時間。不同意時保留這一項,並告知使用者 CI 的時間尚未確認。
 
-- [ ] 3.5 CI 的兩部分改用兩台機器同時執行(design 1,PR #6 實測後使用者選定):先改守門測試並確認失敗,再改 `test.yml`;第 1 部分在找不到 Chromium 的環境執行一次,數量與 3.2 相同;再次推送到 PR #6(使用者已同意),確認兩部分的數量與本機一致,整體時間明顯縮短。
+  結果:PR #6(`4bae1a9`):`gate` 輸出 `skip=false`;2971 passed / 15 skipped(737 秒)與 651 passed(614 秒),數量和本機一致;job 1385 秒,機器為 2 個實體核心 × 2 個執行緒(AMD EPYC 7763)。沒有明顯縮短,使用者改選 3.5。
+- [x] 3.5 CI 的兩部分改用兩台機器同時執行(design 1,PR #6 實測後使用者選定):先改守門測試並確認失敗,再改 `test.yml`;第 1 部分在找不到 Chromium 的環境執行一次,數量與 3.2 相同;再次推送到 PR #6(使用者已同意),確認兩部分的數量與本機一致,整體時間明顯縮短。
+  結果:修改前守門測試 2 項失敗。找不到 Chromium 時,第 1 部分為 2972 passed / 15 skipped(多了 1 項守門測試),對照的瀏覽器測試被略過。PR #6(`5e8bfec`):`engine` 2972 passed / 15 skipped(560 秒)、`browser` 651 passed(632 秒),共 639 秒。
 
 ## 4. 文件
 
-- [ ] 4.1 `AGENTS.md`、`README.md`、`test.yml` 的全套指令與時間改為實測值;README 的發版步驟改為 `git push --atomic`,並說明跳過的條件。驗證:grep 不再有過時的「約 8 分鐘」「約 10 分鐘」。
-- [ ] 4.2 從 `todo.md` 移除已完成的兩項(「CI 重複測試」「全套測試變慢」),不提交。
+- [x] 4.1 `AGENTS.md`、`README.md`、`test.yml` 的全套指令與時間改為實測值;README 的發版步驟改為 `git push --atomic`,並說明跳過的條件。驗證:grep 不再有過時的「約 8 分鐘」「約 10 分鐘」。
+  結果:CI 的時間為 PR #6 的實測值。
+- [x] 4.2 從 `todo.md` 移除已完成的兩項(「CI 重複測試」「全套測試變慢」),不提交。
+  結果:另外記下「下次發版時確認跳過的功能」。
 
 ## 5. Reconciliation(docs/specification-guide.md §13)
 
-- [ ] 5.1 同步 delta spec 回主 spec(`docker-deployment`)。
-- [ ] 5.2 更新 `openspec/specs/docker-deployment/design.md`:兩部分的執行方式、上限、`gate` 的條件與安全性、不採的做法、實測時間;改寫被取代的內容(「`timeout-minutes: 30`(平常約 10 分鐘)」等)。
-- [ ] 5.3 檢查 `openspec/capability-map.md` 是否需要更新。
+- [x] 5.1 同步 delta spec 回主 spec(`docker-deployment`)。
+- [x] 5.2 更新 `openspec/specs/docker-deployment/design.md`:兩部分的執行方式、上限、`gate` 的條件與安全性、不採的做法、實測時間;改寫被取代的內容(「`timeout-minutes: 30`(平常約 10 分鐘)」等)。
+- [x] 5.3 檢查 `openspec/capability-map.md` 是否需要更新。
+  結果:涵蓋範圍不變,不用改。
 
 ## Workflow follow-up
 

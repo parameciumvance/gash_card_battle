@@ -28,7 +28,7 @@ Scope:production 容器映像檔、經 Cloudflare Tunnel 對外服務、CI 的�
 - **THEN** 映像檔建置失敗,不推送
 
 ### Requirement: CI 測試與建置分流
-CI SHALL 區分「一般提交」與「正式發布」兩種流程:push 或 pull request 到主分支或開發分支(`dev`)時只執行測試套件,不得觸碰部署環境;僅當推送符合版本號格式(`v*`)的 tag 時,才建置映像檔並推送至容器登錄庫。正式發布時,更新內容(見 `battle-ui`「更新內容」)MUST 已有與該 tag 相同版本號的條目,否則 CI MUST NOT 建置映像檔;建置推送後 SHALL 以該版的繁體中文更新內容建立 GitHub Release。CI MUST NOT 持有任何能連進 VPS 的常駐憑證(SSH 金鑰、VPN 授權等)——容器更新由 VPS 端自行輪詢容器登錄庫觸發,不是 CI 主動推送。
+CI SHALL 區分「一般提交」與「正式發布」兩種流程:push 或 pull request 到主分支或開發分支(`dev`)時只執行測試套件,不得觸碰部署環境;推送到這兩個分支的 commit 已有遠端的 `v*` tag 指向它時,SHALL 跳過分支的測試(由正式發布流程測試同一個 commit);無法確認時(查詢失敗、沒有符合的 tag、檢查本身出錯)SHALL 照常測試,pull request SHALL 一律測試;僅當推送符合版本號格式(`v*`)的 tag 時,才建置映像檔並推送至容器登錄庫。正式發布時,更新內容(見 `battle-ui`「更新內容」)MUST 已有與該 tag 相同版本號的條目,否則 CI MUST NOT 建置映像檔;建置推送後 SHALL 以該版的繁體中文更新內容建立 GitHub Release。CI MUST NOT 持有任何能連進 VPS 的常駐憑證(SSH 金鑰、VPN 授權等)——容器更新由 VPS 端自行輪詢容器登錄庫觸發,不是 CI 主動推送。
 
 #### Scenario: 一般 push 不影響線上服務
 - **WHEN** 開發者 push 一般commit 到主分支
@@ -45,6 +45,18 @@ CI SHALL 區分「一般提交」與「正式發布」兩種流程:push 或 pull
 #### Scenario: 缺少更新內容時不發布
 - **WHEN** 開發者推送 tag `v0.2.1`,但更新內容沒有 `v0.2.1`
 - **THEN** CI 失敗並指出缺少的版本,不建置映像檔,線上服務維持原版本
+
+#### Scenario: 分支和版號 tag 一起推送
+- **WHEN** 開發者把 `main`、`dev` 與 `v0.3.0` 一起推送,三者指向同一個 commit
+- **THEN** 只有正式發布流程執行全套測試,`main` 與 `dev` 的測試跳過
+
+#### Scenario: 無法確認 tag 時照常測試
+- **WHEN** 開發者 push commit 到 `dev`,但查詢遠端 tag 失敗
+- **THEN** CI 照常執行測試套件
+
+#### Scenario: tag 指向其他 commit
+- **WHEN** 遠端有 `v0.3.0`,但指向的不是這次推送到 `dev` 的 commit
+- **THEN** CI 照常執行測試套件
 
 ### Requirement: VPS 端自動更新與健康檢查
 VPS 端 SHALL 執行一個定期輪詢容器登錄庫的更新代理,偵測到應用服務或通道連接器的映像檔有新版本時,自動拉取並重啟該容器,不需要外部(CI)主動觸發。更新代理 MUST 只管理這兩個容器。重啟通道連接器 MUST NOT 連帶重啟應用服務。容器編排 SHALL 在應用容器啟動或更新後,透過既有的 `GET /api/meta` 端點確認服務就緒,不需另外新增健康檢查專用端點。
@@ -146,7 +158,9 @@ VPS 端 SHALL 執行一個定期輪詢容器登錄庫的更新代理,偵測到�
 - **THEN** 顯示線上版本(例如 `v1.3.3`)、`app` / `cloudflared` / `watchtower` 的狀態、VPS 與本機的卡圖張數、目前公告
 
 ### Requirement: CI 執行全套測試
-CI 的測試套件 SHALL 是全套,包含瀏覽器測試:CI 環境 SHALL 安裝瀏覽器測試所需的 Chromium,瀏覽器測試 MUST NOT 因 CI 缺少瀏覽器而被略過。CI 的 Python 版本 SHALL 與 production 映像檔相同。同一分支有新的推送時,SHALL 取消該分支還在執行的舊測試;測試工作 SHALL 有逾時上限,卡住時以失敗結束。
+CI 的測試套件 SHALL 是全套,包含瀏覽器測試:CI 環境 SHALL 安裝瀏覽器測試所需的 Chromium,瀏覽器測試 MUST NOT 因 CI 缺少瀏覽器而被略過。CI 的 Python 版本 SHALL 與 production 映像檔相同。同一分支有新的推送時,SHALL 取消該分支還在執行的舊測試;測試工作 SHALL 有 45 分鐘的逾時上限,卡住時以失敗結束。
+
+不用瀏覽器的測試 SHALL 以多個行程同時執行,同一個測試檔的測試 SHALL 在同一個行程執行;瀏覽器測試 SHALL 依序執行。兩部分 SHALL 在不同的機器同時執行,各自有逾時上限,合起來 MUST 涵蓋全部測試;其中一部分失敗時,另一部分 SHALL 照常跑完,任一部分失敗時整體測試 SHALL 失敗。
 
 #### Scenario: 瀏覽器測試在 CI 執行
 - **WHEN** CI 對一般 commit 執行測試套件
@@ -156,12 +170,24 @@ CI 的測試套件 SHALL 是全套,包含瀏覽器測試:CI 環境 SHALL 安裝�
 - **WHEN** 開發者連續推送兩次到 `dev`,第一次的測試還在執行
 - **THEN** 第一次的測試被取消,只有第二次的測試跑完
 
+#### Scenario: 兩部分涵蓋全部測試
+- **WHEN** CI 執行全套測試
+- **THEN** 每項測試只屬於「不用瀏覽器」或「瀏覽器」其中一部分,沒有遺漏或重複
+
+#### Scenario: 不用瀏覽器的測試失敗
+- **WHEN** 不用瀏覽器的測試有失敗
+- **THEN** 瀏覽器測試照常跑完,整體測試以失敗結束
+
 ### Requirement: 發布前的測試關卡
-推送版本號 tag 時,CI SHALL 先對該 tag 指向的 commit 執行全套測試,通過後才建置映像檔;測試失敗時 MUST NOT 建置映像檔、MUST NOT 建立 GitHub Release,線上服務維持原版本。
+推送版本號 tag 時,CI SHALL 先對該 tag 指向的 commit 執行全套測試,通過後才建置映像檔;這次測試 MUST NOT 因 commit 已有版本號 tag 而跳過;測試失敗時 MUST NOT 建置映像檔、MUST NOT 建立 GitHub Release,線上服務維持原版本。
 
 #### Scenario: 測試失敗時不發布
 - **WHEN** 開發者推送 tag `v0.2.2`,更新內容已有 `v0.2.2`,但該 commit 有測試失敗
 - **THEN** CI 在測試階段失敗,不建置映像檔、不建立 Release,watchtower 不會拉到新版
+
+#### Scenario: 發布流程不跳過測試
+- **WHEN** 開發者推送 tag `v0.3.0`,該 commit 因此已有版本號 tag
+- **THEN** 正式發布流程照常執行全套測試,通過後才建置映像檔
 
 ### Requirement: CI 失敗的診斷資料
 瀏覽器測試失敗時,SHALL 保存失敗當下各頁面的截圖,CI SHALL 將截圖上傳為該次執行的 artifact,讓開發者不必重現就能看到失敗時的畫面。測試全部通過時 MUST NOT 上傳。

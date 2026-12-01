@@ -43,7 +43,7 @@ jobs:
       matrix:
         part: [engine, browser]
     runs-on: ubuntu-latest
-    timeout-minutes: 45   # 同一個 commit 曾從 21 分到超過 30 分(ci-faster-full-suite 之前);不設的話卡住的測試要 6 小時才失敗
+    timeout-minutes: 45   # 每個 part 各自計算;實測各約 9〜11 分,但機器差異很大(拆分前同一個 commit 從 21 分到超過 30 分);不設的話卡住的測試要 6 小時才失敗
     steps:
       - run: lscpu   # 記錄核心數與 CPU 型號:每次分到的機器不同,測試時間差很多時可以對照
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
