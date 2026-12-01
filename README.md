@@ -197,19 +197,23 @@ watchtower 下一次輪詢(預設 5 分鐘)。
    `releases` **最前面**加入新版本(版本號、日期、可選的 `title`、條目;條目分類為
    `new` / `fix` / `change`)。三個檔案的版本與條目要一致,測試會檢查。
 2. `python tools/build_zh_cn.py` 產生簡中,在 `dev` commit。
-3. 在 `dev` 跑全套測試 `python -m pytest tests -q`,通過後併入 `main`、打 tag 並推上 GitHub:
+3. 在 `dev` 跑全套測試(兩部分,見「測試」),都通過後併入 `main`、打 tag,讓 `dev` 跟上,
+   再把分支和 tag **一起**推上 GitHub:
    ```bash
    git switch main && git merge --no-ff dev
-   git push origin main
    git tag v0.1.0
-   git push origin v0.1.0
-   git switch dev && git merge main      # 讓 dev 跟上 main 的合併提交
+   git switch dev && git merge --ff-only main      # 讓 dev 跟上 main 的合併提交
+   git push --atomic origin main dev v0.1.0        # 三個全部成功或全部不推
    ```
+   一起推送時,`main`、`dev` 的 commit 在遠端已有版號 tag,CI 會跳過這兩個分支的測試,只由 Deploy
+   測試一次(條件見 `tools/ci_tag_gate.py`)。分開推送時可能重複測試,但不會漏測;Deploy 與 PR 一律測試。
+   Deploy 失敗時不會建置,要重測就重跑 Deploy(重跑 `main`、`dev` 的 Test 會再次跳過)。
 
-推 tag 後 GitHub Actions 先對這個 commit 跑全套測試(含瀏覽器測試,約 10 分鐘),通過後以
+推 tag 後 GitHub Actions 先對這個 commit 跑全套測試(含瀏覽器測試,上限 45 分鐘),通過後以
 `tools/release_notes.py check` 確認更新內容的最新一版就是這個 tag,再建置映像檔並推上 GHCR,
 最後以繁中更新內容建立 GitHub Release;測試失敗時不建置,線上維持原版本。可以到 repo 的
-Actions 頁面看執行進度。push / PR 到 `main`、`dev` 時也會跑同一套全套測試;瀏覽器測試失敗時,
+Actions 頁面看執行進度。push / PR 到 `main`、`dev` 時也會跑同一套全套測試
+(已有版號 tag 的 push 除外,見步驟 3);瀏覽器測試失敗時,
 該次執行的 artifact(`test-results`)有失敗當下的頁面截圖。上線後玩家進入首頁會看到這一版的介紹(按「確認」後不再跳出)。
 
 **忘了寫更新內容**時 CI 會在建置前失敗,線上維持原版本。補上更新內容並 push 後,刪掉
@@ -529,7 +533,12 @@ docker exec -it -u dev <容器 ID> tmux attach -t dev
 ## 測試
 
 ```bash
-python -m pytest        # 引擎規則、67 張卡逐卡效果、API 整合、整局劇本
+# 快速組(約 10 秒):引擎規則、逐卡效果、API 整合
+python -m pytest tests -m "not slow and not browser" -q
+
+# 全套(約 11 分鐘):兩部分合起來是全部測試,都要跑
+python -m pytest tests -m "not browser" -n 4 --dist loadfile -q   # 含自我對戰,4 個行程同時執行
+python -m pytest tests -m browser -q                             # 瀏覽器測試,依序執行
 ```
 
 ## 專案結構

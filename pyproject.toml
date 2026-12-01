@@ -11,6 +11,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "pytest>=8.0",
+    "pytest-xdist>=3.6",
     "httpx2>=2.12",
     "openpyxl>=3.1",
     "opencc-python-reimplemented>=0.1.7",
@@ -27,7 +28,7 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-# 開發中跑 pytest -m "not slow";歸檔 / 提交前跑全套(AGENTS.md「測試」)
+# 各時機要跑哪些測試、全套的指令見 AGENTS.md「測試」
 markers = [
   "slow: NPC 自我對戰與動畫等待類的瀏覽器測試(單項數秒以上),開發中可用 -m \"not slow\" 略過",
   "browser: 用到 Chromium 的瀏覽器測試(tests/conftest.py 自動標記)",
