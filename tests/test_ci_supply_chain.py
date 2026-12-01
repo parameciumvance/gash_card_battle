@@ -81,15 +81,23 @@ def test_deploy_still_requires_tests():
     assert deploy["build-and-push"]["needs"] == "test" and "if" not in deploy["build-and-push"]
 
 
-def test_full_suite_runs_in_two_complementary_parts():
+def test_full_suite_split_into_two_complementary_jobs():
+    # 兩部分在各自的機器同時執行。每個 part 剛好有一個 pytest 步驟:part 名稱對不上時,步驟全部略過也會顯示通過
     test = jobs(".github/workflows/test.yml")["test"]
     assert test["timeout-minutes"] == 45
-    steps = [s for s in test["steps"] if re.match(r"pytest\b", s.get("run", ""))]
-    assert [s["run"] for s in steps] == ['pytest -m "not browser" -n 4 --dist loadfile', "pytest -m browser"]
-    parallel, browser = steps
-    assert parallel["id"] == "parallel" and "if" not in parallel
-    assert browser["if"] == "${{ !cancelled() && steps.parallel.outcome != 'skipped' }}"   # 前一部分失敗也執行
+    assert test["strategy"] == {"fail-fast": False, "matrix": {"part": ["engine", "browser"]}}   # 一邊失敗,另一邊照常跑完
+    runs = {s["if"]: s["run"] for s in test["steps"] if re.match(r"pytest\b", s.get("run", ""))}
+    assert runs == {"matrix.part == 'engine'": 'pytest -m "not browser" -n 4 --dist loadfile',
+                    "matrix.part == 'browser'": "pytest -m browser"}
     assert not any(s.get("continue-on-error") for s in test["steps"]) and "continue-on-error" not in test
+
+
+def test_browser_part_installs_chromium_and_uploads_screenshots():
+    steps = jobs(".github/workflows/test.yml")["test"]["steps"]
+    install = next(s for s in steps if "playwright install" in s.get("run", ""))
+    assert install["if"] == "matrix.part == 'browser'"
+    upload = next(s for s in steps if "upload-artifact" in s.get("uses", ""))
+    assert upload["if"] == "failure() && matrix.part == 'browser'"
 
 
 # ---------------------------------------------------------------- lock 檔

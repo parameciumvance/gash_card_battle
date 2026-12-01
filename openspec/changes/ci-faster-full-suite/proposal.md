@@ -8,7 +8,7 @@ v1.5.0 發布時,同一個 commit 的全套測試在 CI 跑了三份(`main`、`d
 
 ## What Changes
 
-- 全套測試分成兩部分:不用瀏覽器的測試以 `pytest-xdist` 的 4 個 worker 同時執行(同一個測試檔在同一個行程),瀏覽器測試照舊依序執行。CI 和本機用同樣的指令。
+- 全套測試分成兩部分:不用瀏覽器的測試以 `pytest-xdist` 的 4 個 worker 同時執行(同一個測試檔在同一個行程),瀏覽器測試照舊依序執行。CI 和本機用同樣的指令;CI 以兩台機器同時執行兩部分。
 - CI 測試的上限由 30 分鐘改為 45 分鐘。
 - 推送到 `main`、`dev` 的 commit 已有遠端的 `v*` tag 時,跳過分支的測試,由 Deploy 測試;無法確認就照常測試。PR 與 Deploy 一律測試。
 - README 的發版步驟改為以 `git push --atomic` 一起推送分支和 tag。

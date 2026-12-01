@@ -36,6 +36,12 @@ jobs:
     needs: gate
     # gate 失敗或沒有輸出時照常測試;只有明確輸出 skip=true 才跳過
     if: ${{ !cancelled() && needs.gate.outputs.skip != 'true' }}
+    # 兩部分互補,合起來是全部測試(AGENTS.md「測試」的全套指令相同),各用一台機器同時執行;一邊失敗,另一邊照常跑完。
+    # 每個 part 都要有對應的 pytest 步驟:名稱對不上時步驟會全部略過卻顯示通過(tests/test_ci_supply_chain.py 檢查)
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [engine, browser]
     runs-on: ubuntu-latest
     timeout-minutes: 45   # 同一個 commit 曾從 21 分到超過 30 分(ci-faster-full-suite 之前);不設的話卡住的測試要 6 小時才失敗
     steps:
@@ -53,24 +59,26 @@ jobs:
       # 瀏覽器測試需要 Chromium;沒有時 tests/conftest.py 的 browser fixture 會整批略過。
       # 瀏覽器檔案依 playwright 版本快取;系統套件(--with-deps)每次以 apt 安裝
       - id: pw
+        if: matrix.part == 'browser'
         run: echo "version=$(python -c 'import importlib.metadata as m; print(m.version("playwright"))')" >> "$GITHUB_OUTPUT"
       - name: Cache Playwright browsers
+        if: matrix.part == 'browser'
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
-      - run: python -m playwright install --with-deps chromium-headless-shell
+      - if: matrix.part == 'browser'
+        run: python -m playwright install --with-deps chromium-headless-shell
 
-      # 兩部分互補,合起來是全部測試(AGENTS.md「測試」的全套指令相同)。不用瀏覽器的(含自我對戰)以 4 個行程同時執行,
-      # 同一個測試檔在同一個行程;瀏覽器測試有動畫計時,依序執行,前一部分有測試失敗時也執行
-      - id: parallel
+      # 不用瀏覽器的(含自我對戰)以 4 個行程同時執行,同一個測試檔在同一個行程;瀏覽器測試有動畫計時,依序執行
+      - if: matrix.part == 'engine'
         run: pytest -m "not browser" -n 4 --dist loadfile
-      - if: ${{ !cancelled() && steps.parallel.outcome != 'skipped' }}
+      - if: matrix.part == 'browser'
         run: pytest -m browser
 
       # 瀏覽器測試失敗時 tests/conftest.py 會截下當時的頁面
       - name: Upload failure screenshots
-        if: failure()
+        if: failure() && matrix.part == 'browser'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: test-results

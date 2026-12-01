@@ -34,7 +34,7 @@ CI SHALL 區分「一般提交」與「正式發布」兩種流程:push 或 pull
 ### Requirement: CI 執行全套測試
 CI 的測試套件 SHALL 是全套,包含瀏覽器測試:CI 環境 SHALL 安裝瀏覽器測試所需的 Chromium,瀏覽器測試 MUST NOT 因 CI 缺少瀏覽器而被略過。CI 的 Python 版本 SHALL 與 production 映像檔相同。同一分支有新的推送時,SHALL 取消該分支還在執行的舊測試;測試工作 SHALL 有 45 分鐘的逾時上限,卡住時以失敗結束。
 
-不用瀏覽器的測試 SHALL 以多個行程同時執行,同一個測試檔的測試 SHALL 在同一個行程執行;瀏覽器測試 SHALL 依序執行。兩部分合起來 MUST 涵蓋全部測試;前一部分有測試失敗時,後一部分 SHALL 照常執行,任一部分失敗時測試工作 SHALL 失敗。
+不用瀏覽器的測試 SHALL 以多個行程同時執行,同一個測試檔的測試 SHALL 在同一個行程執行;瀏覽器測試 SHALL 依序執行。兩部分 SHALL 在不同的機器同時執行,各自有逾時上限,合起來 MUST 涵蓋全部測試;其中一部分失敗時,另一部分 SHALL 照常跑完,任一部分失敗時整體測試 SHALL 失敗。
 
 #### Scenario: 瀏覽器測試在 CI 執行
 - **WHEN** CI 對一般 commit 執行測試套件
@@ -50,7 +50,7 @@ CI 的測試套件 SHALL 是全套,包含瀏覽器測試:CI 環境 SHALL 安裝�
 
 #### Scenario: 不用瀏覽器的測試失敗
 - **WHEN** 不用瀏覽器的測試有失敗
-- **THEN** 瀏覽器測試照常執行,最後測試工作以失敗結束
+- **THEN** 瀏覽器測試照常跑完,整體測試以失敗結束
 
 ### Requirement: 發布前的測試關卡
 推送版本號 tag 時,CI SHALL 先對該 tag 指向的 commit 執行全套測試,通過後才建置映像檔;這次測試 MUST NOT 因 commit 已有版本號 tag 而跳過;測試失敗時 MUST NOT 建置映像檔、MUST NOT 建立 GitHub Release,線上服務維持原版本。
