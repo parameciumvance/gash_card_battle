@@ -28,7 +28,7 @@ jobs:
     outputs:
       skip: ${{ steps.gate.outputs.skip }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: gate
         run: python3 tools/ci_tag_gate.py
 
@@ -46,8 +46,8 @@ jobs:
     timeout-minutes: 45   # 每個 part 各自計算;實測各約 9〜11 分,但機器差異很大(拆分前同一個 commit 從 21 分到超過 30 分);不設的話卡住的測試要 6 小時才失敗
     steps:
       - run: lscpu   # 記錄核心數與 CPU 型號:每次分到的機器不同,測試時間差很多時可以對照
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"   # 與 production 映像檔(python:3.14-slim)、開發容器相同
           cache: pip
@@ -63,7 +63,7 @@ jobs:
         run: echo "version=$(python -c 'import importlib.metadata as m; print(m.version("playwright"))')" >> "$GITHUB_OUTPUT"
       - name: Cache Playwright browsers
         if: matrix.part == 'browser'
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
@@ -79,7 +79,7 @@ jobs:
       # 瀏覽器測試失敗時 tests/conftest.py 會截下當時的頁面
       - name: Upload failure screenshots
         if: failure() && matrix.part == 'browser'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-results
           path: test-results/
