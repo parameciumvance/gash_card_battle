@@ -30,7 +30,21 @@ VPS 上的實際操作步驟(一次性設置、發布、卡圖、遷移與回退
 ## 發布與更新
 
 - CI 只在推送 `v*` tag 時建置映像檔並推上 GHCR(標上版號與 `latest`),一般 push 只跑測試。
-- **CI 測試**(ci-full-suite):`test.yml` 在 push / PR 到 `main`、`dev` 時執行全套,含瀏覽器測試(安裝 `chromium-headless-shell`;原本沒有安裝,`browser` fixture 啟動失敗而整批略過,CI 綠燈只代表引擎與 API)。Python 3.14 與 production 映像檔、開發容器相同(python-314:原本 CI 與正式站 3.12、開發容器 3.14,本機用到新版寫法要到 CI 才發現;改為一致升到 3.14。`requires-python` 仍為 `>=3.12`,3.12 下全套亦通過)。`cache: pip`、依 playwright 版本快取 `~/.cache/ms-playwright`(系統套件每次 apt 安裝);`concurrency` 以 `test-<ref>` 分組、取消同分支的舊執行;`timeout-minutes: 30`(平常約 10 分鐘,字型套件的鏡像站偶爾很慢)。
+- **CI 測試**(ci-full-suite):`test.yml` 在 push / PR 到 `main`、`dev` 時執行全套,含瀏覽器測試(安裝 `chromium-headless-shell`;原本沒有安裝,`browser` fixture 啟動失敗而整批略過,CI 綠燈只代表引擎與 API)。Python 3.14 與 production 映像檔、開發容器相同(python-314:原本 CI 與正式站 3.12、開發容器 3.14,本機用到新版寫法要到 CI 才發現;改為一致升到 3.14。`requires-python` 仍為 `>=3.12`,3.12 下全套亦通過)。`cache: pip`、依 playwright 版本快取 `~/.cache/ms-playwright`(系統套件每次 apt 安裝);`concurrency` 以 `test-<ref>` 分組、取消同分支的舊執行。
+- **全套測試分兩部分**(ci-faster-full-suite,2026-12-01):`pytest -m "not browser" -n 4 --dist loadfile`(含自我對戰)與 `pytest -m browser`,條件互補,合起來是全部測試。CI 以 `test` job 的 matrix(`part: [engine, browser]`)用兩台機器同時執行,本機依序執行兩個指令。
+  - **為什麼改**:v1.5.0 同一個 commit 的三份測試分別是 20.9 分、26.1 分與超過 30 分(逾時);如果逾時的是 Deploy 就無法發版。本機量測的 1378 秒中,不用瀏覽器的 slow 測試占 905 秒(幾乎都是自我對戰),瀏覽器占 467 秒,全部依序執行。
+  - **不用瀏覽器的部分**:自我對戰各自建立對局,適合同時執行。`--dist loadfile` 讓同一個檔案在同一個 worker,module 範圍的共用資料(如 `test_npc.py`)不重複產生。worker 固定 4 個(使用者選定):`-n auto` 在 16 核的開發機會占滿所有核心,在 4 個 CPU 的 CI 機器上則和 `-n 4` 相同。本機連跑 3 次的結果相同(232〜245 秒),測試行程的記憶體合計最高 614MB。以 `-n auto` 執行的那一次,因 VS Code 與 WSL 的連線中斷而沒有結果,無法確定和測試有沒有關係。
+  - **瀏覽器的部分**:有動畫計時,CPU 忙碌時可能不穩定,所以依序執行。只有 `browser` 安裝 Chromium、上傳失敗截圖;`engine` 的測試在找不到 Chromium 的環境執行過,結果相同。
+  - **`fail-fast: false`**:預設一邊失敗就會取消另一邊。每個 `part` 剛好對應一個 pytest 步驟;名稱對不上時,步驟會全部略過卻顯示通過,所以由 `tests/test_ci_supply_chain.py` 檢查。
+  - **為什麼用兩台機器**:原本在同一個 job 依序執行兩部分,但 CI 的 4 個 CPU 是 2 個實體核心 × 2 個執行緒,整個 job 仍要 1385 秒(737 + 614 秒)。安裝環境只要約 25 秒,拆分後從第一個 job 開始到全部結束共 639 秒(`engine` 560 秒、`browser` 632 秒)。本機約 11 分鐘(原本約 20〜23 分鐘)。
+  - **`timeout-minutes: 45`**(原本 30,每個 `part` 各自計算):機器之間差異很大,需要餘裕。測試開始時以 `lscpu` 記錄核心數與 CPU 型號,供比對。
+  - **確認狀態**:`Confirmed`(只平行不用瀏覽器的測試、4 個 worker、兩台機器、45 分鐘,使用者 2026-12-01)。瀏覽器測試同時執行、減少自我對戰的 seed 延後評估。
+- **跳過重複的測試**(ci-faster-full-suite):`test.yml` 的 `gate` job 執行 `tools/ci_tag_gate.py`。只有 push 到 `main` / `dev`,而且 `git ls-remote` 確認遠端有 `v*` tag 指向同一個 commit 時,才輸出 `skip=true`(annotated tag 比對 `^{}` 的 commit)。查詢失敗、逾時(30 秒)、輸出無法解析或未預期的錯誤都輸出 `skip=false`,並以 0 結束。
+  - `test` 以 `if: ${{ !cancelled() && needs.gate.outputs.skip != 'true' }}` 執行,`gate` 失敗或沒有輸出時照常測試。`gate` 沒有 job 層級的 `if`,每次都執行:被跳過的 job 可能影響後續 job 的執行條件。
+  - **Deploy 的測試不能跳過**:Deploy 以 `workflow_call` 使用同一份 `test.yml`,`event_name` 也是 `push`,只能以 `ref`(`refs/tags/v*`)區分。如果它的測試被跳過,`build-and-push` 可能仍會執行,變成沒測試就發布。所以條件只允許 `refs/heads/main` 與 `refs/heads/dev`,由 `tests/test_ci_tag_gate.py` 與 `tests/test_ci_supply_chain.py` 檢查。
+  - 發版時以 `git push --atomic origin main dev <tag>` 一起推送,分支的測試開始時 tag 已在遠端。分開推送時可能重複測試,但不會漏測。Deploy 失敗時不會建置,要重測就重跑 Deploy(重跑分支的測試會再次跳過)。
+  - 不採:以 commit SHA 為 `concurrency` 分組並互相取消(可能取消 Deploy 的測試);推送 `main` 時不測試(`dev` 和 Deploy 仍會重複,而且直接推送到 `main` 的提交沒有測試);查詢該 commit 已有的測試結果(三份幾乎同時開始,當下還沒有結果)。
+  - **確認狀態**:`Confirmed`(使用者 2026-12-01)。PR 的 `gate` 已在 CI 確認;分支和 tag 一起推送時跳過、Deploy 照常測試,要到下次發版才能在 CI 上確認。
 - **發布前的測試關卡**:`deploy.yml` 的 `test` job 以 `workflow_call` 呼叫同一份 `test.yml`,`build-and-push` 設 `needs: test`。兩邊用同一份定義,不會漏改;不採「查詢該 commit 的 Test 結果」,因為 tag 可能打在沒有對應 Test 執行的 commit 上。被呼叫時 `github.ref` 是 tag,concurrency 各自一組,不會取消別的發布。
 - **失敗截圖**:`tests/conftest.py` 的 `pytest_runtest_makereport` 在瀏覽器測試本體失敗時,截下 `browser` 所有 context 的頁面到 `test-results/`(fixture 尚未 teardown,頁面都還開著);`test.yml` 失敗時上傳為 artifact,保留 7 天。
 - **權限與釘版本**(ci-supply-chain,2026-11-11 盤點):repo 的預設 workflow 權限為唯讀;`test.yml` 宣告 `contents: read`(被 `workflow_call` 呼叫時也不會超過),`deploy.yml` 預設 `permissions: {}`,只有 `build-and-push` 可寫入。第三方 action 以 commit SHA 引用、註解版本號;CI 依 `requirements-dev.lock` 安裝。Dependabot 每週為 action、pip、Dockerfile、compose 開分組 PR 到 `dev`。守門測試 `tests/test_ci_supply_chain.py`。

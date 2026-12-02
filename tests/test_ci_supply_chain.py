@@ -7,6 +7,7 @@ import tomllib
 from pathlib import Path
 
 import pytest
+import yaml
 from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name
 
@@ -54,6 +55,49 @@ def test_ci_installs_from_hashed_lock():
     assert "pip install --require-hashes -r requirements-dev.lock" in test
     assert "pip install --no-deps --no-build-isolation -e ." in test
     assert 'pip install -e ".[dev]"' not in test
+
+
+# ---------------------------------------------------------------- 全套測試與跳過重複測試(ci-faster-full-suite)
+
+def jobs(rel: str) -> dict:
+    return yaml.safe_load(read(rel))["jobs"]
+
+
+def test_gate_always_runs_and_failure_does_not_skip_tests():
+    # gate 失敗或沒有輸出時照常測試;gate 不以 if 跳過(Deploy 呼叫時也執行,build-and-push 不受跳過的 job 影響)
+    test_jobs = jobs(".github/workflows/test.yml")
+    gate, test = test_jobs["gate"], test_jobs["test"]
+    assert "if" not in gate and gate["timeout-minutes"] <= 5
+    assert gate["outputs"] == {"skip": "${{ steps.gate.outputs.skip }}"}
+    step = next(s for s in gate["steps"] if s.get("id") == "gate")
+    assert step["run"] == "python3 tools/ci_tag_gate.py" and "if" not in step
+    assert test["needs"] == "gate"
+    assert test["if"] == "${{ !cancelled() && needs.gate.outputs.skip != 'true' }}"
+
+
+def test_deploy_still_requires_tests():
+    deploy = jobs(".github/workflows/deploy.yml")
+    assert deploy["test"]["uses"] == "./.github/workflows/test.yml" and "if" not in deploy["test"]
+    assert deploy["build-and-push"]["needs"] == "test" and "if" not in deploy["build-and-push"]
+
+
+def test_full_suite_split_into_two_complementary_jobs():
+    # 兩部分在各自的機器同時執行。每個 part 剛好有一個 pytest 步驟:part 名稱對不上時,步驟全部略過也會顯示通過
+    test = jobs(".github/workflows/test.yml")["test"]
+    assert test["timeout-minutes"] == 45
+    assert test["strategy"] == {"fail-fast": False, "matrix": {"part": ["engine", "browser"]}}   # 一邊失敗,另一邊照常跑完
+    runs = {s["if"]: s["run"] for s in test["steps"] if re.match(r"pytest\b", s.get("run", ""))}
+    assert runs == {"matrix.part == 'engine'": 'pytest -m "not browser" -n 4 --dist loadfile',
+                    "matrix.part == 'browser'": "pytest -m browser"}
+    assert not any(s.get("continue-on-error") for s in test["steps"]) and "continue-on-error" not in test
+
+
+def test_browser_part_installs_chromium_and_uploads_screenshots():
+    steps = jobs(".github/workflows/test.yml")["test"]["steps"]
+    install = next(s for s in steps if "playwright install" in s.get("run", ""))
+    assert install["if"] == "matrix.part == 'browser'"
+    upload = next(s for s in steps if "upload-artifact" in s.get("uses", ""))
+    assert upload["if"] == "failure() && matrix.part == 'browser'"
 
 
 # ---------------------------------------------------------------- lock 檔

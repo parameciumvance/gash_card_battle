@@ -1,6 +1,7 @@
 name: Test
 
-# 全套測試(含瀏覽器測試):push / PR 到 main、dev 時執行;Deploy 推 tag 時也以 workflow_call 先跑這一份,通過才建置
+# 全套測試(含瀏覽器測試):push / PR 到 main、dev 時執行;Deploy 推 tag 時也以 workflow_call 先跑這一份,通過才建置。
+# 推送到 main、dev 的 commit 已有遠端的 v* tag 時跳過(由 Deploy 測試);PR 與 Deploy 一律測試
 on:
   push:
     branches: [main, dev]
@@ -19,10 +20,32 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
+  # 判斷要不要跳過(條件見 tools/ci_tag_gate.py)。每次都執行,不以 if 跳過:Deploy 呼叫時,
+  # 被跳過的 job 可能影響 build-and-push 的執行條件
+  gate:
     runs-on: ubuntu-latest
-    timeout-minutes: 30   # 全套約 8 分鐘,字型套件的鏡像站偶爾很慢(曾 12 分鐘);不設的話卡住的測試要 6 小時才失敗
+    timeout-minutes: 5
+    outputs:
+      skip: ${{ steps.gate.outputs.skip }}
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - id: gate
+        run: python3 tools/ci_tag_gate.py
+
+  test:
+    needs: gate
+    # gate 失敗或沒有輸出時照常測試;只有明確輸出 skip=true 才跳過
+    if: ${{ !cancelled() && needs.gate.outputs.skip != 'true' }}
+    # 兩部分互補,合起來是全部測試(AGENTS.md「測試」的全套指令相同),各用一台機器同時執行;一邊失敗,另一邊照常跑完。
+    # 每個 part 都要有對應的 pytest 步驟:名稱對不上時步驟會全部略過卻顯示通過(tests/test_ci_supply_chain.py 檢查)
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [engine, browser]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45   # 每個 part 各自計算;實測各約 9〜11 分,但機器差異很大(拆分前同一個 commit 從 21 分到超過 30 分);不設的話卡住的測試要 6 小時才失敗
+    steps:
+      - run: lscpu   # 記錄核心數與 CPU 型號:每次分到的機器不同,測試時間差很多時可以對照
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
@@ -36,19 +59,26 @@ jobs:
       # 瀏覽器測試需要 Chromium;沒有時 tests/conftest.py 的 browser fixture 會整批略過。
       # 瀏覽器檔案依 playwright 版本快取;系統套件(--with-deps)每次以 apt 安裝
       - id: pw
+        if: matrix.part == 'browser'
         run: echo "version=$(python -c 'import importlib.metadata as m; print(m.version("playwright"))')" >> "$GITHUB_OUTPUT"
       - name: Cache Playwright browsers
+        if: matrix.part == 'browser'
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
-      - run: python -m playwright install --with-deps chromium-headless-shell
+      - if: matrix.part == 'browser'
+        run: python -m playwright install --with-deps chromium-headless-shell
 
-      - run: pytest
+      # 不用瀏覽器的(含自我對戰)以 4 個行程同時執行,同一個測試檔在同一個行程;瀏覽器測試有動畫計時,依序執行
+      - if: matrix.part == 'engine'
+        run: pytest -m "not browser" -n 4 --dist loadfile
+      - if: matrix.part == 'browser'
+        run: pytest -m browser
 
       # 瀏覽器測試失敗時 tests/conftest.py 會截下當時的頁面
       - name: Upload failure screenshots
-        if: failure()
+        if: failure() && matrix.part == 'browser'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: test-results
