@@ -1,6 +1,6 @@
 """正式站維運腳本(docker-deployment「維運腳本的連線」等):在本機執行,經 ssh 操作 VPS 部署目錄的 compose 服務。
 
-  python tools/vps.py status              唯讀:線上版本、容器狀態、卡圖張數、目前公告
+  python tools/vps.py status              唯讀:線上版本、執行統計、容器狀態、卡圖張數、目前公告
   python tools/vps.py cards [--force 卡號 ...]
                                           只上傳 VPS 上沒有的卡圖;--force 的卡覆蓋重傳
   python tools/vps.py announce FILE [--yes]
@@ -168,14 +168,27 @@ def cmd_clear(remote: Remote, base_url: str, out) -> int:
 
 # ---- status ----
 
+def print_runtime(runtime, out) -> None:
+    """/api/meta 的執行統計(NPC 思考與事件迴圈延遲);舊版伺服器沒有時說明取不到。"""
+    try:
+        npc, lag = runtime["npc_decide"], runtime["loop_lag"]
+        ms = lambda v: "—" if v is None else f"{v}ms"  # noqa: E731
+        print(f"NPC 思考:{npc['count']} 次(中位 {ms(npc['p50_ms'])}、p95 {ms(npc['p95_ms'])}、最大 {ms(npc['max_ms'])},"
+              f"超過 0.5 秒 {npc['slow']} 次,思考中 {npc['thinking']})", file=out)
+        print(f"事件迴圈延遲:近 {lag['window_s'] // 60} 分鐘 p95 {ms(lag['p95_ms'])},啟動以來最大 {ms(lag['max_ms'])}", file=out)
+    except (KeyError, TypeError):
+        print("執行統計:(無法取得)", file=out)
+
+
 def cmd_status(remote: Remote, base_url: str, out) -> int:
     try:
-        version = fetch_json(base_url, "/api/meta").get("version")
+        meta = fetch_json(base_url, "/api/meta")
         ann = fetch_json(base_url, "/api/announcement")["announcement"]
     except Exception as exc:  # noqa: BLE001
-        version = ann = None
+        meta, ann = {}, None
         print(f"無法連線 {base_url}:{exc}", file=out)
-    print(f"線上版本:{version or '(無法取得)'}", file=out)
+    print(f"線上版本:{meta.get('version') or '(無法取得)'}", file=out)
+    print_runtime(meta.get("runtime"), out)
     print("容器:", file=out)
     for line in remote.run(["ps", "--format", "{{.Service}}\t{{.Status}}"]).splitlines():
         print(f"  {line}", file=out)
@@ -190,7 +203,7 @@ def cmd_status(remote: Remote, base_url: str, out) -> int:
 def main(argv: list[str] | None = None, remote: Remote | None = None, out=None, ask=input) -> int:
     parser = argparse.ArgumentParser(prog="tools/vps.py", description="正式站維運(經 ssh 操作 VPS)")
     sub = parser.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("status", help="唯讀:線上版本、容器狀態、卡圖張數、目前公告")
+    sub.add_parser("status", help="唯讀:線上版本、執行統計、容器狀態、卡圖張數、目前公告")
     p_cards = sub.add_parser("cards", help="只上傳 VPS 上沒有的卡圖")
     p_cards.add_argument("--force", nargs="+", default=[], metavar="卡號", help="覆蓋重傳這些卡(換圖時用)")
     p_ann = sub.add_parser("announce", help="發布或撤下維護公告")

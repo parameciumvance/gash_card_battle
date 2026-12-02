@@ -84,6 +84,7 @@
 - `gash.version.app_version()` 依序取:環境變數 `GASH_VERSION`(Docker,CI 以 tag 名稱傳入)→ `git describe --tags --always --dirty`(開發環境)→ `dev`。行程內快取。
 - 以 tag 為版本號是因為部署只由推送 `v*` tag 觸發,tag 就是「線上是哪一版」;`pyproject.toml` 的 `version` 沒有在更新,不採用。
 - `/api/meta` 回傳 `version`;首頁免責聲明下方顯示,意見回報的環境資訊帶 `ver=`。
+- `/api/meta` 的 `runtime`(npc-decide-off-loop,2026-12-02):`src/gash/api/runtime_stats.py` 的 `STATS`,只在記憶體、重啟歸零。NPC 思考:總次數、最近 1000 次的中位數 / p95 / 最大、超過 0.5 秒的次數、目前思考中的數量。事件迴圈延遲:`lifespan` 的 task 每 0.5 秒 `asyncio.sleep`,記錄多睡的時間,最近 1200 筆(10 分鐘)算 p95,另記啟動以來的最大值。超過 0.5 秒時寫 WARNING(沒有設定 logging,WARNING 以上才會出現在 `docker logs`),房號只寫進 log。`/api/meta` 是公開端點,所以 `runtime` 只有統計數字,不含房號、玩家或牌組。放在 `/api/meta` 而不是新端點:`tools/vps.py status` 已經讀它。
 
 ## 後果預告(consequence-preview)
 

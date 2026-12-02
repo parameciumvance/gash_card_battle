@@ -121,7 +121,7 @@ API SHALL 提供 `GET /api/decks` 端點,回傳伺服器 `data/decks/` 目錄下
 - **THEN** level1 以英文字典中 `deck.level1` 的名稱顯示
 
 ### Requirement: 執行環境中繼資訊
-API SHALL 提供 `GET /api/meta` 回傳執行環境資訊:`assets`(卡圖安裝狀態:`installed`、既有張數 `count`、應有張數 `expected`、卡圖目錄 `install_dir`,未安裝時提示放置位置)與 `version`(版本號:Docker 部署為觸發建置的 git tag 名稱,開發環境為當下的 `git describe`,都取不到時為 `dev`)。`count` SHALL 只計卡圖目錄中的 `{卡號}.webp`(格式見 `card-data`「卡圖資產與備援」),其他格式的檔案 MUST NOT 計入。回應 MUST NOT 含 `tunnel_url`。
+API SHALL 提供 `GET /api/meta` 回傳執行環境資訊:`assets`(卡圖安裝狀態:`installed`、既有張數 `count`、應有張數 `expected`、卡圖目錄 `install_dir`,未安裝時提示放置位置)與 `version`(版本號:Docker 部署為觸發建置的 git tag 名稱,開發環境為當下的 `git describe`,都取不到時為 `dev`),以及 `runtime`(服務啟動以來的執行統計:NPC 思考的次數、近期的中位數 / p95 / 最大時間與超過門檻的次數、目前正在思考的 NPC 數,以及事件迴圈延遲的近期 p95 與最大值;MUST NOT 含房號、玩家或牌組等對局資訊)。`count` SHALL 只計卡圖目錄中的 `{卡號}.webp`(格式見 `card-data`「卡圖資產與備援」),其他格式的檔案 MUST NOT 計入。回應 MUST NOT 含 `tunnel_url`。
 
 #### Scenario: 卡圖未安裝時回報狀態
 - **WHEN** 卡圖目錄不存在時請求 `GET /api/meta`
@@ -137,7 +137,11 @@ API SHALL 提供 `GET /api/meta` 回傳執行環境資訊:`assets`(卡圖安裝�
 
 #### Scenario: 不回報通道網址
 - **WHEN** 前端請求 `GET /api/meta`
-- **THEN** 回應只含 `assets` 與 `version`,不含 `tunnel_url`
+- **THEN** 回應只含 `assets`、`version` 與 `runtime`,不含 `tunnel_url`
+
+#### Scenario: 回報執行統計
+- **WHEN** 服務啟動後 NPC 思考過 3 次,再請求 `GET /api/meta`
+- **THEN** `runtime` 的 NPC 思考次數為 3,並有中位數、p95 與最大時間
 
 ### Requirement: 卡圖靜態資源外部化
 卡圖目錄 SHALL 為環境變數 `GASH_ASSETS_DIR` 指定的目錄,設定時即使該目錄不存在也 MUST NOT 改用其他位置;未設定時 SHALL 為 repo 的 `frontend/assets/`。卡圖靜態路由(`/static/assets/`)SHALL 掛載自該目錄。目錄下沒有 `cards/` 時 SHALL 視為未安裝:伺服器照常啟動,遊戲可完整進行。

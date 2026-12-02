@@ -4,6 +4,8 @@
 """
 
 import asyncio
+import threading
+import time
 
 import pytest
 from fastapi import HTTPException
@@ -276,3 +278,66 @@ def test_spectators_cannot_use_cheat():
         players = [{"book": LEVEL1, "mp": 0}, {"book": LEVEL1, "mp": 0}]
         assert rejected(lambda: post_debug_state(code, DebugStateBody(players=players),
                                                  x_player_token=spectator), status=403) == "room.spectator"
+
+
+# ---------------------------------------------------------------- 思考不卡住事件迴圈(npc-decide-off-loop)
+
+def test_other_rooms_proceed_while_npc_thinks(monkeypatch):
+    # NPC 思考時(以會等待的假 decide 模擬),另一個房間的指令在它想完之前就處理完
+    thinking, release, finished = threading.Event(), threading.Event(), threading.Event()
+    api_decide = api.decide
+
+    def decide(game, player, level, rng):
+        thinking.set()
+        release.wait(timeout=3)
+        finished.set()
+        return api_decide(game, player, level, rng)
+
+    async def run():
+        other = await create_room(CreateRoom(mode="local"))
+        other_room = store.rooms[other["code"]]
+        monkeypatch.setattr(api, "decide", decide)
+        await create_room(CreateRoom(mode="npc", seed=SEED_NPC_FIRST))
+        while not thinking.is_set():
+            await asyncio.sleep(0.01)
+        seat = awaited_player(other_room.game)
+        cmd = {**default_command(other_room.game), "player": seat}
+        await asyncio.wait_for(send(other_room, other["player_tokens"][seat], cmd), 1)
+        done_before_npc = not finished.is_set()
+        release.set()
+        return done_before_npc
+
+    assert asyncio.run(run())
+
+
+def test_npc_thinks_on_snapshot_and_redecides_when_board_changes(monkeypatch):
+    # 依複本思考;思考期間玩家套用金手指時,不送出依舊局面得到的決定,依新局面重新思考
+    seen, games, rooms = [], [], []
+    first_started, first_release = threading.Event(), threading.Event()
+    api_decide = api.decide
+
+    def decide(game, player, level, rng):
+        games.append(game)
+        seen.append(game.state.players[1].mp)
+        if len(seen) == 1:
+            first_started.set()
+            first_release.wait(timeout=3)
+        return api_decide(game, player, level, rng)
+
+    async def run():
+        monkeypatch.setattr(api, "decide", decide)
+        body = await create_room(CreateRoom(mode="npc", seed=SEED_NPC_FIRST, npc_level="dummy"))
+        room = store.rooms[body["code"]]
+        rooms.append(room)
+        while not first_started.is_set():
+            await asyncio.sleep(0.01)
+        players = (await get_debug_state(room.code, x_player_token=body["player_token"]))["players"]
+        players[1]["mp"] = 20
+        await asyncio.wait_for(post_debug_state(room.code, DebugStateBody(players=players),
+                                                x_player_token=body["player_token"]), 1)
+        first_release.set()
+        await npc_idle(room)
+
+    asyncio.run(run())
+    assert seen[:2] == [2, 20]
+    assert all(g is not rooms[0].game for g in games)                        # 依複本思考

@@ -30,8 +30,10 @@ _kick_npc(room):輪到 NPC、且沒有執行中的驅動 task 時才建立 task
 
 _drive_npc(room):
   while 輪到 NPC:
-      version = 事件數
-      ranked = decide(...)           # 同步;例外時記錄並改用安全預設
+      async with 房間鎖:
+          version = 事件數
+          snapshot = decision_snapshot(game)     # 局面複本
+      ranked = await to_thread(decide, snapshot)  # 別的執行緒;例外時記錄並改用安全預設
       await 稍候(依首選指令型別)
       async with 房間鎖:
           事件數變了或已不是 NPC → continue(重新決定)
@@ -43,6 +45,13 @@ _drive_npc(room):
 - 先決定再稍候,才能依指令型別決定等多久:pass、同意進入戰鬥、不防禦、不翻頁為 `NPC_QUIET_DELAY`(1.2 秒),其他為 `NPC_ACTION_DELAY`(2.3 秒)。兩者略長於前端標準速度的聚焦展示(pass 1 秒、其他 2 秒),畫面才跟得上 NPC;跟不上時前端會自動加快(見 `battle-ui/design.md`)。
 - 稍候後在鎖內比對事件數,局面變了(例如套用金手指)就依新局面重新決定。
 - 每房只有一個驅動 task,加上鎖內的事件數比對,確保同一決策點只送出一次。
+- **思考在別的執行緒**(npc-decide-off-loop,2026-12-02):原本 `decide` 在事件迴圈上同步執行,思考期間所有房間的指令、推送與計時檢查都要等。現在在鎖內以 `gash.npc.decision_snapshot` 複製局面(state、jammer、jammer_coin、suspended 深層複製;引擎 rng 複製狀態;events 複製清單;db 共用),以 `asyncio.to_thread` 依複本思考。思考期間玩家可以改動原局面,送出前的事件數比對照舊攔下舊決定。`seat.rng` 只有這個房間的驅動會用,而且驅動會等思考完成,所以 NPC 的決定與原本相同(`npc-opponent`「NPC 決策可重現」)。
+  - GIL 的限制:同一時間只有一個執行緒在跑 Python,所以總計算量不變。  - 改動前後的實測(本機 16 核,8 局自我對戰之外另以 K 間 NPC 房同時對局量事件迴圈延遲):
+    - 壓力測試(NPC 停頓 0,20 秒):1 間 p95 160 → 55ms、最大 191 → 108ms;8 間 p95 519 → 189ms、最大 638 → 324ms。
+    - 真實停頓(30 秒):8 間 p95 2.5 → 3.8ms、最大 237 → 258ms;16 間 p95 22.8 → 19.9ms、最大 420 → 359ms,沒有明顯差異。
+    - 以 asyncio 除錯模式檢查:改動後,連喚醒 task、計時器這類很短的步驟偶爾也超過 50ms,事件迴圈在等 GIL。多個 NPC 同時思考時,事件迴圈要和它們輪流拿 CPU;NPC 自己的思考時間也被拉長(壓力測試 8 間最大 136 → 730ms)。
+    - 結論:一個 NPC 長時間思考時明顯改善;多個同時思考時幫助有限,要真正並行需行程池。使用者 2026-12-02 選擇維持這個 change,上線後依 `runtime` 統計決定是否做行程池。
+  - 行程池延後:正式站 2 顆 vCPU、平時 CPU 0.13%;依 `/api/meta` 的 `runtime`(`tools/vps.py status`)判斷。
 
 ## 對戰中人數
 
