@@ -285,3 +285,21 @@ def test_status_is_read_only(local_cards, live):
     assert "公告:m1" in out and "今晚維護" in out
     assert all(s.startswith("find ") for s in remote.scripts() if s != "{{.Service}}\t{{.Status}}")
     assert remote.uploaded == [] and remote.announcement
+
+
+
+def test_status_shows_runtime(local_cards, live):
+    live["remote"] = FakeRemote(cards=set())
+    live["meta"] = {"version": "v1.5.1", "runtime": {
+        "npc_decide": {"count": 120, "recent": 120, "p50_ms": 31, "p95_ms": 88, "max_ms": 240, "slow": 0, "thinking": 1},
+        "loop_lag": {"window_s": 600, "p95_ms": 4, "max_ms": 95}}}
+    code, out = run(["status"], live["remote"])
+    assert code == 0
+    assert "NPC 思考:120 次(中位 31ms、p95 88ms、最大 240ms,超過 0.5 秒 0 次,思考中 1)" in out
+    assert "事件迴圈延遲:近 10 分鐘 p95 4ms,啟動以來最大 95ms" in out
+
+
+def test_status_without_runtime(local_cards, live):
+    live["remote"] = FakeRemote(cards=set())                              # 舊版伺服器沒有 runtime
+    code, out = run(["status"], live["remote"])
+    assert code == 0 and "執行統計:(無法取得)" in out and "線上版本:v1.3.3" in out

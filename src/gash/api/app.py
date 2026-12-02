@@ -25,13 +25,14 @@ from ..engine.cards import DATA_DIR, card_db
 from ..engine.deck import DeckError, deck_warnings, load_deck, validate_deck
 from ..engine.seasons import deck_season, default_season, selectable_seasons
 from ..engine.engine import IllegalCommand, end_game, new_game, submit
-from ..engine.state import BOOK_SIZE, GAME_OVER
+from ..engine.state import BOOK_SIZE, GAME_OVER, Game
 from ..npc import LEVELS as NPC_LEVELS
-from ..npc import decide, submit_ranked
+from ..npc import decide, decision_snapshot, submit_ranked
 from ..paths import frontend_dir, resolve_assets
 from ..tutorial import TailsRng, opponent_commands, tutorial_decks
 from ..version import app_version
 from .rooms import NpcSeat, Room, RoomError, RoomStore
+from .runtime_stats import RuntimeStats, monitor_loop_lag, timed
 from . import tables as tables_mod
 from .tables import (ENDED, EMPTY, LEAVE, PLAYING, REMATCH, TABLE_TIMERS, TABLES, WAITING,
                      connected_seats)
@@ -51,6 +52,7 @@ if not ASSETS.installed:
 
 store = RoomStore()
 _locks: dict[str, asyncio.Lock] = {}
+STATS = RuntimeStats()          # NPC 思考與事件迴圈延遲(/api/meta 的 runtime)
 
 
 def _lock(code: str) -> asyncio.Lock:
@@ -59,9 +61,10 @@ def _lock(code: str) -> asyncio.Lock:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    task = asyncio.create_task(_timeout_loop())
+    tasks = [asyncio.create_task(_timeout_loop()), asyncio.create_task(monitor_loop_lag(STATS))]
     yield
-    task.cancel()
+    for task in tasks:
+        task.cancel()
 
 
 app = FastAPI(title="gash-card-battle", lifespan=lifespan)
@@ -397,7 +400,7 @@ async def get_deck_warnings(req: DeckWarningsRequest):
 
 @app.get("/api/meta")
 async def get_meta():
-    """執行環境資訊:卡圖安裝狀態與版本號(供前端顯示安裝提示與版本)。"""
+    """執行環境資訊:卡圖安裝狀態、版本號(供前端顯示安裝提示與版本)與執行統計(維運用)。"""
     cards_dir = ASSETS.dir / "cards"
     count = sum(1 for p in cards_dir.glob("*.webp")) if cards_dir.is_dir() else 0  # 只認 WebP,舊的 .jpg 不算
     return {
@@ -408,6 +411,7 @@ async def get_meta():
             "install_dir": str(ASSETS.dir),
         },
         "version": app_version(),
+        "runtime": STATS.snapshot(),   # NPC 思考與事件迴圈延遲的統計(不含對局資訊)
     }
 
 
@@ -1081,23 +1085,33 @@ def _kick_npc(room: Room) -> None:
     room.npc.task = asyncio.get_running_loop().create_task(_drive_npc(room))
 
 
-def _npc_decide(room: Room) -> list[dict]:
-    seat = room.npc
+def _npc_decide(game: Game, seat: NpcSeat, code: str) -> list[dict]:
+    """在別的執行緒依局面複本 game 思考(online-room「NPC 座位的驅動」)。seat.rng 只有這個房間的驅動會用,
+    驅動等思考完成才繼續,不會同時被兩個地方使用。"""
     try:
-        if seat.level == "tutorial":                   # 教學的腳本對手(tutorial「自由步驟的偏離」)
-            return opponent_commands(room.game, seat.seat)
-        return decide(room.game, seat.seat, seat.level, seat.rng)
+        with STATS.thinking():
+            if seat.level == "tutorial":               # 教學的腳本對手(tutorial「自由步驟的偏離」)
+                ranked, seconds = timed(opponent_commands, game, seat.seat)
+            else:
+                ranked, seconds = timed(decide, game, seat.seat, seat.level, seat.rng)
+        STATS.record_npc(seconds, room=code, level=seat.level)
+        return ranked
     except Exception:       # 模擬中的引擎錯誤不可拖垮房間:退回安全預設
-        _log.exception("NPC 決策失敗(房間 %s)", room.code)
+        _log.exception("NPC 決策失敗(房間 %s)", code)
         return []
 
 
 async def _drive_npc(room: Room) -> None:
-    """輪到 NPC 時連續出手:決策 → 稍候 → 局面沒變才送出(變了就重新決策)→ 廣播。"""
+    """輪到 NPC 時連續出手:在鎖內複製局面 → 在別的執行緒思考(不卡住事件迴圈)→ 稍候 →
+    局面沒變才送出(變了就重新思考)→ 廣播。"""
     game = room.game
     while _npc_turn(room):
-        version = len(game.events)
-        ranked = _npc_decide(room)
+        async with _lock(room.code):
+            if not _npc_turn(room):
+                break
+            version = len(game.events)
+            snapshot = decision_snapshot(game)
+        ranked = await asyncio.to_thread(_npc_decide, snapshot, room.npc, room.code)
         await _npc_pause(_npc_delay(ranked[0]) if ranked else NPC_QUIET_DELAY)
         async with _lock(room.code):
             if len(game.events) != version or not _npc_turn(room):

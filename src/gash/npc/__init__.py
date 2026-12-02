@@ -6,6 +6,7 @@ NPC 只透過 `determinize` 取得盤面副本,因此決策只取決於 NPC 看�
 
 from __future__ import annotations
 
+import copy
 import random
 
 from ..engine.awaiting import default_command
@@ -18,6 +19,18 @@ from .settle import try_submit, turn_end_value
 
 LEVELS = ("dummy", "normal")
 SAMPLES = 16      # 每個決策點的抽樣次數(所有候選共用同一組抽樣)
+
+
+def decision_snapshot(game: Game) -> Game:
+    """NPC 思考用的局面複本(online-room「NPC 座位的驅動」):思考在別的執行緒進行時,玩家的指令會改動原局面,
+    所以在房間的鎖內複製一份。decide 會讀到的都要複製:state、jammer、jammer_coin、suspended(深層複製)、
+    引擎 rng 的狀態(模擬以它建立副本)、events(推測對手魔書;事件發出後不再修改,只複製清單)。db 唯讀,共用。
+    _trigger_depth、replay_answers、mp_gain_replaced_by 只在 submit 執行期間使用,此時為初始值。"""
+    rng = random.Random()
+    rng.setstate(game.rng.getstate())
+    return Game(state=copy.deepcopy(game.state), rng=rng, db=game.db, events=list(game.events),
+                jammer=copy.deepcopy(game.jammer), jammer_coin=copy.deepcopy(game.jammer_coin),
+                suspended=copy.deepcopy(game.suspended), previewing=game.previewing)
 
 
 def decide(game: Game, player: int, level: str, rng: random.Random) -> list[dict]:

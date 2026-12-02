@@ -91,3 +91,4 @@ VPS 上的實際操作步驟(一次性設置、發布、卡圖、遷移與回退
   - 理由:10/12 的公告 `zh-CN` 是 `"123"`、`en` / `ja` 是 `"..."`,格式合法、伺服器照樣顯示;格式錯誤或 `until` 已過時伺服器默默視為沒有公告,發布的人不會知道。
   - 腳本因此要 import `gash`,只能在裝好專案的環境執行;與 `tools/release_notes.py`(CI 裸跑、只用標準函式庫)不同。
 - **發布後確認**:查詢公開網域的 `/api/announcement` 比對 `id`,同時確認了檔案位置、伺服器讀檔、通道與 Cloudflare。`/api/*` 不是 Cloudflare 預設快取的副檔名。
+- **狀態查詢的執行統計**(npc-decide-off-loop,2026-12-02):`status` 另外顯示 `/api/meta` 的 `runtime`(NPC 思考與事件迴圈延遲,見 battle-api/design.md),用來判斷是否需要 NPC 行程池。舊版伺服器沒有 `runtime` 時顯示「無法取得」,不影響其他項目。
