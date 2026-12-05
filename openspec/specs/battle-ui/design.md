@@ -535,3 +535,10 @@ Anim.apply(events, prevState, renderFn, actor)   每批事件排隊,前一批播
 ## 需求拆分(spec-long-requirements)
 
 需求內文超過 500 字會讓 `openspec validate --specs --strict` 失敗,2026-12-05 拆分如下,行為不變:「操作與決策互動」→「決策選項的呈現位置」;「非對戰術使用入口」→「非對戰術的使用限制」;「音效」→「音效與畫面同步」;「語言選擇」→「切換語言」;「身分行的寫法」→「多魔物戰術與專用指令的身分行」。原需求保留名稱與全部 scenario,移出的規則成為子需求,原處以「見「…」」指引;部分原 scenario 驗證的是子需求的規則,因 OpenSpec 的 MODIFIED 不能移走 scenario 而留在原需求,之後改到這些規則時再搬到子需求。
+
+## 兩張搭檔(season6-two-partners)
+
+- 搭檔欄依 `slot.partners` 逐張建立盤面卡片(`partnerEl(p, slot, pc)`),放大檢視 / 行動選單的 ctx 為 `{kind: "partner", p, uid, card}`;`slotPartner(slot, card)` 找那一張,`partnerButtons` 的指令一律帶 `card`。
+- 2 張時搭檔欄加 `two-partners`:欄位尺寸不變,兩張縮為 0.8 倍沿對角線錯開(先裝的在左上、後裝的在右下且在上層),卡名移到卡圖上方,兩張的卡名都不被蓋住。桌面與手機都以截圖確認。
+- 決策選項:`zone: "slot"` 且卡號是那隻魔物的搭檔,或 `zone: "partner"` 帶 `slot` 時,對應到 `玩家:uid:partner:卡號`,在原位置發光。
+- 動畫以 `data-card` 區分同一欄的兩張(`slotZoneSelector`)。

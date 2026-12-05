@@ -304,7 +304,7 @@ def test_card_discarded_names_slot_for_field_cards():
     s = slot0(g, 0)
     s.partner = "P-001"
     events = []
-    discard_partner(g, events, 0, s, "TEST")
+    discard_partner(g, events, 0, s, "P-001", "TEST")
     ev = next(e for e in events if e["type"] == "card_discarded")
     assert ev["zone"] == "partner" and ev["slot"] == s.uid
     s.partner = "P-001"

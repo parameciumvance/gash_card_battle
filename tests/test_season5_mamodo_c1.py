@@ -74,7 +74,7 @@ def test_m086_blocks_turn_back_partner_effect():
     slot.partner = "P-018"
     assert code(g, ability(0, slot, zone="partner")) == "ability.turn_back_blocked"
     snap = snapshot(g, 0)["players"][0]["slots"][0]
-    assert snap["partner_ability_block"] == "turn_back_blocked"
+    assert snap["partners"][0]["ability_block"] == "turn_back_blocked"
 
 
 def test_m086_not_when_its_effect_blocked():

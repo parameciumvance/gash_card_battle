@@ -492,6 +492,11 @@ reg.activated("M-106", mode="mp", mp_cost=1, timing="nonbattle", own_turn=True, 
 reg.activated("M-107", mode="mp", mp_cost=1, timing="nonbattle",
               effect=RestrictBothPlayers(flag=PARTNER_NO_DISCARD, duration=DUR_TURN))
 
+# W魔物(放出規則見 engine);「2枚までパートナーカードをつけられる」是規則文字;
+# 《スター&アイドル》同 M-049,保護這隻魔物的全部搭檔(card-effects「指魔物身上搭檔的效果文」)
+reg.max_partners("M-131", 2)
+reg.partner_discard_guard("M-131")
+
 reg.activated("Ex-002", mode="mp", mp_cost=2, timing="nonbattle", condition=HasOptions(OpponentMamodo()),
               effect=Choose(
     OpponentMamodo(), bind="slot", prompt="pick_opponent_mamodo",

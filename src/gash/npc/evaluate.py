@@ -74,8 +74,7 @@ def _board(game: Game, player: int) -> float:
         value = MAMODO_VALUE + POWER_VALUE * slot_power(game, player, slot) / 1000
         if slot.injured:
             value *= INJURED_FACTOR
-        if slot.partner:
-            value += PARTNER_VALUE
+        value += PARTNER_VALUE * len(slot.partners)
         total += value
     return total
 

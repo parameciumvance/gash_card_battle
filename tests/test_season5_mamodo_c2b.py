@@ -490,7 +490,7 @@ def test_e022_chooses_mamodo_to_attach():
     second = add_slot(g, 0, "M-001")
     first.partner = "P-001"
     from gash.engine.effects.primitives import discard_partner
-    discard_partner(g, [], 0, first, "TEST")
+    discard_partner(g, [], 0, first, "P-001", "TEST")
     assert "P-001" in st.players[0].discarded_this_turn
     g.rng = Rng(HEADS)
     submit(g, {"type": "use_book_card", "player": 0, "page": 2})

@@ -43,7 +43,7 @@ const TUTORIAL_STEPS = [
   { id: 2, action: (c) => c.type === "flip_pages" && c.count === 0,
     done: () => S.phase === "battle", target: () => tBarButton("ui.flip_0") },
   { id: 3, action: (c) => c.type === "play_card" && tMe().book[c.page - 1] === "P-001",
-    done: () => tMe().slots.some((s) => s.partner === "P-001"), target: () => tPageEl("P-001") },
+    done: () => tMe().slots.some((s) => (s.partners || []).some((x) => x.card === "P-001")), target: () => tPageEl("P-001") },
   { id: 4, next: true },
   { id: 5, action: (c) => c.type === "use_field_ability" && c.zone === "partner",
     done: () => tSeen("ability_used"), target: () => tSlotEl("M-001", "partner") },

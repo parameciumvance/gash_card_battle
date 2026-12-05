@@ -109,10 +109,10 @@ def test_discarded_partner_flies_to_discard_pile(browser, server):  # noqa: F811
     res = page.evaluate("""async () => {
         const me = S.turn_player, s = S.players[me].slots[0];
         S = {...S, players: S.players.map((ps, i) => i !== me ? ps
-            : {...ps, slots: ps.slots.map((x) => x.uid === s.uid ? {...x, partner: 'P-001'} : x)})};
+            : {...ps, slots: ps.slots.map((x) => x.uid === s.uid ? {...x, partners: [{card: 'P-001', owner: null, ability: null}]} : x)})};
         render();
         const after = {...S, players: S.players.map((ps, i) => i !== me ? ps
-            : {...ps, discard: [...ps.discard, 'P-001'], slots: ps.slots.map((x) => ({...x, partner: null}))})};
+            : {...ps, discard: [...ps.discard, 'P-001'], slots: ps.slots.map((x) => ({...x, partners: []}))})};
         applyPayload({state: after, actor: me, events: [{type: 'card_discarded', player: me, card: 'P-001',
             zone: 'partner', reason: 'TEST', slot: s.uid, seq: animSeq}]});
         await Anim.idle();
@@ -136,11 +136,11 @@ def test_borrowed_partner_flies_to_owner_discard_pile(browser, server):  # noqa:
     res = page.evaluate("""async () => {
         const me = S.turn_player, opp = 1 - me, s = S.players[me].slots[0];
         S = {...S, players: S.players.map((ps, i) => i !== me ? ps
-            : {...ps, slots: ps.slots.map((x) => x.uid === s.uid ? {...x, partner: 'P-002', partner_owner: opp} : x)})};
+            : {...ps, slots: ps.slots.map((x) => x.uid === s.uid ? {...x, partners: [{card: 'P-002', owner: opp, ability: null}]} : x)})};
         render();
         const after = {...S, players: S.players.map((ps, i) =>
             i === opp ? {...ps, discard: [...ps.discard, 'P-002']}
-            : {...ps, slots: ps.slots.map((x) => ({...x, partner: null, partner_owner: null}))})};
+            : {...ps, slots: ps.slots.map((x) => ({...x, partners: []}))})};
         applyPayload({state: after, actor: me, events: [{type: 'card_discarded', player: me, owner: opp,
             card: 'P-002', zone: 'partner', reason: 'cost', slot: s.uid, seq: animSeq}]});
         await Anim.idle();
@@ -169,7 +169,7 @@ FROM_DISCARD = """async (borrowed) => {
     const after = {...S, players: S.players.map((ps, i) => {
         let x = i === src ? {...ps, discard: ps.discard.slice(0, -1)} : ps;
         if (i === me) x = {...x, slots: x.slots.map((y) => y.uid === s.uid
-            ? {...y, partner: 'P-002', partner_owner: borrowed ? opp : null} : y)};
+            ? {...y, partners: [{card: 'P-002', owner: borrowed ? opp : null, ability: null}]} : y)};
         return x;
     })};
     const ev = {type: 'card_played', player: me, card: 'P-002', slot: s.uid, zone: 'partner',

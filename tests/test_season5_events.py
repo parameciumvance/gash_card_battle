@@ -309,7 +309,7 @@ def test_pr014_partner_not_discarded_by_opponent():
     opp_ctx = {"player": 1}
     assert OpponentPartneredMamodo(discard=True).options(g, opp_ctx) == []
     from gash.engine.engine import discard_attached_partner
-    discard_attached_partner(g, [], 0, slot, reason="test")             # 離場後保護結束
+    discard_attached_partner(g, [], 0, slot, slot.partner, reason="test")             # 離場後保護結束
     slot.partner = "P-001"
     assert OpponentPartneredMamodo(discard=True).options(g, opp_ctx) != []
 

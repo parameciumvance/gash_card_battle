@@ -12,7 +12,7 @@
 以下欄位對所有視角相同,因為內容本來就是公開資訊:
 
 - `consecutive_passes`:非戰鬥中雙方連續 pass 的次數(引擎判斷結束戰鬥階段用的同一個值),供回合轉盤顯示「再 pass 就換人」;pass 是公開的行動結果。戰鬥效果步驟的 `effect_passes` 不送。
-- 持有者私有的 `ability_block` / `partner_ability_block` / `borrowed_block`(disabled-reasons):引擎 `ability_block` 的原因代碼,與 `use_field_ability` / `use_borrowed_effect` 共用同一個函式(指令把代碼對回原本的錯誤碼,三種時機都是 `ability.timing`)。使用條件可能看非公開資訊(例如自己的魔書),所以只給持有者,比照 `play_block`。不含行動權:前端另外依時機說明。
+- 持有者私有的 `ability_block`(魔物槽與 `partners` 每項)/ `borrowed_block`(disabled-reasons):引擎 `ability_block` 的原因代碼,與 `use_field_ability` / `use_borrowed_effect` 共用同一個函式(指令把代碼對回原本的錯誤碼,三種時機都是 `ability.timing`)。使用條件可能看非公開資訊(例如自己的魔書),所以只給持有者,比照 `play_block`。不含行動權:前端另外依時機說明。
 - 持有者私有的戰術 `users[].power` / `power_breakdown`(spell-power-preview):引擎 `spell_power_preview` 以不掛到狀態上的假設 `BattleState` 呼叫 `side_breakdown`,與魔力勝負同一個計算;因為不改 `state.battle`,戰鬥中的效果(戰鬥開始時才掛上的待命加成、追加費用、對手的效果)自然不計,畫面上註明。不在複製的遊戲上模擬宣告:宣告可能要選擇與擲硬幣(使用者同意以註明處理)。
   - 戰術自身確定的宣告時加成(consequence-preview):`_declare_bonus_preview` 在該戰術的 `on_declare` 效果樹上做唯讀預覽,只求值依公開狀態的條件(`SideIs`、`OpponentUsedAttrLastTurn`),自身魔力加成節點照實戰寫進假設戰鬥的 `<side>_spell_power`;`Coin`、`Choose` 等與其下的效果、不認得的節點都略過——最多少算,不會多算。新手回饋:S-092 預估 8000、攻擊時實際 10000,正好影響賈修的不可防禦門檻。目前涵蓋 S-016、S-017、S-092、Ex-043;S-040、S-108 在擲硬幣下。一方依圖示,攻防兩用依是否回合玩家(`_preview_side`)。
 - 玩家的 `end_flip_loses`:本回合結束時強制翻頁會落敗(引擎 `end_flip_loses`),由翻開的頁與作用中的待命算出,都是公開資訊。放在伺服器而不讓前端從 `pos` 與 `effects` 推算,是為了規則只有一處,之後有新的跳過翻頁效果時不會漏改前端。
@@ -106,3 +106,9 @@
 ## 需求拆分(spec-long-requirements)
 
 需求內文超過 500 字會讓 `openspec validate --specs --strict` 失敗,2026-12-05 拆分如下,行為不變:「狀態快照與資訊隱藏」→「翻開頁對他人公開的例外」(使用中頁、P-024)。原需求保留名稱與全部 scenario,移出的規則成為子需求,原處以「見「…」」指引;部分原 scenario 驗證的是子需求的規則,因 OpenSpec 的 MODIFIED 不能移走 scenario 而留在原需求,之後改到這些規則時再搬到子需求。
+
+## 魔物槽的搭檔清單(season6-two-partners)
+
+- `_slot_view` 輸出 `partners`(`_partner_view`:`card`、`owner`、`ability`、`action_discard`、`ability_used`,持有者另有 `ability_block`),取代單一搭檔的欄位。兩種來源並存會讓前端有兩套讀法,所以不保留舊欄位。
+- 卡號、持有者與效果資訊本來就公開(卡在場上);`ability_block` 依引擎判斷,可能看非公開資訊,比照魔物槽只給持有者。
+- 持續效果清單中搭檔的常駐效果(P-031 / P-038 等)逐張列出。

@@ -208,7 +208,7 @@ def test_p001_disabled_on_opponent_turn(page):
     send(page, {"type": "flip_pages", "player": tp, "count": 0})
     gash = page.evaluate(f"S.players[{tp}].slots[0].uid")
     send(page, {"type": "play_card", "player": tp, "page": pos, "slot_uid": gash})
-    page.wait_for_function(f"S.players[{tp}].slots[0].partner === 'P-001'")
+    page.wait_for_function(f"S.players[{tp}].slots[0].partners[0]?.card === 'P-001'")
     send(page, {"type": "pass", "player": op})
     send(page, {"type": "pass", "player": tp})
     page.wait_for_function(f"S.turn_player === {op} && S.phase === 'start'")
@@ -404,7 +404,7 @@ def _two_gash(page, first_partner=None):
     page.wait_for_function(f"S.players[{tp}].open_pages.some((e) => e.card === 'P-001')")
     page.evaluate(f"""S = {{...S, players: S.players.map((ps, i) => i !== {tp} ? ps : {{...ps,
       slots: [{{...ps.slots[0], partner: {repr(first_partner) if first_partner else 'null'}}},
-              {{...ps.slots[0], uid: 900, partner: null, column: 1}}],
+              {{...ps.slots[0], uid: 900, partners: [], column: 1}}],
       open_pages: ps.open_pages.map((e) => e.page !== {pos} ? e : {{...e, play_block: null,
         targets: {'[900]' if first_partner else '[ps.slots[0].uid, 900]'}}})}})}}; render()""")
     stub_send(page)
@@ -446,7 +446,7 @@ def test_partner_follows_snapshot_targets_with_m047(page):
     button = page.locator("#zoom-actions button", has_text="放出")
     assert button.is_enabled()
     button.click()
-    page.wait_for_function(f"S.players[{tp}].slots[0].partner === 'P-001'")
+    page.wait_for_function(f"S.players[{tp}].slots[0].partners[0]?.card === 'P-001'")
     assert page.evaluate(f"S.players[{tp}].slots[0].uid") == uid
 
 

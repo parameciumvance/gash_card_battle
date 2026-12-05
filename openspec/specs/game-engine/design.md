@@ -142,7 +142,7 @@ negated                                                                ← 無�
 
 ## 場上卡片的持有者(M-058)
 
-- `MamodoSlot.partner_owner` 記錄借來的搭檔的持有者(None 為魔物槽的玩家)。搭檔被棄掉一律經 `engine.discard_attached_partner`:進持有者的捨て札、清掉 `partner` 與 `partner_owner`;`card_discarded` 的 `player` 維持魔物槽的玩家(前端從原位置播放),`owner` 為持有者。新增棄掉搭檔的路徑時要用它,不可直接 `to_discard`。
+- `PartnerCard.owner` 記錄借來的搭檔的持有者(None 為魔物槽的玩家)。搭檔被棄掉一律經 `engine.discard_attached_partner(game, batch, player, slot, card, ...)`:進持有者的捨て札、從 `slot.partners` 移除那一張;`card_discarded` 的 `player` 維持魔物槽的玩家(前端從原位置播放),`owner` 為持有者。新增棄掉搭檔的路徑時要用它,不可直接 `to_discard`。
 - 不在 `to_discard` 依卡號查持有者:雙方可以有同號的卡,卡號不足以區分。
 - 快照與ジャマー還原複製整個魔物槽,持有者一起還原。疊放繼承搭檔時持有者一起繼承。
 - 把借來的卡放回魔書的效果尚未實作(PR-016 等);實作時依持有者放回對方的魔書。
@@ -430,3 +430,13 @@ Python 的呼叫堆疊不能存進 state,所以誘發效果要決策時,不在�
 ## 需求拆分(spec-long-requirements)
 
 需求內文超過 500 字會讓 `openspec validate --specs --strict` 失敗,2026-12-05 拆分如下,行為不變:「ジャマー的使用時機與對應動作」→「事件卡的干擾」(Ex-096)。原需求保留名稱與全部 scenario,移出的規則成為子需求,原處以「見「…」」指引;部分原 scenario 驗證的是子需求的規則,因 OpenSpec 的 MODIFIED 不能移走 scenario 而留在原需求,之後改到這些規則時再搬到子需求。
+
+## 搭檔清單與可裝張數(season6-two-partners)
+
+- `MamodoSlot.partners: list[PartnerCard]`(`card`、`owner`),依裝上的順序。`src/` 一律用清單(`partners`、`partner_cards`、`partner_of(card)`);`partner` / `partner_owner` 屬性只給測試建立局面,`tests/test_two_partners.py` 掃描 `src/` 確保沒有用到,避免某處只看第 1 張。
+- 可裝張數:`registry.MAX_PARTNERS`(`reg.max_partners(number, n)`,預設 1,M-131 為 2),看最上層的卡;`engine.partner_limit` / `has_partner_room` 取代「沒有搭檔」的判斷(`partner_targets`、效果的裝上)。上限是規則文字,不受「使えない」影響。
+- 用到搭檔的地方分三類:全部(離場一起棄、保護與限制、場上卡清單、常駐效果、NPC 評估)逐張處理;選一張(「パートナー1枚を選ぶ」、E-027)以 (魔物槽, 卡號) 為選項;指定一張(`use_field_ability` / `use_action_effect` 的 `card`、Ex-054 綁定的那張 `PARTNER_LOCKED`、PR-014 的 `partner_guard`)以卡號比對。同一隻魔物的兩張不會同名,所以 (魔物槽, 卡號) 可唯一指出一張。
+- 選項值:`primitives.partner_value` 在只裝 1 張時為魔物槽 UID(既有的寫法),2 張時為 `"{uid}:{卡號}"`;場上卡的選項(`field_partner_value`)為 `"{玩家}:partner:{uid}"`,2 張時加 `":{卡號}"`。`chosen_partner` 解回 (slot, 卡號)。
+- 指令:`command_partner` 取 `card`;只有 1 張時可省略,2 張而沒有指定時拒絕(`<prefix>.partner_ambiguous`),不自動挑第一張。
+- W 放出的保留選擇:`w_keep_choice_needed` 在對應的搭檔超過 W 魔物的上限時,以決策 `pick_partner_to_keep`(`reg.CHOICE_RESOLVERS`)由持有者選,選完以 `keep_partner` 重新執行 `_play_card`。E-027 的同名決策走效果樹(有 CHOICE_KEY),不衝突。以效果放出 W 魔物(`DeployMamodoFromBook` / `DeployMamodoFromDiscard`)時走效果樹的 `PLACE_W`(`Choose(WKeepPartnerOptions)` 再 `PlaceWMamodo`),同一個決策種類。疊放後對應的搭檔超過上限,目前的卡池不會發生,沒有實作選擇,出現這種卡時再處理。
+- 費用棄掉的還原(`_discard_return`)與ジャマー的快照都記整個清單。

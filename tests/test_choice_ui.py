@@ -120,7 +120,7 @@ def test_partner_target_marked_on_partner(page):
     p = start(page)
     uid = page.evaluate("""(p) => {
         S = {...S, players: S.players.map((x, i) => i === p
-            ? {...x, slots: [{...x.slots[0], partner: 'P-001'}]} : x)};
+            ? {...x, slots: [{...x.slots[0], partners: [{card: 'P-001', owner: null, ability: null}]}]} : x)};
         return S.players[p].slots[0].uid;
     }""", p)
     set_pending(page, {"kind": "pick_opponent_partner", "player": 1 - p, "source": None,

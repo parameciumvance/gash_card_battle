@@ -132,6 +132,7 @@ RULE_SPELL_COMPAT: dict[str, Callable] = {}
 
 # 同名魔物同場上限(未註冊=1;M-024=2)
 MAX_COPIES: dict[str, int] = {}
+MAX_PARTNERS: dict[str, int] = {}   # 魔物可裝的搭檔張數(預設 1;M-131「2枚までパートナーカードをつけられる」)
 
 # [IN PLAY] 事件型觸發器: 事件型別 -> [(卡號, fn(game, batch, owner, slot, event))]
 TRIGGERS: dict[str, list[tuple[str, Callable]]] = {}
@@ -492,6 +493,13 @@ def max_copies(number: str, n: int):
     if number in MAX_COPIES:
         raise ValueError(f"{number} 的 max_copies 已登記")
     MAX_COPIES[number] = n
+
+
+def max_partners(number: str, n: int):
+    """魔物可裝的搭檔張數(未登記 = 1;M-131)。是卡片的規則文字(不是《》效果),不受「使えない」影響。"""
+    if number in MAX_PARTNERS:
+        raise ValueError(f"{number} 的 max_partners 已登記")
+    MAX_PARTNERS[number] = n
 
 
 def jammer(number: str, *, mp_cost: int = 0, discard_self: bool = False, on: str = "mamodo_effect",

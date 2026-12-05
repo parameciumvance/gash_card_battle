@@ -12,7 +12,10 @@ from tests.test_level2 import book, mk, to_battle
 
 
 def block(g, viewer=0, player=0, field="ability_block"):
-    return snapshot(g, viewer)["players"][player]["slots"][0].get(field, "absent")
+    slot = snapshot(g, viewer)["players"][player]["slots"][0]
+    if field == "partner_ability_block":                                  # 搭檔的欄位在 partners 清單裡
+        return slot["partners"][0].get("ability_block", "absent") if slot["partners"] else None
+    return slot.get(field, "absent")
 
 
 def restrict(g, p, flag, slot=None):

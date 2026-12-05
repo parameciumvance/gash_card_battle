@@ -327,7 +327,7 @@ def test_m107_own_effect_cannot_discard_own_partner():
     g = _m107()
     st = g.state
     batch = []
-    assert discard_partner(g, batch, 0, slot0(g, 0), "TEST") is None
+    assert discard_partner(g, batch, 0, slot0(g, 0), "P-012", "TEST") is None
     assert slot0(g, 0).partner == "P-012"
     assert [e["type"] for e in batch] == ["partner_discard_prevented"]
 

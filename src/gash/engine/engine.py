@@ -23,7 +23,7 @@ from .state import (
     DUR_UNTIL_END_OWN_NEXT_TURN, GAME_OVER, MAMODO_LOCKED, MAX_FIELD_MAMODO, NO_ATTACK_SPELL, NO_DEFENSE,
     NO_ATTACK, NO_DEFENSE_SPELL_SLOT, NO_EFFECTS_AND_SPELLS, NO_EVENTS, NO_MAMODO_EFFECTS, NO_NAMED_SPELLS,
     ATTACK_ONCE, EFFECTS_LOCKED, FIELD_LOCKED, MAMODO_EFFECTS_LOCKED, NO_PARTNER_ATTACH, PARTNER_LOCKED, NO_DISCARD_COST_EFFECTS, NO_MP_GAIN, PARTNER_NO_DISCARD, NO_STONE_TABLET_EFFECTS, NO_PARTNER_EFFECTS, NO_PROTECT, NO_PROTECT_SLOT, NO_SPELLS, ONLY_MAMODO, PROTECT_ONLY, SETUP, START, STEP_DEFENSE, STEP_EFFECTS,
-    BattleState, FieldCard, Game, GameState, MamodoSlot, Modifier, PendingChoice, PlayerState, Standby,
+    BattleState, FieldCard, Game, GameState, MamodoSlot, Modifier, PartnerCard, PendingChoice, PlayerState, Standby,
     TapeRng, TriggerSuspended,
     free_column, place_slot, slot_columns,
 )
@@ -106,7 +106,7 @@ def power_breakdown(game: Game, player: int, slot: MamodoSlot, _visited: frozens
             items.append(_item("modifier", m.source, m.amount))
         # E-023:所有裝有搭檔的魔物 +N
         if (m.kind == "power_partnered" and m.active(st.turn_no)
-                and m.target_player == player and slot.partner):
+                and m.target_player == player and slot.partners):
             items.append(_item("partnered", m.source, m.amount))
         # E-048:所有魔物 +N × 當下自己場上的魔物數(每次查詢重算)
         if m.kind == "power_per_own_mamodo" and m.active(st.turn_no) and m.target_player == player:
@@ -301,8 +301,8 @@ def mamodo_effect_block(game: Game, player: int, slot: MamodoSlot) -> str | None
 def effect_block_sources(game: Game, player: int, slot: MamodoSlot, number: str) -> list[str]:
     """「このカードが場にある→」的效果被「使えない」擋下時,造成限制的來源卡號(依限制的建立順序、去重);
     沒被擋時為空。number 是 slot 的搭檔時看「パートナーの効果を使えない」,否則看這隻魔物的「魔物の効果を使えない」。"""
-    if number == slot.partner:
-        sources = partner_effect_block_sources(game, player, slot)
+    if number in slot.partner_cards:
+        sources = partner_effect_block_sources(game, player, slot, number)
     else:
         sources = [source for _, source in _mamodo_effect_blocks(game, player, slot)]
     return list(dict.fromkeys(sources))
@@ -316,14 +316,16 @@ def note_effect_blocked(game: Game, batch: list[dict], player: int, slot: Mamodo
     return bool(sources)
 
 
-def partner_effect_block_sources(game: Game, player: int, slot: MamodoSlot | None) -> list[str]:
-    """「パートナーの効果を使えない」:擋下 slot 身上搭檔效果的限制來源卡號——整個玩家的 NO_PARTNER_EFFECTS,
-    加上這隻魔物的 EFFECTS_LOCKED(Ex-071;限制綁在魔物上,之後才裝上的搭檔也算)。slot 為 None 時只看玩家層級。"""
+def partner_effect_block_sources(game: Game, player: int, slot: MamodoSlot | None,
+                                 card: str | None = None) -> list[str]:
+    """「パートナーの効果を使えない」:擋下 slot 身上搭檔 card 的效果的限制來源卡號——整個玩家的 NO_PARTNER_EFFECTS,
+    加上這隻魔物的 EFFECTS_LOCKED(Ex-071;限制綁在魔物上,之後才裝上的搭檔也算,2 張都算)與綁在 card 的
+    PARTNER_LOCKED(Ex-054)。slot 為 None 時只看玩家層級。"""
     out = [m.source for m in _restrictions(game, player)
            if m.flag == NO_PARTNER_EFFECTS or (m.flag == EFFECTS_LOCKED and slot is not None
                                                and m.target_slot == slot.uid)
            or (m.flag == PARTNER_LOCKED and slot is not None and m.target_slot == slot.uid
-               and m.data.get("card") == slot.partner)]   # Ex-054:選定時裝著的那張搭檔
+               and card is not None and m.data.get("card") == card)]   # Ex-054:選定時裝著的那張搭檔
     if slot is not None and slot.petrified:                # 石版状態の魔物についたパートナーの効果は使えません
         out.append(slot.top)
     return out + last_page_lock_sources(game, player)     # Ex-051
@@ -449,8 +451,8 @@ def field_card_locked(game: Game, player: int, fc) -> bool:
                                   for m in _restrictions(game, player))
 
 
-def partner_effects_blocked(game: Game, player: int, slot: MamodoSlot | None) -> bool:
-    return bool(partner_effect_block_sources(game, player, slot))
+def partner_effects_blocked(game: Game, player: int, slot: MamodoSlot | None, card: str | None = None) -> bool:
+    return bool(partner_effect_block_sources(game, player, slot, card))
 
 
 def card_effect_blocked(game: Game, player: int, slot: MamodoSlot, number: str) -> bool:
@@ -463,8 +465,9 @@ def _opponent_family_blocks(game: Game, player: int) -> list[tuple[str, tuple[st
     opp = 1 - player
     out = []
     for s in game.state.players[opp].slots:
-        if s.partner in reg.BLOCK_OPPONENT_FAMILY and not partner_effects_blocked(game, opp, s):
-            out.append((s.partner, reg.BLOCK_OPPONENT_FAMILY[s.partner]))
+        for card in s.partner_cards:
+            if card in reg.BLOCK_OPPONENT_FAMILY and not partner_effects_blocked(game, opp, s, card):
+                out.append((card, reg.BLOCK_OPPONENT_FAMILY[card]))
     return out
 
 
@@ -474,8 +477,8 @@ def _opponent_event_locks(game: Game, player: int) -> list[str]:
     opp = 1 - player
     if st.phase != BATTLE or st.turn_player != opp:
         return []
-    return [s.partner for s in st.players[opp].slots
-            if s.partner in reg.OPPONENT_EVENT_LOCK and not card_effect_blocked(game, opp, s, s.partner)]
+    return [card for s in st.players[opp].slots for card in s.partner_cards
+            if card in reg.OPPONENT_EVENT_LOCK and not card_effect_blocked(game, opp, s, card)]
 
 
 def attack_undefendable(game: Game, battle: BattleState) -> bool:
@@ -637,7 +640,7 @@ def reveals_open_pages(game: Game, viewer, player: int) -> bool:
     if viewer not in (0, 1) or viewer == player or book_hidden(game, player):   # M-079
         return False
     return any(number in reg.REVEAL_OPPONENT_PAGES and not card_effect_blocked(game, viewer, s, number)
-               for s in game.state.players[viewer].slots for number in (s.top, s.partner) if number)
+               for s in game.state.players[viewer].slots for number in (s.top, *s.partner_cards))
 
 
 def _full_immune(game: Game, player: int) -> str | None:
@@ -954,7 +957,7 @@ def same_name_copies(game: Game, player: int, card: CardDef) -> int:
         if any(mamodo_name(game, s) != card.name_ja for s in same):
             return max(len(same), reg.MAX_COPIES.get(card.number, 1))
         return len(same)
-    return sum(1 for s in slots if s.partner and game.db[s.partner].name_ja == card.name_ja)
+    return sum(1 for s in slots for p in s.partner_cards if game.db[p].name_ja == card.name_ja)
 
 
 def same_name_in_play(game: Game, player: int, card: CardDef) -> bool:
@@ -978,15 +981,17 @@ def discard_field_card(game: Game, batch: list[dict], player: int, fc: FieldCard
     return fc.card
 
 
-def discard_attached_partner(game: Game, batch: list[dict] | None, player: int, slot: MamodoSlot,
+def discard_attached_partner(game: Game, batch: list[dict] | None, player: int, slot: MamodoSlot, card: str,
                              reason: str, source: str | None = None) -> str:
-    """把 player 的 slot 所裝的搭檔棄掉,進持有者的捨て札(M-058 借來的搭檔進對手的,
+    """把 player 的 slot 所裝的搭檔 card 棄掉,進持有者的捨て札(M-058 借來的搭檔進對手的,
     game-engine「場上卡片的持有者」)。batch 為 None 時不發事件(還原時補回,事件已在當時發出)。"""
-    number = slot.partner
-    owner = player if slot.partner_owner is None else slot.partner_owner
-    slot.partner = slot.partner_owner = None
+    pc = slot.partner_of(card)
+    number = pc.card
+    owner = player if pc.owner is None else pc.owner
+    slot.partners.remove(pc)
     game.state.modifiers = [m for m in game.state.modifiers   # PR-014:保護綁在那張搭檔,離場就結束
-                            if not (m.kind == "partner_guard" and m.target_slot == slot.uid)]
+                            if not (m.kind == "partner_guard" and m.target_slot == slot.uid
+                                    and m.data.get("card") == number)]
     to_discard(game.state.players[owner], number)
     if batch is not None:
         game.emit(batch, "card_discarded", player=player, card=number, zone="partner", reason=reason,
@@ -1020,8 +1025,7 @@ def _suspend_snapshot(game: Game) -> dict | None:
         cards = set(ps.book) | set(ps.discard)
         for s in ps.slots:
             cards.update(s.stack)
-            if s.partner:
-                cards.add(s.partner)
+            cards.update(s.partner_cards)
         if cards & suspending:
             break
     else:
@@ -1246,7 +1250,7 @@ def _use_action_effect(game: Game, batch: list[dict], player: int, command: dict
     slot = st.slot_by_uid(player, command.get("slot_uid", -1))
     if zone not in ("mamodo", "partner") or slot is None:
         raise IllegalCommand("action_effect.target", "找不到指定的場上卡片")
-    number = slot.top if zone == "mamodo" else slot.partner
+    number = slot.top if zone == "mamodo" else command_partner(slot, command, "action_effect")
     what = reg.ACTION_DISCARD.get(number) if number else None
     if what is None or (what == "top") != (zone == "mamodo") or (what == "top" and len(slot.stack) < 2):
         raise IllegalCommand("action_effect.none", "這張卡沒有以 1 個行動使用的效果")
@@ -1258,7 +1262,7 @@ def _use_action_effect(game: Game, batch: list[dict], player: int, command: dict
     if what == "top":
         _detach_top(game, batch, player, slot, reason="action")
     else:
-        discard_attached_partner(game, batch, player, slot, reason="action")
+        discard_attached_partner(game, batch, player, slot, number, reason="action")
 
 
 def _require_open_page(game: Game, player: int, page) -> str:
@@ -1304,7 +1308,71 @@ def w_place_block(game: Game, player: int, card) -> str | None:
     return None
 
 
-def place_w_mamodo(game: Game, batch: list[dict], player: int, number: str, **event) -> MamodoSlot:
+def partner_limit(game: Game, top: str) -> int:
+    """最上層為 top 的魔物可裝的搭檔張數(game-engine「裝 2 張搭檔的魔物」;預設 1,M-131 為 2)。"""
+    return reg.MAX_PARTNERS.get(top, 1)
+
+
+def has_partner_room(game: Game, slot: MamodoSlot) -> bool:
+    return len(slot.partners) < partner_limit(game, slot.top)
+
+
+def command_partner(slot: MamodoSlot, command: dict, prefix: str) -> str | None:
+    """指令指定的搭檔(battle-api「魔物槽的搭檔清單」):有 card 時須在 slot 上;沒有時只裝 1 張才可省略。"""
+    card = command.get("card")
+    if card is not None:
+        if slot.partner_of(card) is None:
+            raise IllegalCommand(f"{prefix}.target", "找不到指定的場上卡片")
+        return card
+    if len(slot.partners) > 1:
+        raise IllegalCommand(f"{prefix}.partner_ambiguous", "這隻魔物裝著 2 張搭檔,須指定是哪一張")
+    return slot.partners[0].card if slot.partners else None
+
+
+def w_keep_options(game: Game, base: MamodoSlot, number: str) -> list[str]:
+    """放出 W 魔物 number 時,底 base 的搭檔中對應 number 的;超過 number 的上限時要由持有者選擇留下哪張。"""
+    return [p.card for p in base.partners if game.db[p.card].related_mamodo in game.db[number].w_names]
+
+
+def w_keep_choice_needed(game: Game, player: int, number: str) -> list[str]:
+    """放出 W 魔物時須由持有者選擇留下的搭檔:回傳可選的搭檔卡號(不需選時為空)。"""
+    base, _ = w_base(game, player, game.db[number])
+    if base is None:
+        return []
+    options = w_keep_options(game, base, number)
+    return options if len(options) > partner_limit(game, number) else []
+
+
+def w_kept_partners(game: Game, base: MamodoSlot, number: str, keep_partner: str | None) -> list:
+    """W 魔物繼承的搭檔:對應的搭檔;超過上限時只留 keep_partner(呼叫端已詢問,上限為 1)。"""
+    options = w_keep_options(game, base, number)
+    if len(options) > partner_limit(game, number):
+        options = [keep_partner] if keep_partner in options else options[:partner_limit(game, number)]
+    return [p for p in base.partners if p.card in options]
+
+
+def _ask_w_keep_partner(game: Game, batch: list[dict], player: int, number: str, options: list[str],
+                        command: dict) -> None:
+    """放出 W 魔物時,底的搭檔中對應的超過上限:由持有者選擇留下哪張(使用者確認 2026-12-05),選完重新執行放出。"""
+    base, _ = w_base(game, player, game.db[number])
+    opts = [{"value": c, "card": c, "player": player, "zone": "partner", "slot": base.uid} for c in options]
+    game.state.pending = PendingChoice(kind="pick_partner_to_keep", player=player, source=number, options=opts,
+                                       data={"command": dict(command), "player": player})
+    game.emit(batch, "choice_required", kind="pick_partner_to_keep", player=player, options=opts)
+
+
+def _w_keep_partner_resolver(game: Game, batch: list[dict], value, data) -> None:
+    if not any(o["value"] == value for o in game.state.pending.options):
+        raise IllegalCommand("choose.invalid", "須選擇要留下的搭檔")
+    game.state.pending = None
+    _play_card(game, batch, data["player"], {**data["command"], "keep_partner": value})
+
+
+reg.CHOICE_RESOLVERS["pick_partner_to_keep"] = _w_keep_partner_resolver   # 效果樹的同名決策(E-027)走樹
+
+
+def place_w_mamodo(game: Game, batch: list[dict], player: int, number: str, keep_partner: str | None = None,
+                   **event) -> MamodoSlot:
     """放出 W 魔物(game-engine「W魔物的放出」「W魔物不繼承效果與狀態」):底整疊棄掉(規則處理,底的
     「捨て札になったとき」照常),搭檔對應 W 魔物時由它繼承、不對應時一起棄掉;W 魔物以健康狀態放到底的欄位。
     呼叫端已確認 w_place_block 為 None。"""
@@ -1312,14 +1380,10 @@ def place_w_mamodo(game: Game, batch: list[dict], player: int, number: str, **ev
     ps = game.state.players[player]
     base, _ = w_base(game, player, card)
     index, column = ps.slots.index(base), base.column
-    partner, partner_owner = base.partner, base.partner_owner
-    keep = partner is not None and game.db[partner].related_mamodo in card.w_names
-    if keep:
-        base.partner, base.partner_owner = None, None
+    keep = w_kept_partners(game, base, number, keep_partner)
+    base.partners = [p for p in base.partners if p not in keep]
     _discard_slot(game, batch, player, base, reason="w_mamodo", whole=True)
-    slot = MamodoSlot(uid=game.state.next_uid(), stack=[number], column=column)
-    if keep:
-        slot.partner, slot.partner_owner = partner, partner_owner
+    slot = MamodoSlot(uid=game.state.next_uid(), stack=[number], column=column, partners=keep)
     ps.slots.insert(min(index, len(ps.slots)), slot)
     game.emit(batch, "card_played", player=player, card=number, slot=slot.uid, zone="mamodo",
               w_base=base.uid, **event)
@@ -1330,7 +1394,7 @@ def place_w_mamodo(game: Game, batch: list[dict], player: int, number: str, **ev
 def partner_targets(game: Game, player: int, card) -> list[MamodoSlot]:
     """搭檔卡可裝備的魔物:對應(家族依視為的名稱,M-047)且尚未裝搭檔;E-055 選定的魔物不能裝。"""
     return [s for s in game.state.players[player].slots
-            if card.related_mamodo in families(game, s) and s.partner is None and not s.petrified
+            if card.related_mamodo in families(game, s) and has_partner_room(game, s) and not s.petrified
             and not partner_attach_blocked(game, player, s)]
 
 
@@ -1364,7 +1428,7 @@ def play_block(game: Game, player: int, number: str) -> str | None:
         if not any(card.related_mamodo in families(game, s) for s in ps.slots):
             return "no_mamodo"
         if not partner_targets(game, player, card):
-            free = [s for s in ps.slots if card.related_mamodo in families(game, s) and s.partner is None]
+            free = [s for s in ps.slots if card.related_mamodo in families(game, s) and has_partner_room(game, s)]
             if free and all(s.petrified for s in free):
                 return "mamodo_petrified"           # 石版状態の魔物に、新たにパートナーをつけることはできません
             if free and all(s.petrified or partner_attach_blocked(game, player, s) for s in free):
@@ -1391,15 +1455,20 @@ def _play_card(game: Game, batch: list[dict], player: int, command: dict) -> Non
                        and card.related_mamodo in families(game, s)), None)
         if target is None:
             raise IllegalCommand("play.no_mamodo", PLAY_BLOCK_MESSAGES["no_mamodo"])
-        if target.partner is not None:
+        if not has_partner_room(game, target):
             raise IllegalCommand("play.partner_exists", PLAY_BLOCK_MESSAGES["partner_exists"])
     block = play_block(game, player, number)
     if block:
         raise IllegalCommand(f"play.{block}", PLAY_BLOCK_MESSAGES[block])
     if card.type == MAMODO:
         if card.w_names:
+            options = w_keep_choice_needed(game, player, number)
+            keep = command.get("keep_partner")
+            if options and keep not in options:
+                _ask_w_keep_partner(game, batch, player, number, options, command)
+                return
             ps.consumed_pages.add(command["page"])
-            place_w_mamodo(game, batch, player, number)
+            place_w_mamodo(game, batch, player, number, keep_partner=keep)
             return
         if number in reg.STACK_ON:
             ps.consumed_pages.add(command["page"])
@@ -1417,7 +1486,7 @@ def _play_card(game: Game, batch: list[dict], player: int, command: dict) -> Non
         game.emit(batch, "card_played", player=player, card=number, zone="field", field_uid=fc.uid)
     elif card.type == PARTNER:
         target = target or partner_targets(game, player, card)[0]   # 未指定取第一隻可裝備的
-        target.partner = number
+        target.partners.append(PartnerCard(number))
         ps.consumed_pages.add(command["page"])
         game.emit(batch, "card_played", player=player, card=number, slot=target.uid, zone="partner")
         run_on_play(game, batch, player, target, number)
@@ -1462,7 +1531,8 @@ def ability_block(game: Game, player: int, zone: str, slot: MamodoSlot | None, n
     if in_battle is None:
         in_battle = st.battle is not None
     # 獨立卡區(MJ12)的效果不是魔物 / 搭檔的效果,這兩類的「使えない」不擋
-    if zone in ("partner", "borrowed") and partner_effects_blocked(game, player, slot if zone == "partner" else None):
+    if zone in ("partner", "borrowed") and partner_effects_blocked(game, player, slot if zone == "partner" else None,
+                                                                number if zone == "partner" else None):
         return "partner_restricted"
     if spec.mode == "discard" and restricted(game, player, NO_DISCARD_COST_EFFECTS):
         return "discard_cost_restricted"        # S-144:「このカードを捨て札にする→」(魔物、搭檔、MJ12、借用)
@@ -1519,7 +1589,7 @@ def _use_field_ability(game: Game, batch: list[dict], player: int, command: dict
     slot = st.slot_by_uid(player, command.get("slot_uid", -1))
     if zone not in ("mamodo", "partner") or slot is None:
         raise IllegalCommand("ability.target", "找不到指定的場上卡片")
-    number = slot.top if zone == "mamodo" else slot.partner
+    number = slot.top if zone == "mamodo" else command_partner(slot, command, "ability")
     if number is None:
         raise IllegalCommand("ability.target", "該魔物未裝搭檔卡")
     spec = reg.ACTIVATED.get(number)
@@ -1532,10 +1602,10 @@ def _use_field_ability(game: Game, batch: list[dict], player: int, command: dict
         st.players[player].used_per_game.add(number)
     pay_mp(game, batch, player, spec.mp_cost, f"ability:{number}")
     usage = usage_record(number, "ability", spec.mp_cost, {"ability": key, "per_game": spec.per_game and number},
-                         [_discard_return(game, player, slot, zone)] if spec.mode == "discard" else None)
+                         [_discard_return(game, player, slot, zone, number)] if spec.mode == "discard" else None)
     if spec.mode == "discard":
         if zone == "partner":
-            discard_attached_partner(game, batch, player, slot, reason="cost")
+            discard_attached_partner(game, batch, player, slot, number, reason="cost")
         else:   # 魔物卡「このカードを捨て札にする」:此魔物(連同疊放與搭檔)入墓(M-033)
             _discard_slot(game, batch, player, slot, reason="cost")
     game.emit(batch, "ability_used", player=player, card=number, slot=slot.uid, zone=zone)
@@ -1840,15 +1910,15 @@ def _spell_usage(card: CardDef, kind: str, page: int, mp: int) -> dict:
                                                 "spell_attr": card.attr_name})
 
 
-def _discard_return(game: Game, player: int, slot: MamodoSlot, zone: str) -> dict:
+def _discard_return(game: Game, player: int, slot: MamodoSlot, zone: str, card: str | None = None) -> dict:
     """當作費用棄掉前記下原位:魔物為整疊(含搭檔、負傷狀態、欄位),搭檔為原本裝的魔物。"""
     if zone == "partner":
-        return {"zone": "partner", "card": slot.partner, "slot_uid": slot.uid,
-                "partner_owner": slot.partner_owner}
+        pc = slot.partner_of(card)
+        return {"zone": "partner", "card": pc.card, "slot_uid": slot.uid, "partner_owner": pc.owner}
     column = slot_columns(game.state.players[player].slots).get(slot.uid)
-    return {"zone": "mamodo", "uid": slot.uid, "stack": list(slot.stack), "partner": slot.partner,
-            "partner_owner": slot.partner_owner, "injured": slot.injured, "petrified": slot.petrified,
-            "column": column}
+    return {"zone": "mamodo", "uid": slot.uid, "stack": list(slot.stack),
+            "partners": [(p.card, p.owner) for p in slot.partners],
+            "injured": slot.injured, "petrified": slot.petrified, "column": column}
 
 
 def record_negated(game: Game, player: int, usage: dict | None) -> None:
@@ -1913,10 +1983,10 @@ def _return_cost_card(game: Game, player: int, r: dict) -> list[str]:
     if r["zone"] == "partner":
         owner = st.players[r["partner_owner"] if r["partner_owner"] is not None else player]
         target = st.slot_by_uid(player, r["slot_uid"])
-        if target is None or target.partner is not None or r["card"] not in owner.discard:
+        if target is None or not has_partner_room(game, target) or r["card"] not in owner.discard:
             return []
         owner.discard.remove(r["card"])
-        target.partner, target.partner_owner = r["card"], r["partner_owner"]
+        target.partners.append(PartnerCard(r["card"], r["partner_owner"]))
         return [r["card"]]
     top = r["stack"][-1]
     if (len(ps.slots) >= MAX_FIELD_MAMODO or same_name_copies(game, player, game.db[top]) >= reg.MAX_COPIES.get(top, 1)
@@ -1924,18 +1994,17 @@ def _return_cost_card(game: Game, player: int, r: dict) -> list[str]:
         return []
     for n in r["stack"]:
         ps.discard.remove(n)
-    partner = r["partner"]
-    p_owner = st.players[r["partner_owner"] if r["partner_owner"] is not None else player]
-    if partner is not None and partner in p_owner.discard:
-        p_owner.discard.remove(partner)
-    else:
-        partner = None
-    slot = MamodoSlot(uid=r["uid"], stack=list(r["stack"]), injured=r["injured"], partner=partner,
-                      partner_owner=r["partner_owner"] if partner else None)
+    partners = []
+    for card, owner in r["partners"]:
+        p_owner = st.players[owner if owner is not None else player]
+        if card in p_owner.discard:
+            p_owner.discard.remove(card)
+            partners.append(PartnerCard(card, owner))
+    slot = MamodoSlot(uid=r["uid"], stack=list(r["stack"]), injured=r["injured"], partners=partners)
     used = set(slot_columns(ps.slots).values())
     slot.column = r["column"] if r["column"] is not None and r["column"] not in used else free_column(ps.slots)
     ps.slots.append(slot)
-    return list(r["stack"]) + ([partner] if partner else [])
+    return list(r["stack"]) + [p.card for p in partners]
 
 
 def _lock_after_own_spell(game: Game, batch: list[dict], player: int, slot: MamodoSlot | None) -> None:
@@ -3079,7 +3148,7 @@ def _field_cards(game: Game, player: int, table: dict) -> list[tuple[str, Mamodo
     被「使えない」擋下的不列。"""
     out = []
     for s in game.state.players[player].slots:
-        for number in (s.top, s.partner):
+        for number in (s.top, *s.partner_cards):
             if number in table and not card_effect_blocked(game, player, s, number):
                 out.append((number, s))
     return out
@@ -3393,7 +3462,7 @@ def _jammer_holders(game: Game, player: int, on: str, offer: dict | None = None)
     (slot 為 None,spec 的 zone 為 "book")。offer 為這次的詢問(field_discard 判斷留下選項用)。"""
     ps = game.state.players[player]
     for slot in ps.slots:
-        for zone, number in (("mamodo", slot.top), ("partner", slot.partner)):
+        for zone, number in (("mamodo", slot.top), *(("partner", c) for c in slot.partner_cards)):
             spec = reg.JAMMER.get(number) if number else None
             if spec is None or spec["on"] != on:
                 continue
@@ -3406,7 +3475,7 @@ def _jammer_holders(game: Game, player: int, on: str, offer: dict | None = None)
             if ps.mp < spec["mp_cost"]:
                 continue
             if (mamodo_effect_block(game, player, slot) if zone == "mamodo"
-                    else partner_effects_blocked(game, player, slot)):
+                    else partner_effects_blocked(game, player, slot, number)):
                 continue
             if spec["discard_self"] and restricted(game, player, NO_DISCARD_COST_EFFECTS):
                 continue                              # S-144(M-032 / Ex-034)
@@ -3559,7 +3628,7 @@ def _discard_jammer_silently(state: GameState, player: int, slot_uid: int) -> No
     if slot is None:
         return
     ps.slots.remove(slot)
-    for number in slot.stack + ([slot.partner] if slot.partner else []):
+    for number in slot.stack + slot.partner_cards:
         to_discard(ps, number)
 
 
@@ -3650,7 +3719,7 @@ def _jammer_resolver(game: Game, batch: list[dict], value, data) -> None:
     zone = spec["zone"]
     key = jammer_key(number, zone)
     own_usage = usage_record(number, "jammer", spec["mp_cost"], {"ability": key},
-                             [_discard_return(game, player, slot, zone)] if spec["discard_self"] else None)
+                             [_discard_return(game, player, slot, zone, number)] if spec["discard_self"] else None)
     # 搭檔的干擾(P-046)是「パートナーの効果」,M-026(回應「魔物の効果」)不能連鎖
     if zone == "mamodo" and _jammer_holder(game, 1 - player) is not None:
         chain = copy.deepcopy(st)
@@ -3664,8 +3733,8 @@ def _jammer_resolver(game: Game, batch: list[dict], value, data) -> None:
     pay_mp(game, batch, player, spec["mp_cost"], f"ability:{number}")
     if spec["discard_self"]:   # M-032 / P-046:費用為棄掉自己(在還原之後支付,不會被還原回場上)
         restored = st.slot_by_uid(player, slot_uid)
-        if restored is not None and zone == "partner":
-            discard_attached_partner(game, batch, player, restored, reason="cost")
+        if restored is not None and zone == "partner" and restored.partner_of(number):
+            discard_attached_partner(game, batch, player, restored, number, reason="cost")
         elif restored is not None:
             _discard_slot(game, batch, player, restored, reason="cost")
     game.emit(batch, "ability_used", player=player, card=number, slot=slot_uid, zone=zone)
@@ -3749,8 +3818,8 @@ def _replay_coin_journal(game: Game, journal) -> None:
             _discard_jammer_silently(st, player, entry[2])
         elif kind == "discard_partner":
             slot = st.slot_by_uid(player, entry[2])
-            if slot is not None and slot.partner:
-                discard_attached_partner(game, None, player, slot, reason="coin")
+            if slot is not None and slot.partner_of(entry[3]):
+                discard_attached_partner(game, None, player, slot, entry[3], reason="coin")
 
 
 def _redo_event(game: Game, batch: list[dict], offer: dict, number: str, slot_uid: int, spec: dict) -> None:
@@ -3766,7 +3835,7 @@ def _redo_event(game: Game, batch: list[dict], offer: dict, number: str, slot_ui
     if spec["discard_self"] and restored is not None:   # 費用在還原之後支付,不會被還原回場上
         if spec["zone"] == "partner":
             from .effects.primitives import discard_partner
-            discard_partner(game, batch, player, restored, number)
+            discard_partner(game, batch, player, restored, number, number)
         else:
             _discard_slot(game, batch, player, restored, reason="cost")
     ps = st.players[opp]
@@ -3940,8 +4009,8 @@ def _discard_rest(game: Game, batch: list[dict], player: int, source: str, rest:
         if kind == "slot":
             _discard_slot(game, batch, player, slot, reason="effect", source=source, whole=True)
         elif kind == "partner":
-            if e["slot"] not in rest_slots and slot.partner == e["card"]:   # 魔物也要棄掉時隨魔物離場
-                discard_attached_partner(game, batch, player, slot, reason="effect", source=source)
+            if e["slot"] not in rest_slots and slot.partner_of(e["card"]):   # 魔物也要棄掉時隨魔物離場
+                discard_attached_partner(game, batch, player, slot, e["card"], reason="effect", source=source)
         elif kind == "layers":   # 依原本分離的順序由上而下再分離
             for card in e["cards"]:
                 if len(slot.stack) > 1 and slot.top == card:
@@ -3960,7 +4029,7 @@ def _redo_field_keep(game: Game, batch: list[dict], offer: dict, number: str, sl
     if spec["discard_self"] and restored is not None:
         if spec["zone"] == "partner":
             from .effects.primitives import discard_partner
-            discard_partner(game, batch, player, restored, number)
+            discard_partner(game, batch, player, restored, number, number)
         else:
             _discard_slot(game, batch, player, restored, reason="cost")
     pay_mp(game, batch, opp, spec["redo_cost"], f"ability:{number}")
@@ -4285,8 +4354,8 @@ def _discard_slot(game: Game, batch: list[dict], player: int, slot: MamodoSlot, 
     ps.slots.remove(slot)
     for number in reversed(slot.stack):
         to_discard(ps, number)
-    if slot.partner:
-        discard_attached_partner(game, batch, player, slot, reason="attached")
+    for card in slot.partner_cards:
+        discard_attached_partner(game, batch, player, slot, card, reason="attached")
     game.emit(batch, "mamodo_discarded", player=player, slot=slot.uid,
               cards=list(slot.stack), reason=reason, **({"source": source} if source else {}))
     for number in slot.stack:
@@ -4597,8 +4666,9 @@ def _resolve_end_phase_effect(game: Game, batch: list[dict], effect) -> bool:
         from .effects.primitives import discard_partner, partner_discard_guarded
         for player in (obj.owner, 1 - obj.owner):
             for slot in st.players[player].slots:
-                if slot.partner and not (player != obj.owner and partner_discard_guarded(game, player, slot)):
-                    discard_partner(game, batch, player, slot, source)
+                for card in slot.partner_cards:
+                    if not (player != obj.owner and partner_discard_guarded(game, player, slot, card)):
+                        discard_partner(game, batch, player, slot, card, source)
 
 
 # ---------------------------------------------------------------- 結束階段的石版魔物回復(game-engine「結束階段的石版魔物回復」)
@@ -4709,12 +4779,12 @@ def _continue_end_phase(game: Game, batch: list[dict], stage: int) -> None:
     # S-090:「このターンが終わると捨て札になる」的搭檔(那時仍裝在那隻魔物上才棄掉)
     for m in [m for m in st.modifiers if m.kind == "discard_partner_at_turn_end"]:
         slot = st.slot_by_uid(m.target_player, m.target_slot)
-        if slot is not None and slot.partner == m.data.get("card"):
+        if slot is not None and slot.partner_of(m.data.get("card")):
             if partner_discard_blocked(game, m.target_player):   # M-107:回合結束時仍在「このターン中」
                 game.emit(batch, "partner_discard_prevented", player=m.target_player, slot=slot.uid,
-                          card=slot.partner, source=m.source)
+                          card=m.data["card"], source=m.source)
             else:
-                discard_attached_partner(game, batch, m.target_player, slot, reason="turn_end")
+                discard_attached_partner(game, batch, m.target_player, slot, m.data["card"], reason="turn_end")
     # 時效到期與回合收尾
     st.modifiers = [m for m in st.modifiers if not _expires_now(m, st.turn_no)]
     st.standby = [s for s in st.standby

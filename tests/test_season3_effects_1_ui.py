@@ -40,7 +40,7 @@ def test_vanilla_mamodo_has_no_effect_ui(page):
     result = page.evaluate("""(p) => {
         S = {...S, phase: 'battle', turn_player: p, action_player: p, battle: null, battle_in: null, pending: null,
              players: S.players.map((x, i) => i !== p ? x : {...x, mp: 10, slots: x.slots.map((s, j) => j !== 0 ? s :
-               {...s, stack: ['Ex-001'], top: 'Ex-001', partner: null, ability: null, partner_ability: null,
+               {...s, stack: ['Ex-001'], top: 'Ex-001', partners: [], ability: null,
                 mamodo_attack: null, mamodo_defense: null, action_discard: false})})};
         render();
         const uid = S.players[p].slots[0].uid;
