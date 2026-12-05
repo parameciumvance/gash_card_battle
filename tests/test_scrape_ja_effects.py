@@ -971,3 +971,80 @@ def test_known_flavor_error_corrected(number, page, fixed):
     with pytest.raises(ValueError, match=number):                          # 來源已修正時提醒
         parse_card_page(_ex_html(number, head, ["別の風味文。", "LEVEL:1"]),
                         "術" if number.startswith("S") else "イベント", number)
+
+
+# ---------------------------------------------------------------- 第 6 賽季的新格式(season6-card-data)
+
+@pytest.mark.parametrize("products", [["LEVEL:6　SR自販機", "TBB2　SR"], ["LEVEL:6　シクパック", "RE　シク"],
+                                      ["LEVEL:6"], ["LEVEL:0　SR"], ["LEVEL:0"]])
+def test_season6_product_lines(products):
+    # LEVEL:6、LEVEL:0:辨認為收錄產品,不被當成風味文
+    html = _ex_html("M-108", ["魔物　4000", "効果。", "パートナー＝高嶺清麿"], ["風味。"] + products)
+    r = parse_card_page(html, "魔物", "M-108")
+    assert r["flavor_ja"] == "風味。" and r["sets_ja"] == "|".join(products)
+
+
+def test_w_stone_tablet_mamodo_header():
+    # M-125:資料頭「W石版魔物　6000」;同時是 W魔物與石版魔物
+    html = _ex_html("M-125", ["W石版魔物　6000", "自分の「ビクトリーム」か「レイラ」を捨て札にして場に出す。",
+                              "《ベリーメロン!》効果。", "パートナー＝アルベール／モヒカン・エース"],
+                    ["♪ベリーメロン　♪ベリーメロン", "LEVEL:6　シクパック", "RE　シク"])
+    r = parse_card_page(html, "魔物", "M-125")
+    assert r["w_mamodo"] == "1" and r["stone_tablet"] == "1" and r["power"] == "6000"
+    assert r["related_partner_ja"] == "アルベール／モヒカン・エース"
+    assert r["sets_ja"] == "LEVEL:6　シクパック|RE　シク"
+    assert scraper.card_page_category(_ex_html("PR-099", ["W石版魔物　6000"], ["プロモ"]), "PR-099") == "魔物"
+
+
+JOINT_TAIL_026 = ('<a href="//w.example.test/a.html">ガッシュ・ベル</a>\n/\n'
+                  '<a href="//w.example.test/b.html">ティオ</a>\nの術')
+
+
+@pytest.mark.parametrize("tail, mamodo", [
+    (JOINT_TAIL_026, "ガッシュ・ベル/ティオ"),
+    ('<a href="//w.example.test/a.html">ガッシュ・ベル</a>/キャンチョメ/ウマゴンの術', "ガッシュ・ベル/キャンチョメ/ウマゴン"),
+])
+def test_joint_spell_tail(tail, mamodo):
+    # PR-026 / 027:屬於多隻魔物的戰術,尾行「A/Bの術」沒有「第N」
+    html = _ex_html("PR-026", ["術　上級　MP1　＋3000　ダメージ2", "バトル攻撃", "相手の魔本にダメージ。", tail],
+                    ["風味。", "プロモ"])
+    r = parse_card_page(html, "術", "PR-026")
+    assert r["related_mamodo_ja"] == mamodo and r["spell_no"] == ""
+    assert r["effect_ja"] == "相手の魔本にダメージ。" and r["flavor_ja"] == "風味。" and r["sets_ja"] == "プロモ"
+
+
+def test_single_mamodo_without_spell_number_still_raises():
+    # 只有一隻魔物又沒有「第N」:不是多魔物戰術,照舊視為缺少對應魔物
+    html = _ex_html("PR-099", ["術　上級　MP1　＋3000　ダメージ2", "バトル攻撃", "効果。", "ガッシュ・ベルの術"],
+                    ["風味。", "プロモ"])
+    with pytest.raises(ValueError, match="related_mamodo_ja"):
+        parse_card_page(html, "術", "PR-099")
+
+
+def test_flavor_like_tail_kept_when_main_has_tail():
+    # S-182:第一段已有尾行「フェイン第3の術」,風味文「空気の壁をつくるフェイン第3の術」不是拡張シート式的尾行
+    html = _ex_html("S-182", ["術　MP1　+5000　風", "バトル防御", "魔力勝負で勝ったとき、相手の攻撃を無効にする。",
+                              '<a href="//w.example.test/f.html">フェイン</a>第3の術'],
+                    ['空気の壁をつくる<a href="//w.example.test/f.html">フェイン</a>第3の術', "LEVEL:6"])
+    r = parse_card_page(html, "術", "S-182")
+    assert r["related_mamodo_ja"] == "フェイン" and r["spell_no"] == "3"
+    assert r["effect_ja"] == "魔力勝負で勝ったとき、相手の攻撃を無効にする。"
+    assert r["flavor_ja"] == "空気の壁をつくるフェイン第3の術" and r["sets_ja"] == "LEVEL:6"
+
+
+def test_spell_tail_with_no_before_number():
+    # S-210:尾行寫作「ビクトリームの第2の術」
+    html = _ex_html("S-210", ["術　MP2　+2000　ダメージ1", "バトル攻撃　バトル防御", "相手の魔本にダメージ。",
+                              '<a href="//w.example.test/v.html">ビクトリーム</a>の第2の術'], ["風味。", "LEVEL:6"])
+    r = parse_card_page(html, "術", "S-210")
+    assert r["related_mamodo_ja"] == "ビクトリーム" and r["spell_no"] == "2"
+    assert r["effect_ja"] == "相手の魔本にダメージ。"
+
+
+def test_dedicated_command_spell_tail():
+    # S-213 / 214:尾行「ビクトリーム専用コマンド」;「ビクトリーム専用」不可留在效果文
+    html = _ex_html("S-214", ["術　MP1　特殊", "自分のターン　非バトル", "効果。",
+                              '<a href="//w.example.test/v.html">ビクトリーム</a>専用コマンド'], ["風味。", "LEVEL:6"])
+    r = parse_card_page(html, "術", "S-214")
+    assert r["related_mamodo_ja"] == "ビクトリーム専用コマンド" and r["spell_no"] == ""
+    assert r["effect_ja"] == "効果。"

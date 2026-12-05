@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CSV_PATH = ROOT / "data/cards_ja.csv"
 OUT = ROOT / "data/cards.json"
 
-EXPECTED_COUNT = 534  # 第一彈+Level 2 共 135(含 S-042)+ 第三彈 102 + 第 3 賽季其餘 95 + 第 4 賽季 98 與 Ex-100、101 + 第 5 賽季 102
+EXPECTED_COUNT = 633  # 第一彈+Level 2 共 135(含 S-042)+ 第三彈 102 + 第 3 賽季其餘 95 + 第 4 賽季 98 與 Ex-100、101 + 第 5 賽季 102 + 第 6 賽季 96 與 PR-020~022
 
 FORM_SUFFIX_RE = re.compile(r"（[^）]*）")
 POWER_X_RE = re.compile(r"^(?:(\d+)[×x]|[×x](\d+))$")   # Ex-050 的來源寫成英文字母 x;S-160 記號在前「×3000」
@@ -60,6 +60,8 @@ PRODUCTS = {
     "LEVEL:5": "level-5",
     "LTD2": "limited-2",
     "拡張4": "ex-sheet-4",
+    "LEVEL:6": "level-6",
+    "LEVEL:0": "level-0",
     "プロモ": "promo",
     "LEVEL:S": "level-s",
     "TBB1": "tbb1",
@@ -107,7 +109,12 @@ def parse_power(value: str) -> dict:
     raise ValueError(f"無法解析 power 格式: {value!r}")
 
 
+DEDICATED_COMMAND = "専用コマンド"   # 專用指令(S-213「ビクトリーム専用コマンド」)
+
+
 def derive_related_mamodo(row: dict) -> str | None:
+    if row["related_mamodo_ja"].endswith(DEDICATED_COMMAND):
+        return "コマンド"                   # 仍是指令戰術;專用的魔物記在 command_mamodo
     if row["type"] == "mamodo":
         base = FORM_SUFFIX_RE.sub("", row["name_ja"]).strip()
         return base or None
@@ -122,6 +129,14 @@ def derive_w_mamodo(row: dict) -> dict:
         raise SystemExit(f"{row['number']}: W魔物的卡名或搭檔分不出兩個名稱"
                          f"(卡名 {row['name_ja']!r},搭檔 {row['related_partner_ja']!r})")
     return {"w_mamodo": True, "w_names": names, "w_partners": partners}
+
+
+def derive_joint_mamodo(row: dict) -> dict:
+    """多魔物戰術(card-data「多魔物戰術」):對應魔物以「/」拆成兩個以上名稱;有空名稱時報錯。"""
+    names = [x.strip() for x in row["related_mamodo_ja"].split("/")]
+    if len(names) < 2 or not all(names):
+        raise SystemExit(f"{row['number']}: 多魔物戰術的對應魔物分不出兩個以上名稱({row['related_mamodo_ja']!r})")
+    return {"joint_mamodo": names}
 
 
 def derive_attr_name(row: dict) -> str | None:
@@ -188,6 +203,10 @@ def convert(csv_path: Path, expected: int | None = EXPECTED_COUNT) -> list[dict]
             card["stone_tablet"] = True
         if row.get("w_mamodo"):                   # W魔物:類型仍是魔物,記下名字中的兩隻魔物與兩個搭檔
             card.update(derive_w_mamodo(row))
+        if row["related_mamodo_ja"].endswith(DEDICATED_COMMAND):   # 專用指令:記下專用的魔物
+            card["command_mamodo"] = row["related_mamodo_ja"][:-len(DEDICATED_COMMAND)]
+        if row["type"] == "spell" and "/" in row["related_mamodo_ja"]:   # 多魔物戰術:記下每一隻魔物
+            card.update(derive_joint_mamodo(row))
         if row.get("spell_no"):                   # 戰術編號(卡面「〇〇第N の術」;未公開為 X),只供顯示
             card["spell_no"] = "X" if row["spell_no"] == "X" else int(row["spell_no"])
         if row["type"] == "mamodo":               # 搭檔(卡面「パートナー＝〇〇」),只供顯示;沒有搭檔時為空清單

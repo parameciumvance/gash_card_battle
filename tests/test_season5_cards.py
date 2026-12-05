@@ -33,8 +33,7 @@ def _raw():
 
 def test_numbers_complete():
     db = card_db()
-    assert len(NEW) == 102 and all(n in db for n in NEW)
-    assert len(db) == 534
+    assert len(NEW) == 102 and all(n in db for n in NEW)           # 總數見 test_season6_cards.py
     for lang in ("ja", "en", "zh-TW", "zh-CN"):
         texts = json.loads((DATA_DIR / f"cards.{lang}.json").read_text(encoding="utf-8"))
         assert all(n in texts for n in NEW), lang
@@ -70,7 +69,7 @@ def test_w_mamodo():
         c = raw[number]
         assert c["type"] == "mamodo" and c["w_mamodo"] is True, number
         assert c["w_names"] == names and c["w_partners"] == partners, number
-    assert [n for n, c in raw.items() if c.get("w_mamodo")] == sorted(expected, key=lambda n: (n[0], n))
+    assert [n for n, c in raw.items() if c.get("w_mamodo") and n in NEW] == sorted(expected, key=lambda n: (n[0], n))
     assert raw["PR-015"]["name_ja"] == "ガッシュ・ベル＆ブラゴ"   # 特典卡頁清單的卡名錯誤已修正
 
 

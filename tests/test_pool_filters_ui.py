@@ -87,7 +87,7 @@ def test_mamodo_single_select_and_summary(builder):
     pick(builder, "mamodo", "ガッシュ・ベル")
     assert not panel(builder, "mamodo").is_visible()                         # 選了就收起
     pick(builder, "mamodo", "ティオ")                                         # 改選取代原本的選取
-    assert pool_numbers(builder) == cards_where(builder, "c.related_mamodo === 'ティオ'")
+    assert pool_numbers(builder) == cards_where(builder, "(c.w_mamodo ? c.w_names : c.joint_mamodo || [c.related_mamodo]).includes('ティオ')")   # 含 W魔物與多魔物戰術
     summary = menu(builder, "mamodo").locator(".filter-summary")
     name = builder.evaluate("mamodoFilterItems().find((it) => it.key === 'ティオ').label")
     assert summary.locator(".filter-caption").inner_text() == name            # 圖示旁有名稱
@@ -152,7 +152,8 @@ def test_pool_order_mamodo_partner_spell_event(builder):
 
 def test_mamodo_none_shows_command_spells(builder):
     pick(builder, "mamodo", "__none__")
-    expected = cards_where(builder, "c.type === 'spell' && c.related_mamodo === 'コマンド'")
+    # 專用指令(S-213 / 214「ビクトリーム専用コマンド」)列在專用的魔物,不在「無」
+    expected = cards_where(builder, "c.type === 'spell' && c.related_mamodo === 'コマンド' && !c.command_mamodo")
     assert expected and pool_numbers(builder) == expected
 
 
@@ -186,7 +187,7 @@ def test_events_hidden_when_mamodo_picked_with_other_types(builder):
     type_badge(builder, "spell").click()
     type_badge(builder, "event").click()
     assert not menu(builder, "mamodo").is_disabled()
-    assert pool_numbers(builder) == cards_where(builder, "c.type === 'spell' && c.related_mamodo === 'ガッシュ・ベル'")
+    assert pool_numbers(builder) == cards_where(builder, "c.type === 'spell' && (c.w_mamodo ? c.w_names : c.joint_mamodo || [c.related_mamodo]).includes('ガッシュ・ベル')")
 
 
 @pytest.mark.parametrize("group,key", [("mamodo", "ブラゴ"), ("product", "level-2"), ("season", "1")])
@@ -249,6 +250,7 @@ SEASON_ROWS = [
      "dx-red-book"],
     ["level-4", "ex-sheet-3", "festa-2004-spring"],
     ["level-5", "limited-2", "ex-sheet-4"],
+    ["level-6", "level-0"],
     ["ex", "promo"],
 ]
 
@@ -258,7 +260,7 @@ def test_product_rows_by_season_when_all_open(browser, server):
     menu(page, "product").click()
     assert product_rows(page) == SEASON_ROWS
     for code in ("limited-1", "special-box", "mahon-file-2", "ex-sheet-1", "ex-sheet-2", "dx-red-book",
-                 "level-4", "ex-sheet-3", "festa-2004-spring", "level-5", "limited-2", "ex-sheet-4", "ex", "promo"):
+                 "level-4", "ex-sheet-3", "festa-2004-spring", "level-5", "limited-2", "ex-sheet-4", "level-6", "level-0", "ex", "promo"):
         assert tile(page, "product", code).locator("img").count() == 1, code
         assert tile(page, "product", code).locator(".filter-caption").inner_text() == page.evaluate(f"t('product.{code}')")
     context.close()
@@ -357,7 +359,7 @@ def test_mamodo_tiles_use_representative_art(builder):
     menu(builder, "mamodo").click()
     keys = tile_keys(builder, "mamodo")
     assert keys[0] == "__none__"
-    families = builder.evaluate("[...new Set(poolCards(true).flatMap((c) => c.w_mamodo ? c.w_names : [c.related_mamodo]))]"
+    families = builder.evaluate("[...new Set(poolCards(true).flatMap((c) => c.w_mamodo ? c.w_names : c.joint_mamodo || [c.related_mamodo]))]"
                                 ".filter((m) => m && m !== 'コマンド' && m !== '金色のガッシュベル' && m !== 'ロード')")
     assert sorted(keys[1:]) == sorted(families)
     crop = tile(builder, "mamodo", "ブラゴ").locator(".filter-crop")
@@ -373,7 +375,7 @@ def test_merged_family_and_plain_labels(builder):
     tile(builder, "mamodo", "ガッシュ・ベル").click()
     numbers = pool_numbers(builder)
     assert "M-047" in numbers                                                # 金色のガッシュベル併入ガッシュ・ベル
-    assert numbers == cards_where(builder, "(c.w_mamodo ? c.w_names : [c.related_mamodo]).some((m) => ['ガッシュ・ベル', '金色のガッシュベル'].includes(m))")
+    assert numbers == cards_where(builder, "(c.w_mamodo ? c.w_names : c.joint_mamodo || [c.related_mamodo]).some((m) => ['ガッシュ・ベル', '金色のガッシュベル'].includes(m))")
 
 
 def test_lord_merged_into_zofis(builder):
@@ -397,7 +399,7 @@ def test_w_mamodo_listed_under_both_families(builder, family):
     numbers = pool_numbers(builder)
     assert "M-103" in numbers
     assert numbers == cards_where(
-        builder, f"(c.w_mamodo ? c.w_names : [c.related_mamodo]).map(filterFamily).includes('{family}')")
+        builder, f"(c.w_mamodo ? c.w_names : c.joint_mamodo || [c.related_mamodo]).map(filterFamily).includes('{family}')")
 
 
 def test_mamodo_order_follows_config(browser, server):
@@ -428,7 +430,7 @@ def test_missing_art_falls_back_to_text(browser, server):
     assert blago.locator(".filter-crop").count() == 0
     assert blago.inner_text() == page.evaluate("TEXT['M-005'].name")
     blago.click()
-    assert pool_numbers(page) == cards_where(page, "(c.w_mamodo ? c.w_names : [c.related_mamodo]).includes('ブラゴ')")
+    assert pool_numbers(page) == cards_where(page, "(c.w_mamodo ? c.w_names : c.joint_mamodo || [c.related_mamodo]).includes('ブラゴ')")
     context.close()
     assert not errors
 
@@ -544,3 +546,22 @@ def test_deck_season_tag(builder):
     assert tag.inner_text() == "第 2 賽季起可用"
     assert builder.locator("#builder-validation .ok").is_visible()               # 沒有新的違規
     assert builder.locator("#builder-validation .err").count() == 0
+
+
+@pytest.mark.parametrize("family, cards", [("ガッシュ・ベル", ["PR-026", "PR-027"]), ("ティオ", ["PR-026"]),
+                                           ("キャンチョメ", ["PR-027"]), ("ウマゴン", ["PR-027"])])
+def test_joint_spell_listed_under_each_family(builder, family, cards):
+    # 多魔物戰術(PR-026「ガッシュ・ベル/ティオの術」)不自成家族,選其中任一隻魔物都列出
+    menu(builder, "mamodo").click()
+    assert not [k for k in tile_keys(builder, "mamodo") if "/" in k]
+    tile(builder, "mamodo", family).click()
+    numbers = pool_numbers(builder)
+    assert set(cards) <= set(numbers)
+
+
+def test_dedicated_command_listed_under_its_mamodo(builder):
+    # 專用指令(S-213 / 214「ビクトリーム専用コマンド」)列在ビクトリーム,不列在「無」
+    pick(builder, "mamodo", "ビクトリーム")
+    assert {"S-213", "S-214"} <= set(pool_numbers(builder))
+    pick(builder, "mamodo", "__none__")
+    assert not {"S-213", "S-214"} & set(pool_numbers(builder))

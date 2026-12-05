@@ -39,7 +39,7 @@ def test_tags_multi_select_with_check(builder):  # noqa: F811
     assert panel(builder, "tag").is_visible()                                # 多選:網格保持展開
     tile(builder, "tag", "attr:雷").click()
     expected = cards_where(builder, "c.class === 'superior' && c.attr_name === '雷'")   # 不同組同時符合
-    assert len(expected) == 5 and pool_numbers(builder) == expected
+    assert len(expected) == 6 and pool_numbers(builder) == expected       # 含尚未開放的 S-217(第 6 賽季)
     for key in ("superior", "attr:雷"):
         assert pressed(builder, key) and tile(builder, "tag", key).locator(".filter-check").is_visible()
     assert not tile(builder, "tag", "intermediate").locator(".filter-check").is_visible()
@@ -71,7 +71,8 @@ def test_stone_tablet_tag(builder):  # noqa: F811
     assert tile(builder, "tag", "stone_tablet").inner_text().strip().endswith("石版")
     tile(builder, "tag", "stone_tablet").click()
     assert pool_numbers(builder) == ["Ex-056", "Ex-057", "Ex-058", "Ex-078", "Ex-079", "Ex-080", "Ex-081", "Ex-082",
-                                     "M-106", "M-107"]                     # 構築器含尚未開放的第 5 賽季石版魔物
+                                     "M-106", "M-107", "M-115", "M-116", "M-117", "M-118", "M-119", "M-120",
+                                     "M-121", "M-125"]                     # 構築器含尚未開放的第 6 賽季石版魔物(M-125 是 W石版魔物)
     tile(builder, "tag", "jammer").click()
     assert pressed(builder, "jammer") and pressed(builder, "stone_tablet")
     assert pool_numbers(builder) == []                                       # 沒有同時是干擾與石版的卡
@@ -82,7 +83,8 @@ def test_w_mamodo_tag(builder):  # noqa: F811
     menu(builder, "tag").click()
     assert tile(builder, "tag", "w_mamodo").inner_text().strip().endswith("W 魔物")
     tile(builder, "tag", "w_mamodo").click()
-    assert sorted(pool_numbers(builder)) == ["M-103", "M-104", "M-105", "PR-015"]
+    assert sorted(pool_numbers(builder)) == ["M-103", "M-104", "M-105", "M-123", "M-124", "M-125", "M-131",
+                                             "PR-015"]                  # 含尚未開放的第 6 賽季 W魔物
     tile(builder, "tag", "jammer").click()
     assert pressed(builder, "jammer") and pressed(builder, "w_mamodo")
     assert pool_numbers(builder) == []

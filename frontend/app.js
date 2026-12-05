@@ -979,10 +979,14 @@ function spellOrdinal(n) {
   return `${n}${suffix}`;
 }
 
-// 卡面的身分行(battle-ui「身分行的寫法」):戰術「〇〇第N の術」、指令戰術、魔物的搭檔、搭檔的魔物
+// 卡面的身分行(battle-ui「身分行的寫法」):戰術「〇〇第N の術」、多魔物戰術、指令戰術、魔物的搭檔、搭檔的魔物
 function cardIdentity(def) {
   if (def.type === "spell") {
+    if (def.command_mamodo) return t("card.identity.dedicated_command", { name: localName(def.command_mamodo) });   // 專用指令(S-213)
     if (def.related_mamodo === COMMAND_MAMODO) return t("card.identity.command");
+    if (def.joint_mamodo) {                    // 多魔物戰術(PR-026「ガッシュ・ベル/ティオの術」):沒有術號
+      return t("card.identity.joint", { names: def.joint_mamodo.map(localName).join(t("card.identity.joint_sep")) });
+    }
     if (def.spell_no === undefined) return null;
     return t("card.identity.spell", { mamodo: localName(def.related_mamodo), n: spellOrdinal(def.spell_no) });
   }
@@ -4808,7 +4812,9 @@ function filterFamily(fam) {
 
 // 卡片在魔物篩選中屬於的家族:W魔物屬於名字中的兩隻魔物(不自成家族),其餘為 related_mamodo
 function filterFamilies(def) {
-  return (def.w_mamodo ? def.w_names : [def.related_mamodo]).map(filterFamily);
+  // W魔物:名字中的兩隻魔物;多魔物戰術(PR-026 等):每一隻對應魔物;專用指令(S-213):專用的魔物
+  if (def.command_mamodo) return [filterFamily(def.command_mamodo)];
+  return (def.w_mamodo ? def.w_names : def.joint_mamodo || [def.related_mamodo]).map(filterFamily);
 }
 
 // 魔物名稱去掉括號註記(「ロブノス(分身体)」→「ロブノス」)
@@ -4873,7 +4879,7 @@ function poolCardMatches(def, filters) {
   if (filters.ftypes.size && !filters.ftypes.has(poolType(def))) return false;
   if (filters.ftags && POOL_TAGS.some((tag) => filters.ftags.has(tag.key) && !tag.has(def))) return false;   // 各組都要符合
   if (filters.fmamodo && !mamodoFilterPaused(filters)
-      && !(isCommandSpell(def) ? [MAMODO_NONE] : filterFamilies(def)).includes(filters.fmamodo)) return false;   // 事件沒有對應魔物,不符合
+      && !(isCommandSpell(def) && !def.command_mamodo ? [MAMODO_NONE] : filterFamilies(def)).includes(filters.fmamodo)) return false;   // 事件沒有對應魔物,不符合
   if (filters.fproduct && !productHas(def, filters.fproduct)) return false;
   if (filters.fseason) {
     const season = cardSeason(def.number);
