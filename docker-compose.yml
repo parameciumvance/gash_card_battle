@@ -46,7 +46,7 @@ services:
     # 環境變數/label 完全相容,純換 image 名稱。
     # 它掛載 Docker socket(等於 VPS 的 root 權限),所以釘版本與 digest,不自動換新;
     # 升級由 Dependabot 開 PR,看過 release notes 再合併,之後在 VPS 上 `docker compose up -d`
-    image: ghcr.io/nicholas-fedor/watchtower:1.24.2@sha256:2d4f5c528311959333d57ff4630e695aa4df297806d3a5ff213ce4964f22d813
+    image: ghcr.io/nicholas-fedor/watchtower:1.24.3@sha256:849df619799241d19611336404e47d6a1c38373b1da5210aaaa1c3abd70d4187
     restart: unless-stopped
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
