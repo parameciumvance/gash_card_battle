@@ -293,3 +293,49 @@ def test_stack_on_normal_mamodo_keeps_partner():
     g, slot = _on_w(("M-001", "M-047"), "Ex-083", base="M-001")
     play(g)
     assert slot.stack == ["M-001", "M-047"] and slot.partner == "Ex-083" and _partner_discards(g) == []
+
+
+# ---------------------------------------------------------------- Ex-094(fix-ex094-w-mamodo;card-effects「從棄牌區放出 W 魔物」)
+
+def _ex094(*field):
+    """自己場上為 field,本回合進入棄牌區的 M-103 在棄牌區。"""
+    from gash.engine.engine import to_discard
+    g = setup(b0=("M-045", "Ex-094"))
+    st = g.state
+    st.players[0].slots.clear()
+    slots = [add_slot(g, 0, n) for n in field]
+    to_discard(st.players[0], "M-103")
+    return g, slots
+
+
+def _use_ex094(g):
+    st = g.state
+    submit(g, {"type": "use_book_card", "player": 0, "page": 2})
+    if st.pending is not None and st.pending.player == 0:
+        choose(g, next(o["value"] for o in st.pending.options if o.get("card") == "M-103"))
+
+
+def test_ex094_places_w_on_base_inheriting_partner():
+    # 自分の捨て札の、このターン中に捨て札になった魔物カード1枚を選び、場に出す:W 魔物は底を捨て札にして出す
+    g, (base,) = _ex094("M-012")                                         # キャンチョメ
+    base.partner = "P-008"                                               # パルコ・フォルゴレ
+    st = g.state
+    _use_ex094(g)
+    w = next(s for s in st.players[0].slots if s.top == "M-103")
+    assert "M-012" in st.players[0].discard and "M-103" not in st.players[0].discard
+    assert w.partner == "P-008" and len(st.players[0].slots) == 1
+
+
+def test_ex094_w_without_base_not_selectable():
+    g, _ = _ex094("M-045")                                               # ウマゴンだけ
+    assert code(g, {"type": "use_book_card", "player": 0, "page": 2}) == "event.condition"
+    assert "M-103" in g.state.players[0].discard
+
+
+def test_ex094_w_on_full_field():
+    # 場上已滿 3 體也能放出(底會被棄掉)
+    g, _ = _ex094("M-012", "M-045", "M-031")
+    st = g.state
+    _use_ex094(g)
+    assert sorted(s.top for s in st.players[0].slots) == sorted(["M-103", "M-045", "M-031"])
+    assert "M-012" in st.players[0].discard
