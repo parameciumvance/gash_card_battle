@@ -98,18 +98,61 @@ class Standby:
 
 
 @dataclass
+class PartnerCard:
+    """裝在魔物上的搭檔卡。owner 為搭檔的持有者(M-058 借來的對手的搭檔);None 為魔物槽的玩家。"""
+    card: str
+    owner: int | None = None
+
+
+@dataclass(init=False)
 class MamodoSlot:
     uid: int
     stack: list[str]            # 疊放的魔物卡號,最上層生效
     injured: bool = False
     petrified: bool = False      # 石版状態(規則書第 33 頁);與 injured 互斥
-    partner: str | None = None
-    partner_owner: int | None = None   # 搭檔的持有者(M-058 借來的對手的搭檔);None 為魔物槽的玩家
+    partners: list[PartnerCard] = field(default_factory=list)   # 裝上的搭檔,依裝上的順序(M-131 可裝 2 張)
     column: int | None = None   # 場上欄位(0–2,由左至右);只表示位置,不影響規則
+
+    def __init__(self, uid: int, stack: list[str], injured: bool = False, petrified: bool = False,
+                 partners: list[PartnerCard] | None = None, column: int | None = None,
+                 partner: str | None = None, partner_owner: int | None = None):
+        self.uid = uid
+        self.stack = stack
+        self.injured = injured
+        self.petrified = petrified
+        self.partners = list(partners) if partners else []
+        if partner is not None:
+            self.partners = [PartnerCard(partner, partner_owner)]
+        self.column = column
 
     @property
     def top(self) -> str:
         return self.stack[-1]
+
+    @property
+    def partner_cards(self) -> list[str]:
+        return [p.card for p in self.partners]
+
+    def partner_of(self, card: str | None) -> PartnerCard | None:
+        return next((p for p in self.partners if p.card == card), None) if card else None
+
+    # ---- 測試相容:只有 1 張搭檔時的舊寫法。src/ 不得使用(tests/test_partner_list.py 掃描)。
+    @property
+    def partner(self) -> str | None:
+        return self.partners[0].card if self.partners else None
+
+    @partner.setter
+    def partner(self, card: str | None) -> None:
+        self.partners = [PartnerCard(card)] if card else []
+
+    @property
+    def partner_owner(self) -> int | None:
+        return self.partners[0].owner if self.partners else None
+
+    @partner_owner.setter
+    def partner_owner(self, owner: int | None) -> None:
+        if self.partners:
+            self.partners[0].owner = owner
 
 
 @dataclass

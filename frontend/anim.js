@@ -294,7 +294,7 @@ const Anim = (() => {
         const el = !zone ? null
           : ev.zone === "book" ? zone.querySelector(`.book-pages [data-card="${ev.card}"]`)
             : ev.zone === "field" ? zone.querySelector(`.field-cards [data-field-uid="${ev.field_uid}"]`)
-              : zone.querySelector(`[data-slot-uid="${ev.slot}"][data-zone-kind="${ev.zone}"]`);
+              : zone.querySelector(slotZoneSelector(ev));
         const rect = el ? el.getBoundingClientRect() : ev.zone === "book" ? marks.bookRect[ev.player] : null;
         if (rect) marks.discardSrc[ev.seq] = rect;
       }
@@ -366,7 +366,13 @@ const Anim = (() => {
     const zone = zoneOf(ev.player);
     return zone && (ev.zone === "field"           // MJ12:飛入獨立卡區的那張卡(手機為小圖示)
       ? zone.querySelector(`.field-cards [data-field-uid="${ev.field_uid}"]`) || zone.querySelector(".field-cards")
-      : zone.querySelector(`[data-slot-uid="${ev.slot}"][data-zone-kind="${ev.zone}"]`));
+      : zone.querySelector(slotZoneSelector(ev)));
+  }
+
+  // 魔物槽上的卡:搭檔以卡號區分(一隻魔物可裝 2 張,M-131)
+  function slotZoneSelector(ev) {
+    const sel = `[data-slot-uid="${ev.slot}"][data-zone-kind="${ev.zone}"]`;
+    return ev.zone === "partner" && ev.card ? `${sel}[data-card="${ev.card}"]` : sel;
   }
 
   function syncArrivals() {

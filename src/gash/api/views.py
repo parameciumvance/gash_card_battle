@@ -51,7 +51,7 @@ def _used(ps, key: str, number, per_game: bool = False):
 def _slot_view(game: Game, player: int, slot, viewer=None) -> dict:
     from ..engine.effects import registry as reg
     ps = game.state.players[player]
-    top_spec, partner_spec = reg.ACTIVATED.get(slot.top), reg.ACTIVATED.get(slot.partner)
+    top_spec = reg.ACTIVATED.get(slot.top)
     power, power_items = power_breakdown(game, player, slot)
     view = {
         "uid": slot.uid,
@@ -60,31 +60,43 @@ def _slot_view(game: Game, player: int, slot, viewer=None) -> dict:
         "top": slot.top,
         "injured": slot.injured,
         "petrified": slot.petrified,   # 石版状態(公開)
-        "partner": slot.partner,
-        "partner_owner": slot.partner_owner,   # 借來的搭檔(M-058)的持有者;None 為魔物槽的玩家
+        # 裝上的搭檔,依裝上的順序(battle-api「魔物槽的搭檔清單」;M-131 可裝 2 張)
+        "partners": [_partner_view(game, player, ps, slot, p, viewer) for p in slot.partners],
         "power": power,
         "power_breakdown": power_items,   # 逐項加總等於 power(公開)
         # 失效中的常駐效果:頂層與搭檔中被「使えない」擋下者與限制來源(限制是公開的)
         # 石版状態的魔物另有石版標示,不列(效果全部不能用)
         "blocked_effects": [] if slot.petrified else [
-            {"card": n, "by": by} for n in (slot.top, slot.partner)
+            {"card": n, "by": by} for n in (slot.top, *slot.partner_cards)
             if reg.has_passive(n) and (by := effect_block_sources(game, player, slot, n))],
         "ability": _ability_view(slot.top),
-        "partner_ability": _ability_view(slot.partner),
         "mamodo_attack": _public_spec(mamodo_attack_spec(game, player, slot)),   # 魔物效果攻擊規格(M-027 / S-113)
         "mamodo_defense": _public_spec(mamodo_defense_spec(game, player, slot)),  # 魔物效果防禦規格(M-039 / S-113)
         # 「1アクションを使って…捨て札にできる」:疊放的上層(M-046)/ 搭檔(P-020)
         "action_discard": len(slot.stack) > 1 and reg.ACTION_DISCARD.get(slot.top) == "top",
-        "partner_action_discard": reg.ACTION_DISCARD.get(slot.partner) == "partner",
         # 效果已使用(每回合 1 次 / 一場限 1 次):前端據此停用按鈕
         "ability_used": _used(ps, "mamodo", slot.top, bool(top_spec and top_spec.per_game)),
-        "partner_ability_used": _used(ps, "partner", slot.partner, bool(partner_spec and partner_spec.per_game)),
         "mamodo_attack_used": _attack_used(game, player, ps, slot),
         "mamodo_defense_used": _used(ps, "mamodo_defense", slot.top),
     }
     if can_see_player(viewer, player):   # 效果的使用可否(使用條件可能看非公開資訊,只給持有者)
         view["ability_block"] = ability_block(game, player, "mamodo", slot, slot.top)
-        view["partner_ability_block"] = ability_block(game, player, "partner", slot, slot.partner)
+    return view
+
+
+def _partner_view(game: Game, player: int, ps, slot, pc, viewer=None) -> dict:
+    """魔物槽上的一張搭檔:卡號、持有者(M-058 借來的為對手;None 為魔物槽的玩家)與效果資訊;使用可否只給持有者。"""
+    from ..engine.effects import registry as reg
+    spec = reg.ACTIVATED.get(pc.card)
+    view = {
+        "card": pc.card,
+        "owner": pc.owner,
+        "ability": _ability_view(pc.card),
+        "action_discard": reg.ACTION_DISCARD.get(pc.card) == "partner",
+        "ability_used": _used(ps, "partner", pc.card, bool(spec and spec.per_game)),
+    }
+    if can_see_player(viewer, player):
+        view["ability_block"] = ability_block(game, player, "partner", slot, pc.card)
     return view
 
 
@@ -353,17 +365,17 @@ def _effects_view(game: Game) -> list[dict]:
     # 場上的常駐禁止(P-031):不是持續效果,但影響對手可用的行動,一併列出
     from ..engine.effects import registry as reg
     for p, ps in enumerate(st.players):
-        for s in ps.slots:
-            spec = reg.BLOCK_OPPONENT_FAMILY.get(s.partner)
+        for card in (c for s in ps.slots for c in s.partner_cards):
+            spec = reg.BLOCK_OPPONENT_FAMILY.get(card)
             if spec is None:
                 continue
             event = next((n for n, c in game.db.items() if c.type == "event" and c.name_ja == spec[1]), None)
-            out.append({"type": "static", "kind": "block_family", "source": s.partner, "owner": p,
+            out.append({"type": "static", "kind": "block_family", "source": card, "owner": p,
                         "target_player": 1 - p, "target_slot": None, "mamodo": spec[0], "card": event})
     for p, ps in enumerate(st.players):   # P-038:持有者的戰鬥階段中對手不能使用事件卡
-        for s in ps.slots:
-            if s.partner in reg.OPPONENT_EVENT_LOCK:
-                out.append({"type": "static", "kind": "event_lock", "source": s.partner, "owner": p,
+        for card in (c for s in ps.slots for c in s.partner_cards):
+            if card in reg.OPPONENT_EVENT_LOCK:
+                out.append({"type": "static", "kind": "event_lock", "source": card, "owner": p,
                             "target_player": 1 - p, "target_slot": None})
     return out
 

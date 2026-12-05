@@ -73,7 +73,7 @@ class Determinizer:
                        if p not in ps.consumed_pages and p not in self.known]
         families = {game.db[s.top].related_mamodo for s in ps.slots}
         seen = (set(self.known.values()) | set(ps.discard)
-                | {n for s in ps.slots for n in s.stack} | {s.partner for s in ps.slots if s.partner})
+                | {n for s in ps.slots for n in s.stack} | {c for s in ps.slots for c in s.partner_cards})
         self.population = sorted(game.db)
         self.weights = [
             FAMILY_WEIGHT if game.db[n].related_mamodo in families

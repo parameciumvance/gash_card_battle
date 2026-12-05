@@ -5,7 +5,9 @@ from __future__ import annotations
 from ..engine.cards import EVENT, MAMODO, MJ12, PARTNER, SPELL
 from ..engine.effects import registry as reg
 from ..engine.effects.primitives import families
-from ..engine.engine import _spell_any_page_standby, _spell_usable_by, mamodo_attack_spec, mamodo_defense_spec
+from ..engine.engine import (
+    _spell_any_page_standby, _spell_usable_by, has_partner_room, mamodo_attack_spec, mamodo_defense_spec,
+)
 from ..engine.state import BOOK_SIZE, GAME_OVER, START, STEP_DEFENSE, Game
 
 
@@ -65,7 +67,7 @@ def _actions(game: Game, player: int) -> list[dict]:
             out.append({"type": "play_card", "page": page})
         elif card.type == PARTNER:   # 對應的魔物各一個(兩隻對應魔物時由 NPC 選擇裝備對象)
             out += [{"type": "play_card", "page": page, "slot_uid": s.uid} for s in ps.slots
-                    if card.related_mamodo in families(game, s) and s.partner is None]
+                    if card.related_mamodo in families(game, s) and has_partner_room(game, s)]
         elif card.type == EVENT or (card.type == SPELL and card.effect_icon == "nonbattle"):
             out.append({"type": "use_book_card", "page": page})
     # 待命允許從任意頁使用的非戰鬥戰術(P-025)
@@ -78,8 +80,9 @@ def _actions(game: Game, player: int) -> list[dict]:
     for slot in ps.slots:
         if len(slot.stack) > 1 and reg.ACTION_DISCARD.get(slot.top) == "top":
             out.append({"type": "use_action_effect", "zone": "mamodo", "slot_uid": slot.uid})
-        if reg.ACTION_DISCARD.get(slot.partner) == "partner":
-            out.append({"type": "use_action_effect", "zone": "partner", "slot_uid": slot.uid})
+        for card in slot.partner_cards:
+            if reg.ACTION_DISCARD.get(card) == "partner":
+                out.append({"type": "use_action_effect", "zone": "partner", "slot_uid": slot.uid, "card": card})
     return out + _field_abilities(game, player)
 
 
@@ -96,8 +99,9 @@ def _field_abilities(game: Game, player: int) -> list[dict]:
     for slot in st.players[player].slots:
         if slot.top in reg.ACTIVATED:
             out.append({"type": "use_field_ability", "zone": "mamodo", "slot_uid": slot.uid})
-        if slot.partner in reg.ACTIVATED:
-            out.append({"type": "use_field_ability", "zone": "partner", "slot_uid": slot.uid})
+        for card in slot.partner_cards:
+            if card in reg.ACTIVATED:
+                out.append({"type": "use_field_ability", "zone": "partner", "slot_uid": slot.uid, "card": card})
     for fc in st.players[player].field_cards:   # 獨立卡區(MJ12)
         if fc.card in reg.ACTIVATED:
             out.append({"type": "use_field_ability", "zone": "field", "field_uid": fc.uid})

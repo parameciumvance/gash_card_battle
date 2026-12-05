@@ -96,7 +96,7 @@ def test_s135_stacks_m074_and_guards_partner():
         choose(g, 8)
     assert uma.stack == ["M-045", "M-074"]
     uma.partner = "P-001"
-    assert partner_discard_guarded(g, 0, uma)
+    assert partner_discard_guarded(g, 0, uma, "P-001")
 
 
 def test_m074_cannot_be_played_directly():

@@ -179,7 +179,7 @@ def test_snapshot_shows_partner_owner():
     borrow(g)
     for viewer in (0, 1):
         slot = snapshot(g, viewer)["players"][0]["slots"][0]
-        assert slot["partner"] == "P-002" and slot["partner_owner"] == 1
+        assert [(p["card"], p["owner"]) for p in slot["partners"]] == [("P-002", 1)]
 
 
 # ---------------------------------------------------------------- 自分は、この魔物の術を使えない

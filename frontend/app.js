@@ -1459,7 +1459,8 @@ function zoomActions(ctx) {
   }
   if (ctx.kind === "partner") {
     const slot = ps.slots.find((s) => s.uid === ctx.uid);
-    return slot && slot.partner ? { buttons: partnerButtons(ctx.p, slot) } : { gone: true };
+    const pc = slot && slotPartner(slot, ctx.card);
+    return pc ? { buttons: partnerButtons(ctx.p, slot, pc) } : { gone: true };
   }
   if (ctx.kind === "field") {   // 獨立卡區(MJ12)
     const fc = (ps.field_cards || []).find((f) => f.uid === ctx.uid);
@@ -2096,11 +2097,14 @@ function renderFieldBlock(p, ps, isTop) {
         mamodoCell.appendChild(frame);
       }
       mamodoCell.appendChild(m);
-      if (slot.partner) {
-        const pt = partnerEl(p, slot);
+      const partners = slot.partners || [];
+      if (partners.length > 1) partnerCell.classList.add("two-partners");   // M-131:錯開重疊(battle-ui「兩張搭檔的顯示」)
+      for (const pc of partners) {
+        const pt = partnerEl(p, slot, pc);
         pt.dataset.slotUid = slot.uid;
         pt.dataset.zoneKind = "partner";
-        if (slot.partner_owner != null && slot.partner_owner !== p) {   // M-058 借來的對手的搭檔
+        pt.dataset.card = pc.card;
+        if (pc.owner != null && pc.owner !== p) {   // M-058 借來的對手的搭檔
           const tag = document.createElement("span");
           tag.className = "borrowed-badge";
           tag.textContent = t("ui.slot.borrowed");
@@ -2108,7 +2112,8 @@ function renderFieldBlock(p, ps, isTop) {
           pt.appendChild(tag);
         }
         partnerCell.appendChild(pt);
-      } else {
+      }
+      if (!partners.length) {
         partnerCell.appendChild(emptyFrame(t("ui.slot.empty_partner"), true));
       }
     } else {
@@ -2508,22 +2513,30 @@ function markUsable(el, ctx) {
   return el;
 }
 
-function partnerButtons(p, slot) {
+// 魔物槽上的搭檔(快照 partners 的一項):card 為 null 時取第 1 張
+function slotPartner(slot, card) {
+  const partners = slot.partners || [];
+  return card == null ? partners[0] || null : partners.find((x) => x.card === card) || null;
+}
+
+// 搭檔 pc 的效果按鈕;指令帶卡號(battle-api「魔物槽的搭檔清單」:裝 2 張時必須指定)
+function partnerButtons(p, slot, pc) {
   const buttons = [];
-  const ab = slot.partner_ability;
+  const ab = pc.ability;
+  const target = { player: p, zone: "partner", slot_uid: slot.uid, card: pc.card };
   if (ab && iControl(p)) {
     const label = ab.mode === "discard" ? t("ui.ability_discard")
       : ab.mode === "mp" ? t("ui.ability_mp", { n: ab.mp_cost }) : t("ui.ability");
-    const usable = abilityUsableNow(p, ab, slot.partner_ability_used, slot.partner_ability_block);
+    const usable = abilityUsableNow(p, ab, pc.ability_used, pc.ability_block);
     buttons.push({
       label, disabled: !usable.ok, reason: usable.reason,
-      onclick: () => send({ type: "use_field_ability", player: p, zone: "partner", slot_uid: slot.uid }),
+      onclick: () => send({ type: "use_field_ability", ...target }),
     });
   }
-  if (slot.partner_action_discard && canActNow(p)) {   // P-020:1 個行動棄掉
+  if (pc.action_discard && canActNow(p)) {   // P-020:1 個行動棄掉
     buttons.push({
       label: t("ui.action_discard"),
-      onclick: () => send({ type: "use_action_effect", player: p, zone: "partner", slot_uid: slot.uid }),
+      onclick: () => send({ type: "use_action_effect", ...target }),
     });
   }
   return buttons;
@@ -2558,10 +2571,10 @@ function fieldAttackButtons(p, fc) {
   }];
 }
 
-function partnerEl(p, slot) {
-  const ctx = { kind: "partner", p, uid: slot.uid };
-  return markPickable(markUsable(cardEl(slot.partner, { small: true, zoomCtx: ctx,
-    badges: blockedBadges(slot, slot.partner) }), ctx), ctx);
+function partnerEl(p, slot, pc) {
+  const ctx = { kind: "partner", p, uid: slot.uid, card: pc.card };
+  return markPickable(markUsable(cardEl(pc.card, { small: true, zoomCtx: ctx,
+    badges: blockedBadges(slot, pc.card) }), ctx), ctx);
 }
 
 // 常駐效果失效中(快照 blocked_effects):卡上的「失效」標記
@@ -3299,7 +3312,7 @@ document.addEventListener("keydown", (ev) => {
 // ---------------------------------------------------------------- 決策:在原位置選擇
 
 // 目前決策的選項(只對決策者):目標依選項的 zone 對應到畫面位置,其餘為按鈕或直接列出的卡
-//   slot:    "玩家:uid:mamodo|partner" → value       book: "玩家:頁碼" → {value, card}
+//   slot:    "玩家:uid:mamodo" 或 "玩家:uid:partner:卡號" → value       book: "玩家:頁碼" → {value, card}
 //   discard: "玩家:索引" → value                     buttons / cards:提示區的按鈕與退回列出的卡
 let PICK = null;
 
@@ -3341,10 +3354,11 @@ function pickState() {
     const label = choiceLabel(opt, results);
     if (opt.label === "end_review") pick.books.add(opt.player);   // 結束檢視:另給開啟對手魔書的按鈕
     if (label !== null) { pick.buttons.push({ label, value }); continue; }
-    if (opt.zone === "slot") {
+    if (opt.zone === "slot" || (opt.zone === "partner" && opt.slot != null)) {
       const slot = S.players[opt.player]?.slots.find((x) => x.uid === opt.slot);
-      const part = slot && opt.card && opt.card === slot.partner && opt.card !== slot.top ? "partner" : "mamodo";
-      if (slot) { pick.slot.set(`${opt.player}:${opt.slot}:${part}`, value); continue; }
+      const onPartner = slot && opt.card && opt.card !== slot.top && slotPartner(slot, opt.card);
+      const key = onPartner ? `${opt.player}:${opt.slot}:partner:${opt.card}` : `${opt.player}:${opt.slot}:mamodo`;
+      if (slot) { pick.slot.set(key, value); continue; }
     } else if (opt.zone === "book") {
       pick.book.set(`${opt.player}:${opt.page}`, { value, card: opt.card });
       pick.books.add(opt.player);
@@ -3446,7 +3460,7 @@ function choosePick(value) {
 function pickValue(ctx) {
   if (!PICK || !ctx) return undefined;
   if (ctx.kind === "slot") return PICK.slot.get(`${ctx.p}:${ctx.uid}:mamodo`);
-  if (ctx.kind === "partner") return PICK.slot.get(`${ctx.p}:${ctx.uid}:partner`);
+  if (ctx.kind === "partner") return PICK.slot.get(`${ctx.p}:${ctx.uid}:partner:${ctx.card}`);
   if (ctx.kind === "page" || (ctx.kind === "pick" && ctx.zone === "book")) return PICK.book.get(`${ctx.p}:${ctx.page}`)?.value;
   if (ctx.kind === "pick" && ctx.zone === "discard") return PICK.discard.get(`${ctx.p}:${ctx.index}`);
   if (ctx.kind === "field") return PICK.field && PICK.field.get(`${ctx.p}:${ctx.uid}`);

@@ -43,7 +43,7 @@ def borrow_partner(page):
     page.wait_for_function(f"S.turn_player === {op} && S.phase === 'start'")
     send(page, {"type": "flip_pages", "player": op, "count": 0})
     send(page, {"type": "play_card", "player": op, "page": 2})
-    page.wait_for_function(f"S.players[{op}].slots[0].partner === '{partner}'")
+    page.wait_for_function(f"S.players[{op}].slots[0].partners[0]?.card === '{partner}'")
     send(page, {"type": "pass", "player": tp})
     send(page, {"type": "pass", "player": op})
     page.wait_for_function(f"S.turn_player === {tp} && S.phase === 'start'")
@@ -72,7 +72,7 @@ def test_borrowed_effect_from_action_bar(page):
     assert use.is_enabled()
     use.click()
     page.wait_for_function("S.effects.some((e) => e.kind === 'borrow_partner' && e.used)")
-    assert page.evaluate(f"S.players[{op}].slots[0].partner") == partner      # 對手的搭檔仍在場上
+    assert page.evaluate(f"S.players[{op}].slots[0].partners[0]?.card") == partner      # 對手的搭檔仍在場上
     assert borrow_button(page).count() == 0
     assert page.evaluate("effectText(S.effects.find((e) => e.kind === 'borrow_partner'))").endswith("(本回合已使用)")
     log = page.locator("#log").inner_text()
@@ -82,7 +82,7 @@ def test_borrowed_effect_from_action_bar(page):
 def test_entry_remains_after_partner_left(page):
     start_local(page)
     tp, op, partner = borrow_partner(page)
-    page.evaluate(f"S = {{...S, players: S.players.map((p, i) => i === {op} ? {{...p, slots: p.slots.map((s) => ({{...s, partner: null}}))}} : p)}}; render()")
+    page.evaluate(f"S = {{...S, players: S.players.map((p, i) => i === {op} ? {{...p, slots: p.slots.map((s) => ({{...s, partners: []}}))}} : p)}}; render()")
     assert borrow_button(page).count() == 1
     borrow_button(page).click()
     assert page.locator("#zoom-actions button", has_text="使用").is_enabled()

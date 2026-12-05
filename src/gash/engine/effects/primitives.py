@@ -207,8 +207,8 @@ def battle_phase_mp_lock(game, player) -> bool:
     st = game.state
     if st.phase != BATTLE:
         return False
-    return any(s.partner in reg.BATTLE_PHASE_MP_LOCK and not partner_effects_blocked(game, player, s)
-               for s in st.players[player].slots)
+    return any(card in reg.BATTLE_PHASE_MP_LOCK and not partner_effects_blocked(game, player, s, card)
+               for s in st.players[player].slots for card in s.partner_cards)
 
 
 def reduce_opponent_mp(game, batch, player, amount, source, _counter_level=0) -> int:
@@ -330,9 +330,10 @@ def stack_card(game, batch, player, slot, number, **event):
     on_w = bool(game.db[slot.top].w_names)
     slot.stack.append(number)
     game.emit(batch, "card_played", player=player, card=number, slot=slot.uid, zone="mamodo", stacked=True, **event)
-    if on_w and slot.partner and game.db[slot.partner].related_mamodo not in families(game, slot):
+    if on_w:
         from ..engine import discard_attached_partner
-        discard_attached_partner(game, batch, player, slot, reason="w_stack")
+        for card in [c for c in slot.partner_cards if game.db[c].related_mamodo not in families(game, slot)]:
+            discard_attached_partner(game, batch, player, slot, card, reason="w_stack")
     run_on_play(game, batch, player, slot, number)   # 「このカードが場に出たとき」(M-102)
 
 
@@ -348,12 +349,13 @@ def run_on_play(game, batch, player, slot, number):
 
 
 def attach_partner_from_book(game, batch, player, page, slot):
-    """效果指示:自魔書任意頁取搭檔卡裝備到指定魔物(已有搭檔或 E-055 選定時無效果)。"""
-    from ..engine import partner_attach_blocked
-    if slot.partner is not None or partner_attach_blocked(game, player, slot):
+    """效果指示:自魔書任意頁取搭檔卡裝備到指定魔物(已裝滿搭檔或 E-055 選定時無效果)。"""
+    from ..engine import has_partner_room, partner_attach_blocked
+    from ..state import PartnerCard
+    if not has_partner_room(game, slot) or partner_attach_blocked(game, player, slot):
         return False
     number = take_from_book(game, batch, player, page)
-    slot.partner = number
+    slot.partners.append(PartnerCard(number))
     game.emit(batch, "card_played", player=player, card=number, slot=slot.uid,
               zone="partner", from_book=True)
     run_on_play(game, batch, player, slot, number)
@@ -371,36 +373,38 @@ def discard_from_book(game, batch, owner, page, source):
     return number
 
 
-def partner_discard_guarded(game, player, slot) -> bool:
-    """player 的這隻魔物身上的搭檔不會被對手的效果棄掉(M-049;魔物的效果被禁止時不生效)。
-    PR-014 選定的搭檔(partner_guard,綁在那張搭檔)也是;事件的效果,不受「使えない」影響。
+def partner_discard_guarded(game, player, slot, card) -> bool:
+    """player 的這隻魔物身上的搭檔 card 不會被對手的效果棄掉(M-049 / M-131 等;這隻魔物的全部搭檔,魔物的效果被禁止時
+    不生效)。PR-014 選定的搭檔(partner_guard,綁在那張搭檔)也是;事件的效果,不受「使えない」影響。
     M-107 作用中時 player 場上的搭檔都不會被棄掉(不論誰的效果;【ステイ】,不受「使えない」影響)。"""
     from ..engine import mamodo_effect_block, partner_discard_blocked
-    if slot.partner and partner_discard_blocked(game, player):
+    if slot.partner_of(card) is None:
+        return False
+    if partner_discard_blocked(game, player):
         return True
-    if slot.partner and any(m.kind == "partner_guard" and m.target_player == player and m.target_slot == slot.uid
-                            and m.data.get("card") == slot.partner for m in game.state.modifiers):
+    if any(m.kind == "partner_guard" and m.target_player == player and m.target_slot == slot.uid
+           and m.data.get("card") == card for m in game.state.modifiers):
         return True
     return slot.top in reg.PARTNER_DISCARD_GUARD and not mamodo_effect_block(game, player, slot)
 
 
-def discard_partner(game, batch, player, slot, source):
-    """把場上魔物所裝的搭檔卡棄掉。M-107 作用中(player 場上的搭檔不會被棄掉)時不棄,回傳 None。"""
+def discard_partner(game, batch, player, slot, card, source):
+    """把場上魔物所裝的搭檔卡 card 棄掉。M-107 作用中(player 場上的搭檔不會被棄掉)時不棄,回傳 None。"""
     from ..engine import discard_attached_partner
-    if not slot.partner:
+    if slot.partner_of(card) is None:
         return None
-    if partner_discard_prevented(game, batch, player, slot, source):
+    if partner_discard_prevented(game, batch, player, slot, card, source):
         return None
-    return discard_attached_partner(game, batch, player, slot, reason=source)
+    return discard_attached_partner(game, batch, player, slot, card, reason=source)
 
 
-def partner_discard_prevented(game, batch, player, slot, source) -> bool:
+def partner_discard_prevented(game, batch, player, slot, card, source) -> bool:
     """M-107:player 場上的搭檔不會被棄掉;擋下時發 partner_discard_prevented 並回傳 True。"""
     from ..engine import partner_discard_blocked
     if not partner_discard_blocked(game, player):
         return False
     if batch is not None:
-        game.emit(batch, "partner_discard_prevented", player=player, slot=slot.uid, card=slot.partner,
+        game.emit(batch, "partner_discard_prevented", player=player, slot=slot.uid, card=card,
                   source=source)
     return True
 
@@ -495,9 +499,35 @@ def selectable_own_slots(game, player, *, discard: bool = False) -> list:
 
 
 def slot_option(player, slot, card=None, **extra):
-    """場上魔物槽;card 預設為魔物本身,目標是搭檔時傳 slot.partner。"""
+    """場上魔物槽;card 預設為魔物本身,目標是搭檔時傳那張搭檔的卡號。"""
     return {**extra, "value": slot.uid, "card": card or slot.top,
             "zone": "slot", "player": player, "slot": slot.uid}
+
+
+def partner_value(slot, card):
+    """選搭檔的選項值:這隻魔物只裝 1 張時為 slot UID(既有的寫法),2 張時為 "{uid}:{卡號}"(M-131)。"""
+    return slot.uid if len(slot.partners) <= 1 else f"{slot.uid}:{card}"
+
+
+def partner_option(player, slot, card, **extra):
+    """場上的一張搭檔(以卡為單位,card-effects「指魔物身上搭檔的效果文」)。"""
+    return {**slot_option(player, slot, card, **extra), "value": partner_value(slot, card)}
+
+
+def chosen_partner(game, player, value):
+    """partner_option 的選項值 → (slot, 卡號);找不到時 (None, None)。"""
+    if isinstance(value, int):
+        slot = game.state.slot_by_uid(player, value)
+        if slot is None or len(slot.partners) != 1:
+            return None, None
+        return slot, slot.partners[0].card
+    if isinstance(value, str) and ":" in value:
+        uid, card = value.split(":", 1)
+        slot = game.state.slot_by_uid(player, int(uid)) if uid.isdigit() else None
+        if slot is None or len(slot.partners) < 2 or slot.partner_of(card) is None:
+            return None, None
+        return slot, card
+    return None, None
 
 
 def page_option(player, page, card=None, **extra):
@@ -643,11 +673,12 @@ def _set_heads_sources(game, player, data=None):
                 and not empties_own_field(game, player, s)):     # 不能自己讓場上變成 0 體
             out.append((s.top, s, "mamodo"))
             seen.add(s.top)
-        if (s.partner in reg.COIN_SET_HEADS and s.partner not in seen and applies(s.partner)
-                and not partner_effects_blocked(game, player, s)
-                and not partner_discard_blocked(game, player)):          # M-107:不能棄掉搭檔(P-039)
-            out.append((s.partner, s, "partner"))
-            seen.add(s.partner)
+        for card in s.partner_cards:
+            if (card in reg.COIN_SET_HEADS and card not in seen and applies(card)
+                    and not partner_effects_blocked(game, player, s, card)
+                    and not partner_discard_blocked(game, player)):          # M-107:不能棄掉搭檔(P-039)
+                out.append((card, s, "partner"))
+                seen.add(card)
     return out
 
 
@@ -765,9 +796,10 @@ def _coin_confirm(game, batch, value, data):
             _card, slot, zone = next(x for x in _set_heads_sources(game, player, data) if x[0] == card)
             game.emit(batch, "ability_used", player=player, card=card, slot=slot.uid, zone=zone)
             if data.get("journal") is not None:
-                data["journal"].append(["discard_partner" if zone == "partner" else "discard_slot", player, slot.uid])
+                data["journal"].append(["discard_partner", player, slot.uid, card] if zone == "partner"
+                                       else ["discard_slot", player, slot.uid])
             if zone == "partner":
-                discard_partner(game, batch, player, slot, card)
+                discard_partner(game, batch, player, slot, card, card)
             else:
                 _discard_slot(game, batch, player, slot, reason="cost")
             data["results"][index] = True

@@ -207,10 +207,10 @@ def test_ex054_on_play_locks_opponent_cards_during_battle_phase():
     opp.partner = "P-001"
     later = add_slot(g, 1, "M-004")
     submit(g, {"type": "play_card", "player": 0, "page": 2})
-    assert mamodo_effect_block(g, 1, opp) == "mamodo_locked" and partner_effects_blocked(g, 1, opp)
+    assert mamodo_effect_block(g, 1, opp) == "mamodo_locked" and partner_effects_blocked(g, 1, opp, "P-001")
     later.partner = "P-002"                                                # 選んだ後につけたパートナー
     assert mamodo_effect_block(g, 1, later) == "mamodo_locked"
-    assert not partner_effects_blocked(g, 1, later)
+    assert not partner_effects_blocked(g, 1, later, "P-002")
 
 
 def test_ex054_not_in_end_phase():

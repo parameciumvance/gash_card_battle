@@ -63,7 +63,7 @@ def test_opponent_mamodo_guards_own_book(anim_page):
     page.wait_for_function(f"S.action_player === {dp}")
     zoboron = page.evaluate(f"S.players[{dp}].slots.find((s) => s.top === 'M-041').uid")
     send(page, dp, {"type": "use_field_ability", "zone": "mamodo", "slot_uid": zoboron})
-    page.wait_for_function(f"S.players[{dp}].slots.some((s) => s.partner === 'P-027') && S.action_player === {tp}")
+    page.wait_for_function(f"S.players[{dp}].slots.some((s) => s.partners[0]?.card === 'P-027') && S.action_player === {tp}")
     send(page, tp, {"type": "declare_attack", "page": 3})
     page.wait_for_function("S.battle_in")
     send(page, dp, {"type": "battle_in_response", "allow": True})
@@ -225,8 +225,8 @@ def test_action_discard_buttons(page):
         const uid = S.players[p].slots[0].uid;
         S = {...S, phase: 'battle', turn_player: p, action_player: p, battle: null, battle_in: null, pending: null,
              players: S.players.map((x, i) => i !== p ? x : {...x, slots: x.slots.map((s, j) => j !== 0 ? s :
-               {...s, stack: ['M-045', 'M-046'], top: 'M-046', action_discard: true, partner: 'P-020',
-                partner_ability: null, partner_action_discard: true})})};
+               {...s, stack: ['M-045', 'M-046'], top: 'M-046', action_discard: true,
+                partners: [{card: 'P-020', owner: null, ability: null, action_discard: true}]})})};
         render();
         return [zoomActions({kind: 'slot', p, uid}).buttons.map((b) => b.label),
                 zoomActions({kind: 'partner', p, uid}).buttons.map((b) => b.label)];
@@ -346,7 +346,7 @@ def test_borrowed_partner_badge(page):
     p = start(page)
     page.evaluate("""(p) => {
         S = {...S, players: S.players.map((x, i) => ({...x, slots: x.slots.map((s, j) => j !== 0 ? s :
-          {...s, partner: 'P-002', partner_owner: i === p ? 1 - p : null, partner_ability: null})}))};
+          {...s, partners: [{card: 'P-002', owner: i === p ? 1 - p : null, ability: null}]})}))};
         render();
     }""", p)
     mine = page.locator(f'[data-zone-kind="partner"][data-slot-uid="{page.evaluate("(p) => S.players[p].slots[0].uid", p)}"]')

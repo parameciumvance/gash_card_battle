@@ -45,7 +45,7 @@ def test_own_card_play_cue(quiet):
     quiet.wait_for_function("S.phase === 'battle'")
     reset(quiet)
     send(quiet, me, {"type": "play_card", "page": 4})
-    quiet.wait_for_function(f"S.players[{me}].slots[0].partner === 'P-001'")
+    quiet.wait_for_function(f"S.players[{me}].slots[0].partners[0]?.card === 'P-001'")
     quiet.evaluate("Anim.idle()")
     assert played(quiet) == ["card"]
     assert quiet.locator(SPOT).count() == 0
