@@ -203,3 +203,53 @@ def test_spell_number_and_partners(tmp_path):
     assert cards["M-103"]["partners"] == ["高嶺清麿", "パルコ・フォルゴレ"]
     assert cards["PR-012"]["partners"] == []
     assert not {"partners", "spell_no"} & set(cards["E-001"]) and "partners" not in cards["S-001"]
+
+
+def test_season6_products(tmp_path):
+    # LEVEL:6 → level-6、LEVEL:0 → level-0
+    p = tmp_path / "cards_ja.csv"
+    write_csv(p, [{**MAMODO, "number": "M-108", "sets_ja": "LEVEL:6　R|RE"},
+                  {**MAMODO, "number": "M-126", "sets_ja": "LEVEL:0　SR"}])
+    cards = {c["number"]: c["sets"] for c in convert(p, expected=None)}
+    assert cards == {"M-108": ["level-6", "re"], "M-126": ["level-0"]}
+
+
+def test_w_stone_tablet_fields(tmp_path):
+    # M-125 W石版魔物:同時有石版與 W魔物的欄位
+    p = tmp_path / "cards_ja.csv"
+    write_csv(p, [{**MAMODO, "number": "M-125", "name_ja": "レイラ＆ビクトリーム", "w_mamodo": "1", "stone_tablet": "1",
+                   "power": "6000", "related_partner_ja": "アルベール／モヒカン・エース", "sets_ja": "LEVEL:6"}])
+    c = convert(p, expected=None)[0]
+    assert c["type"] == "mamodo" and c["stone_tablet"] is True and c["w_mamodo"] is True
+    assert c["w_names"] == ["レイラ", "ビクトリーム"] and c["w_partners"] == ["アルベール", "モヒカン・エース"]
+
+
+def test_joint_spell_fields(tmp_path):
+    # 多魔物戰術:joint_mamodo 由 related_mamodo_ja 的「/」拆開;related_mamodo 照原文;沒有術號
+    p = tmp_path / "cards_ja.csv"
+    write_csv(p, [{**SPELL, "number": "PR-026", "related_mamodo_ja": "ガッシュ・ベル/ティオ", "sets_ja": "プロモ"},
+                  {**SPELL, "number": "PR-027", "related_mamodo_ja": "ガッシュ・ベル/キャンチョメ/ウマゴン", "sets_ja": "プロモ"},
+                  {**SPELL, "number": "S-001", "spell_no": "1", "sets_ja": "LEVEL:1"}])
+    cards = {c["number"]: c for c in convert(p, expected=None)}
+    assert cards["PR-026"]["joint_mamodo"] == ["ガッシュ・ベル", "ティオ"]
+    assert cards["PR-026"]["related_mamodo"] == "ガッシュ・ベル/ティオ" and "spell_no" not in cards["PR-026"]
+    assert cards["PR-027"]["joint_mamodo"] == ["ガッシュ・ベル", "キャンチョメ", "ウマゴン"]
+    assert "joint_mamodo" not in cards["S-001"]
+
+
+@pytest.mark.parametrize("mamodo", ["ガッシュ・ベル/", "/ティオ"])
+def test_joint_spell_needs_two_names(tmp_path, mamodo):
+    p = tmp_path / "cards_ja.csv"
+    write_csv(p, [{**SPELL, "number": "PR-026", "related_mamodo_ja": mamodo, "sets_ja": "プロモ"}])
+    with pytest.raises(SystemExit, match="PR-026.*多魔物"):
+        convert(p, expected=None)
+
+
+def test_dedicated_command_spell(tmp_path):
+    # 專用指令(S-213「ビクトリーム専用コマンド」):related_mamodo 仍是コマンド,另記 command_mamodo
+    p = tmp_path / "cards_ja.csv"
+    write_csv(p, [{**SPELL, "number": "S-213", "related_mamodo_ja": "ビクトリーム専用コマンド", "sets_ja": "LEVEL:6"},
+                  {**SPELL, "number": "S-145", "related_mamodo_ja": "コマンド", "sets_ja": "LEVEL:4"}])
+    cards = {c["number"]: c for c in convert(p, expected=None)}
+    assert cards["S-213"]["related_mamodo"] == "コマンド" and cards["S-213"]["command_mamodo"] == "ビクトリーム"
+    assert "command_mamodo" not in cards["S-145"] and "joint_mamodo" not in cards["S-213"]

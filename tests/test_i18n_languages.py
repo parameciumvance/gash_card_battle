@@ -257,8 +257,9 @@ def test_identity_names_translated(lang):
     strip = lambda n: re.sub(r"\s*[（(][^（()）]*[）)]\s*$", "", n)   # noqa: E731  家族名:去掉括號註記
     by_ja = {t["name_ja"] for t in texts.values()} | {strip(t["name_ja"]) for t in texts.values()}
     needed = {p for c in cards_json().values() for p in c.get("partners", [])}
-    needed |= {c["related_mamodo"] for c in cards_json().values() if c["type"] in ("spell", "partner")
-               and c["related_mamodo"] != "コマンド"}
+    needed |= {m for c in cards_json().values() if c["type"] in ("spell", "partner")
+               and c["related_mamodo"] != "コマンド"
+               for m in c.get("joint_mamodo", [c["related_mamodo"]])}    # 多魔物戰術:每一隻魔物
     assert sorted(n for n in needed if n not in by_ja and n not in names) == []
     assert sorted(set(names) & by_ja) == []                                    # 有卡的名字不重複登記
 

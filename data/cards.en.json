@@ -2,13 +2,8 @@
  "_names": {
   "アルベール": "Albert",
   "アルヴィン": "Alvin",
-  "ジョン・オーエン": "John Owen",
-  "ビリー・フェリス": "Billy Ferris",
-  "フランソワーズ・カルダン": "Françoise Cardin",
-  "ヘンリカ・アボット": "Henrika Abbott",
-  "ポール・カーン": "Paul Kahn",
-  "モーリス": "Maurice",
-  "高橋真美子": "Mamiko Takahashi"
+  "コトハ": "Kotoha",
+  "モーリス": "Maurice"
  },
  "E-001": {
   "name": "The Will to Protect",
@@ -674,6 +669,116 @@
   "flavor": [
    {
     "text": "Now, awaken!! Warriors from a thousand years ago!!!"
+   }
+  ]
+ },
+ "E-061": {
+  "name": "I Told You I'd Be Back!",
+  "name_ja": "アーイル・ビー・バーック！！",
+  "attr": null,
+  "effect": "Choose 1 MAMODO card in your Discard Pile and put it into play.",
+  "flavor": [
+   {
+    "text": "I'm back! Zaaaaatch!!"
+   }
+  ]
+ },
+ "E-062": {
+  "name": "I Can See The Light...",
+  "name_ja": "光が見える…",
+  "attr": null,
+  "effect": "This effect can be used if your MP is 1 or less. Set your MP to 5. It can be increased even when you “cannot increase MP”.",
+  "flavor": [
+   {
+    "text": "Thank you... Tia, Megumi. Let's fight, together..."
+   }
+  ]
+ },
+ "E-063": {
+  "name": "We'll Win No Matter What!",
+  "name_ja": "絶対に勝つんだ！",
+  "attr": null,
+  "effect": "This effect can be used if your remaining pages are fewer than your opponent's remaining pages (cannot be used if they are equal). Turn 2 pages of your opponent's Spell Book.",
+  "flavor": [
+   {
+    "text": "Zatch and the others are giving it their all too!!"
+   }
+  ]
+ },
+ "E-064": {
+  "name": "Don't Underestimate Us",
+  "name_ja": "そうそう甘く見ないでよ",
+  "attr": null,
+  "effect": "[STAY] During this turn, your opponent cannot use Event cards.",
+  "flavor": [
+   {
+    "text": "Don't underestimate my shield so easily!!!"
+   }
+  ]
+ },
+ "E-065": {
+  "name": "Relaxation",
+  "name_ja": "休息",
+  "attr": null,
+  "effect": "[STANDBY] In the END PHASE of this turn, you end the turn without performing the “turn 1 page of your Spell Book and increase your MP by 2” process.",
+  "flavor": [
+   {
+    "text": "The water everyone drinks will get dirty!"
+   }
+  ]
+ },
+ "E-066": {
+  "name": "Assume The \"V\" Position!",
+  "name_ja": "Ｖの体勢をとれ！",
+  "attr": null,
+  "effect": "This effect is [STANDBY] until the START PHASE of the next turn, and [STAY] during the next turn. Choose 1 of your MAMODO. During the next turn, you may use that MAMODO's SPELL cards even when you “cannot use SPELL cards”, and you may use that MAMODO's “MAMODO effects” even when you “cannot use MAMODO effects”.",
+  "flavor": [
+   {
+    "text": "S...So cool!"
+   }
+  ]
+ },
+ "E-067": {
+  "name": "Naomi",
+  "name_ja": "ナオミちゃん",
+  "attr": null,
+  "effect": "[STANDBY] During the next BATTLE this turn, your opponent cannot “protect” against damage.",
+  "flavor": [
+   {
+    "text": "Rumble rumble rumble rumble rumble"
+   }
+  ]
+ },
+ "E-068": {
+  "name": "His Name is Zeno",
+  "name_ja": "その名はゼオン",
+  "attr": null,
+  "effect": "Choose 1 of your opponent's MAMODO and deal damage to it.",
+  "flavor": [
+   {
+    "text": "Zeno. A vicious Mamodo who looks very much like Zatch. His true identity is......"
+   }
+  ]
+ },
+ "E-069": {
+  "name": "Following in their Footsteps",
+  "name_ja": "志を継いで",
+  "attr": null,
+  "effect": "[STANDBY] Choose 1 MAMODO card in your Discard Pile. During this turn, you may use 1 of that MAMODO's “Reduce MP →”, “Declare use →”, or “Discard this card” “MAMODO effects” once (a “Reduce MP →” effect is used by reducing MP. A “Discard this card →” effect can be used just by declaring its use).",
+  "flavor": [
+   {
+    "text": "Engraving everyone's feelings in his heart, Zatch grows stronger and greater."
+   }
+  ]
+ },
+ "E-070": {
+  "name": "The Dark Road to Supremacy",
+  "name_ja": "黒い覇道",
+  "attr": null,
+  "effect": "Choose 1 card other than a MAMODO card in your opponent's play area and discard it.",
+  "flavor": [
+   {
+    "text": "It is a great wall that must someday be overcome."
    }
   ]
  },
@@ -2851,6 +2956,270 @@
    }
   ]
  },
+ "M-108": {
+  "name": "Zatch Bell",
+  "name_ja": "ガッシュ・ベル",
+  "attr": "Rescue",
+  "effect": "Reduce MP by 1 → [STAY] Choose 1 other MAMODO in your play area. During this turn, regardless of your opponent's effects, you may use that MAMODO's “MAMODO effects” and SPELLs.",
+  "flavor": [
+   {
+    "text": "Are you okay!? Hurry, reach out your hand!!"
+   }
+  ]
+ },
+ "M-109": {
+  "name": "Kanchome",
+  "name_ja": "キャンチョメ",
+  "attr": "I'll Beat Those Guys!",
+  "effect": "Declare use → For an effect your opponent just used that chooses 1 of your (this card's owner's) MAMODO, change the chosen MAMODO to this MAMODO and resolve the effect again.",
+  "flavor": [
+   {
+    "text": "I'm not going to cry anymore!"
+   }
+  ]
+ },
+ "M-110": {
+  "name": "Tia",
+  "name_ja": "ティオ",
+  "attr": "Defensive Position",
+  "effect": "While this card is in play → Your opponent cannot use Event cards at cost 0.",
+  "flavor": [
+   {
+    "text": "Everyone, gather around me!"
+   }
+  ]
+ },
+ "M-111": {
+  "name": "Fein",
+  "name_ja": "フェイン",
+  "attr": "A King No One Can Oppose",
+  "effect": "While this card is in play → During your BATTLE PHASE, Event cards your opponent uses cost 2 more.",
+  "flavor": [
+   {
+    "text": "When it comes to a king, nobody can go against him!!"
+   }
+  ]
+ },
+ "M-112": {
+  "name": "Maruss",
+  "name_ja": "マルス",
+  "attr": "Treachery",
+  "effect": "Reduce MP by 1 → This effect is [STANDBY] until the START PHASE of the next turn, and [STAY] during the next turn. Choose 1 of your opponent's MAMODO. During the next turn, your opponent cannot use that MAMODO's “MAMODO effects”.",
+  "flavor": [
+   {
+    "text": "The moment you trusted me, you'd already lost!"
+   }
+  ]
+ },
+ "M-113": {
+  "name": "Kido",
+  "name_ja": "キッド",
+  "attr": "Don't Leave Yet!",
+  "effect": "Reduce MP by 1 → Flip a coin. If heads, choose 1 “Dr. Riddles” from your Discard Pile that was discarded during this turn, and put it into play.",
+  "flavor": [
+   {
+    "text": "Just try doing something cruel to the Doctor! I'll never forgive you!!"
+   }
+  ]
+ },
+ "M-114": {
+  "name": "Penny",
+  "name_ja": "パティ",
+  "attr": "Fiendish Angel",
+  "effect": "Declare use → [STAY] Choose all of your Stone Tablet MAMODO. During this turn, those MAMODO have the following “MAMODO effect”. • Combat: Reduce MP by 1 → Attack with total Power 6000 (2 damage to your opponent's Spell Book) ([BATTLE ATTACK]).",
+  "flavor": [
+   {
+    "text": "You mustn't pick on my dear Zatch too much."
+   }
+  ]
+ },
+ "M-115": {
+  "name": "Borubora",
+  "name_ja": "ボルボラ",
+  "attr": "Boruboruboru",
+  "effect": "While this card is in play → This effect can be used when the MAMODO in your play area are 3 Stone Tablet MAMODO. Your opponent cannot use effects that reduce your (this card's owner's) MP.",
+  "flavor": [
+   {
+    "text": "A stone tablet Mamodo. It overwhelms Zatch and the others with its strength and agility."
+   }
+  ]
+ },
+ "M-116": {
+  "name": "Dogmos",
+  "name_ja": "ドグモス",
+  "attr": "Jishaaaa!",
+  "effect": "While this card is in play → This effect can be used when the MAMODO in your play area are 3 Stone Tablet MAMODO. Your opponent cannot use effects (other than damage) that turn pages of your (this card's owner's) Spell Book.",
+  "flavor": [
+   {
+    "text": "A stone tablet Mamodo. Together with Giran and Erujo, it stands in the way of Kiyo and the others."
+   }
+  ]
+ },
+ "M-117": {
+  "name": "Erujo",
+  "name_ja": "エルジョ",
+  "attr": "Foooooh!",
+  "effect": "While this card is in play → This effect can be used when the MAMODO in your play area are 3 Stone Tablet MAMODO. Your opponent cannot use effects that turn back their own Spell Book.",
+  "flavor": [
+   {
+    "text": "A stone tablet Mamodo. A Mamodo with wings on its back that wields beams and rings of light."
+   }
+  ]
+ },
+ "M-118": {
+  "name": "Alm",
+  "name_ja": "アルム",
+  "attr": "Power Batteries",
+  "effect": "Declare use → Choose any number of Partner cards in your play area and discard them. Increase your MP by 3 × the number of cards discarded.",
+  "flavor": [
+   {
+    "text": "A stone tablet Mamodo. It unleashes 1000 years of resentment in battle."
+   }
+  ]
+ },
+ "M-119": {
+  "name": "Gelios",
+  "name_ja": "ゲリュオス",
+  "attr": "Buryuooooh!",
+  "effect": "While this card is in play → This effect can be used when the MAMODO in your play area are 3 Stone Tablet MAMODO. You may “protect” with your MAMODO even when you “cannot protect”.",
+  "flavor": [
+   {
+    "text": "A stone tablet Mamodo. A giant dragon Mamodo whose partner is a baseball player."
+   }
+  ]
+ },
+ "M-120": {
+  "name": "Gantz",
+  "name_ja": "ガンツ",
+  "attr": "Giruaaaa!",
+  "effect": "While this card is in play → This effect can be used when the MAMODO in your play area are 3 Stone Tablet MAMODO. Your opponent cannot put cards into play from their Spell Book with their cards' effects.",
+  "flavor": [
+   {
+    "text": "A stone tablet Mamodo. Its weapon is a punch with overwhelming destructive power."
+   }
+  ]
+ },
+ "M-121": {
+  "name": "Victoream",
+  "name_ja": "ビクトリーム",
+  "attr": "Very Bad!",
+  "effect": "While this card is in play → When an attack by this MAMODO is negated by your opponent's effect other than defense, after that BATTLE, 1 damage to your opponent's Spell Book. This effect can be used regardless of your opponent's effects.",
+  "flavor": [
+   {
+    "text": "Very─── Bad! How insolent!!"
+   }
+  ]
+ },
+ "M-122": {
+  "name": "Goren",
+  "name_ja": "ゴーレン",
+  "attr": "Nightmare",
+  "effect": "Discard this card → During your BATTLE PHASE, choose 1 of your opponent's MAMODO and put it into the “Stone Tablet state”. Can be used only once per turn.",
+  "flavor": [
+   {
+    "text": "Goren of the Stone. He has the power to turn his opponents to stone alive."
+   }
+  ]
+ },
+ "M-123": {
+  "name": "Zatch Bell & Tia",
+  "name_ja": "ガッシュ・ベル＆ティオ",
+  "attr": "The Strongest Combination",
+  "effect": "Put into play by discarding your “Zatch Bell” or “Tia”. Declare use → [STANDBY] In the next BATTLE this turn, you become able to use 1 “Zatch Bell” or “Tia” SPELL without the “BATTLE Attack” icon at cost 0.",
+  "flavor": [
+   {
+    "text": "The hope called friends makes Zatch and the others stronger."
+   }
+  ]
+ },
+ "M-124": {
+  "name": "Kanchome & Tia",
+  "name_ja": "キャンチョメ＆ティオ",
+  "attr": "Support",
+  "effect": "Put into play by discarding your “Kanchome” or “Tia”. Reduce MP by 1 → This effect is [STANDBY] until the START PHASE of the next turn, and [STAY] during the next turn. Choose 1 other MAMODO in your play area. During the next turn, when “choosing a card”, neither you nor your opponent can choose that MAMODO.",
+  "flavor": [
+   {
+    "text": "“Bring it on!” “I-I'm going to save everyone!”"
+   }
+  ]
+ },
+ "M-125": {
+  "name": "Laila & Victoream",
+  "name_ja": "レイラ＆ビクトリーム",
+  "attr": "Very Melon!",
+  "effect": "Put into play by discarding your “Victoream” or “Laila”. While this card is in play → In your START PHASE, remove all [STAY] effects and [STANDBY] effects. During your BATTLE PHASE, your opponent cannot use Event cards.",
+  "flavor": [
+   {
+    "text": "♪Very Melon　♪Very Melon"
+   }
+  ]
+ },
+ "M-126": {
+  "name": "Zatch Bell",
+  "name_ja": "ガッシュ・ベル",
+  "attr": "Aura of Battle",
+  "effect": "Can be put into play when you have 2 MAMODO. Reduce MP by 1 → Attack with total Power 7000 (2 damage to your opponent's Spell Book), or defend.",
+  "flavor": [
+   {
+    "text": "I must become one! A Kind King!"
+   }
+  ]
+ },
+ "M-127": {
+  "name": "Zatch Bell",
+  "name_ja": "ガッシュ・ベル",
+  "attr": "Power of Friendship",
+  "effect": "While this card is in play → In your START PHASE, if you have “Kanchome” and “Tia”, increase your MP by 2.",
+  "flavor": [
+   {
+    "text": "Supported by the power of his friends, Zatch grows stronger."
+   }
+  ]
+ },
+ "M-128": {
+  "name": "Kanchome",
+  "name_ja": "キャンチョメ",
+  "attr": "Determination",
+  "effect": "Reduce MP by 3 → [STANDBY] During this turn, the next time you use an effect that flips coins, treat 1 coin flip as heads without flipping it (this cannot be changed after flipping).",
+  "flavor": [
+   {
+    "text": "I have to bring back Rushka's smile!!"
+   }
+  ]
+ },
+ "M-129": {
+  "name": "Tia",
+  "name_ja": "ティオ",
+  "attr": "My Shield",
+  "effect": "Declare use → [STANDBY] During this turn, when your Spell Book would take 1 damage, it does not take that damage. Or, when 1 page of your Spell Book would be turned by your opponent's effect, you do not have to turn your Spell Book.",
+  "flavor": [
+   {
+    "text": "Leave it to me!"
+   }
+  ]
+ },
+ "M-130": {
+  "name": "Ponygon",
+  "name_ja": "ウマゴン",
+  "attr": "Meru?",
+  "effect": "Reduce MP by 5 → During your BATTLE PHASE, turn 1 page of your opponent's Spell Book.",
+  "flavor": [
+   {
+    "text": "Meru meru me."
+   }
+  ]
+ },
+ "M-131": {
+  "name": "Kanchome & Tia",
+  "name_ja": "キャンチョメ＆ティオ",
+  "attr": "Superstar & Popstar",
+  "effect": "Put into play by discarding your “Kanchome” or “Tia”. This MAMODO can have up to 2 Partner cards attached. While this card is in play → The Partners attached to this MAMODO cannot be discarded by your opponent's effects.",
+  "flavor": [
+   {
+    "text": "Mamodo who both have stars as their partners."
+   }
+  ]
+ },
  "MJ-001": {
   "name": "Lightning Eye",
   "name_ja": "ツー・ライティング・アイ",
@@ -3602,6 +3971,160 @@
    }
   ]
  },
+ "P-057": {
+  "name": "Sebe",
+  "name_ja": "清兵衛",
+  "attr": "Bullying the Weak",
+  "effect": "While this card is in play → When your opponent puts MAMODO cards into play during the BATTLE PHASE, they cannot put MAMODO cards into play unless they reduce their own MP by 1 per MAMODO card.",
+  "flavor": [
+   {
+    "text": "I need to get even stronger, and feel even more refreshed."
+   }
+  ]
+ },
+ "P-058": {
+  "name": "Rembrant",
+  "name_ja": "レンブラント",
+  "attr": "Defense Spell Negation",
+  "effect": "Discard this card → Negate 1 defense by your opponent's SPELL in this BATTLE.",
+  "flavor": [
+   {
+    "text": "Dutch nationality. Cruel by nature."
+   }
+  ]
+ },
+ "P-059": {
+  "name": "Paul Khan",
+  "name_ja": "ポール・カーン",
+  "attr": "Manipulated Heart",
+  "effect": "Discard this card → This effect can be used if your opponent increased their MP with their own effects this turn. 3 damage to your opponent's Spell Book (since this is damage, it can be “protected”).",
+  "flavor": [
+   {
+    "text": "With his mind controlled and his memories gone, he is forced to fight."
+   }
+  ]
+ },
+ "P-060": {
+  "name": "Henryka Abott",
+  "name_ja": "ヘンリカ・アボット",
+  "attr": "Sealed Heart",
+  "effect": "Discard this card → This effect can be used if your opponent turned back their own Spell Book with their own effects this turn. 3 damage to your opponent's Spell Book (since this is damage, it can be “protected”).",
+  "flavor": [
+   {
+    "text": "With her mind controlled, she is dragged into the Mamodo's battles."
+   }
+  ]
+ },
+ "P-061": {
+  "name": "Francoise Cardan",
+  "name_ja": "フランソワーズ・カルダン",
+  "attr": "Lost Heart",
+  "effect": "Discard this card → This effect can be used if pages of your Spell Book were turned this turn by your opponent's effects other than damage. 3 damage to your opponent's Spell Book (since this is damage, it can be “protected”).",
+  "flavor": [
+   {
+    "text": "With her mind dominated, she desperately tries to protect the Spell Book."
+   }
+  ]
+ },
+ "P-062": {
+  "name": "Mamiko Takahashi",
+  "name_ja": "高橋真美子",
+  "attr": "Esper Mamiko",
+  "effect": "While this card is in play → During a BATTLE in which you attack with “Alm”, your MP is not reduced by your opponent's effects.",
+  "flavor": [
+   {
+    "text": "Apparently, she's actually a fan of Folgore."
+   }
+  ]
+ },
+ "P-063": {
+  "name": "John Owen",
+  "name_ja": "ジョン・オーエン",
+  "attr": "Baseball Player",
+  "effect": "Discard this card → [STAY] During this turn, your opponent cannot use the “MAMODO effects” of MAMODO other than Stone Tablet MAMODO.",
+  "flavor": [
+   {
+    "text": "A baseball player. His uniform number is 6."
+   }
+  ]
+ },
+ "P-064": {
+  "name": "Billy Ferris",
+  "name_ja": "ビリー・フェリス",
+  "attr": "Controlled Heart",
+  "effect": "Discard this card → Negate 1 of your opponent's attacks made by a MAMODO other than a Stone Tablet MAMODO in this BATTLE.",
+  "flavor": [
+   {
+    "text": "His mind was dominated, but he was saved by Folgore."
+   }
+  ]
+ },
+ "P-065": {
+  "name": "Mohawk Ace",
+  "name_ja": "モヒカン・エース",
+  "attr": "Obeying Victoream",
+  "effect": "Discard this card → This effect can be used when your “Victoream” in play has been chosen by the effect your opponent just used. Negate 1 effect your opponent just used.",
+  "flavor": [
+   {
+    "text": "He desperately protects the Spell Book, but Victoream misunderstands him and kicks him away."
+   }
+  ]
+ },
+ "P-066": {
+  "name": "Kiyo Takamine",
+  "name_ja": "高嶺清麿",
+  "attr": null,
+  "effect": "Discard this card → [STANDBY] In the next BATTLE this turn, when you attack with “Zatch Bell”, your opponent cannot “protect” against the damage in that BATTLE.",
+  "flavor": [
+   {
+    "text": "I can't let a guy like that become king!!"
+   }
+  ]
+ },
+ "P-067": {
+  "name": "Parco Folgore",
+  "name_ja": "パルコ・フォルゴレ",
+  "attr": "Desperate Folgore",
+  "effect": "Discard this card → [STAY] Choose 1 of your opponent's MAMODO. During this turn, that MAMODO's “MAMODO effects” and the effects of the Partner attached to that MAMODO cannot be used.",
+  "flavor": [
+   {
+    "text": "We'll win with our own strength alone!!"
+   }
+  ]
+ },
+ "P-068": {
+  "name": "Parco Folgore",
+  "name_ja": "パルコ・フォルゴレ",
+  "attr": null,
+  "effect": "Discard this card → Use 1 of the following effects. • Reduce your opponent's MP by 2. • Increase your MP by 2.",
+  "flavor": [
+   {
+    "text": "Ta-daaaaaaaa!!"
+   }
+  ]
+ },
+ "P-069": {
+  "name": "Megumi",
+  "name_ja": "大海恵",
+  "attr": null,
+  "effect": "Discard this card → Negate 1 of your opponent's SPELLs in this BATTLE. However, it cannot be negated when you “cannot defend”.",
+  "flavor": [
+   {
+    "text": "Your opponent is over here!"
+   }
+  ]
+ },
+ "P-070": {
+  "name": "Megumi",
+  "name_ja": "大海恵",
+  "attr": null,
+  "effect": "Discard this card → During your BATTLE PHASE, negate 1 Event card your opponent just used.",
+  "flavor": [
+   {
+    "text": "Don't underestimate me just because I'm a girl!"
+   }
+  ]
+ },
  "PR-001": {
   "name": "Zatch Bell",
   "name_ja": "ガッシュ・ベル",
@@ -3802,6 +4325,108 @@
   "flavor": [
    {
     "text": "If you think I'm any match for you, you're dead wrong!!!"
+   }
+  ]
+ },
+ "PR-019": {
+  "name": "Bookmarks of the Mamodo World",
+  "name_ja": "魔界のブックマーク",
+  "attr": null,
+  "effect": "[STANDBY] Choose 1 SPELL card or Event card (other than this card) on your current pages and show it to your opponent. Only once during this game, you may use the chosen card when it is not on your current pages.",
+  "flavor": [
+   {
+    "text": "Kokomero, the fortune-teller who creates mysterious bookmarks."
+   },
+   {
+    "text": "Bonus included with the Game Boy Advance software “Konjiki no Gash Bell!! ~Makai no Bookmark~”"
+   }
+  ]
+ },
+ "PR-020": {
+  "name": "Heading into Battle",
+  "name_ja": "戦いの舞台へ",
+  "attr": null,
+  "effect": "Choose 1 MAMODO card and 1 of its Partner cards from any pages of your Spell Book and put them into play (you must put 2 cards into play).",
+  "flavor": [
+   {
+    "text": "“Let's go, Zatch!” “Yeah!”"
+   }
+  ]
+ },
+ "PR-021": {
+  "name": "The Thousand-Year Struggle",
+  "name_ja": "紫紺の千年闘争",
+  "attr": null,
+  "effect": "Choose 1 Stone Tablet MAMODO of yours or your opponent's and discard it.",
+  "flavor": [
+   {
+    "text": "A nightmare from a thousand years ago. One that never ends."
+   }
+  ]
+ },
+ "PR-022": {
+  "name": "V",
+  "name_ja": "Ｖ",
+  "attr": null,
+  "effect": "5 damage to your opponent's Spell Book (this damage can be “protected”). Can be used only once per game.",
+  "flavor": [
+   {
+    "text": "Bring the magnificent power of V to the top!"
+   }
+  ]
+ },
+ "PR-023": {
+  "name": "Zagurzem",
+  "name_ja": "ザグルゼム",
+  "attr": "Thunder",
+  "effect": "[STANDBY] The next time during this game that your opponent's Spell Book takes damage from a “Thunder” SPELL, turn 2 more pages of your opponent's Spell Book (stacks). After that, this effect is lost.",
+  "flavor": [
+   {
+    "text": "When the shining sphere hits the opponent, energy builds up in the opponent's body."
+   }
+  ]
+ },
+ "PR-024": {
+  "name": "Zagurzem",
+  "name_ja": "ザグルゼム",
+  "attr": "Thunder",
+  "effect": "[STANDBY] The next time during this game that your opponent's Spell Book takes damage from a “Thunder” SPELL, turn 2 more pages of your opponent's Spell Book (stacks). After that, this effect is lost.",
+  "flavor": [
+   {
+    "text": "The energy imparted by Zagurzem bursts when an attack hits."
+   }
+  ]
+ },
+ "PR-025": {
+  "name": "Wiseman",
+  "name_ja": "ワイズマン",
+  "attr": "Prodigy",
+  "effect": "Reduce MP by 2 → [STANDBY] Once during this turn, you may use 1 SPELL of a MAMODO other than “Wiseman” from your Spell Book's current pages with this MAMODO.",
+  "flavor": [
+   {
+    "text": "A child prodigy of the Mamodo World school, but he does not take part in the battle to decide the king of the Mamodo World."
+   }
+  ]
+ },
+ "PR-026": {
+  "name": "Barudo Fours",
+  "name_ja": "バルドフォルス",
+  "attr": null,
+  "effect": "If you have your “Zatch Bell” and “Tia”, you can use this SPELL up to twice per turn. Use 1 of the following effects. • [STANDBY] Choose 1 “Barudo Fours” on any page of your Spell Book. In the next BATTLE this turn, that SPELL gets +3000 Power and +2 damage. (stacks). This effect is treated as a non-BATTLE SPELL used during your turn. • Damage to your opponent's Spell Book. This effect can be used only once per turn.",
+  "flavor": [
+   {
+    "text": "If you share the same feelings as me… lend me everyone's strength!"
+   }
+  ]
+ },
+ "PR-027": {
+  "name": "Barudo Fours",
+  "name_ja": "バルドフォルス",
+  "attr": null,
+  "effect": "If you have your “Kanchome” and “Ponygon”, you can use this SPELL up to twice per turn. Use 1 of the following effects. • [STANDBY] Choose 1 “Barudo Fours” on any page of your Spell Book. In the next BATTLE this turn, that SPELL gets +3000 Power and +2 damage. (stacks). This effect is treated as a non-BATTLE SPELL used during your turn. • Damage to your opponent's Spell Book. This effect can be used only once per turn.",
+  "flavor": [
+   {
+    "text": "Let my feelings reach them! Barudo Fours!"
    }
   ]
  },
@@ -5771,6 +6396,468 @@
   "flavor": [
    {
     "text": "Anyone caught by this spell is sealed inside a stone tablet."
+   }
+  ]
+ },
+ "S-180": {
+  "name": "Poruk",
+  "name_ja": "ポルク",
+  "attr": null,
+  "effect": "[COUNTER] When you win the Power showdown, reduce your opponent's MP by 3.",
+  "flavor": [
+   {
+    "text": "The true essence of the “power to transform” lies in fooling the eye."
+   }
+  ]
+ },
+ "S-181": {
+  "name": "Giga La Seoshi",
+  "name_ja": "ギガ・ラ・セウシル",
+  "attr": null,
+  "effect": "Whether you win or lose the Power showdown, negate your opponent's attack of 2 or more damage. If you do, deal damage to the MAMODO your opponent used to attack.",
+  "flavor": [
+   {
+    "text": "The enemy's attack bounces back at the enemy. It disappears after a certain amount of time."
+   }
+  ]
+ },
+ "S-182": {
+  "name": "Wieshir",
+  "name_ja": "ウイシル",
+  "attr": "Wind",
+  "effect": "When you win the Power showdown, your opponent's attack is negated.",
+  "flavor": [
+   {
+    "text": "Fein's third spell, which creates a wall of air"
+   }
+  ]
+ },
+ "S-183": {
+  "name": "Gigano Wigaruga",
+  "name_ja": "ギガノ・ウイガルガ",
+  "attr": "Wind",
+  "effect": "For each additional 1 cost added to this SPELL, you may give this SPELL +1 damage (up to 2 additional cost). Damage to your opponent's Spell Book.",
+  "flavor": [
+   {
+    "text": "Fein's fourth spell. It summons a tornado."
+   }
+  ]
+ },
+ "S-184": {
+  "name": "Oru Wigar",
+  "name_ja": "オル・ウイガル",
+  "attr": "Wind",
+  "effect": "Damage to your opponent's Spell Book. Flip a coin; if heads, your opponent cannot “protect” against this SPELL's damage.",
+  "flavor": [
+   {
+    "text": "Fein's fifth spell. It slams a shockwave of air into the opponent."
+   }
+  ]
+ },
+ "S-185": {
+  "name": "Garu Yuruk",
+  "name_ja": "ガルウルク",
+  "attr": "Wind",
+  "effect": "Damage to your opponent's Spell Book. When you lose the Power showdown, deal damage to your “Fein”.",
+  "flavor": [
+   {
+    "text": "Rams into the opponent with ultra-high-speed movement."
+   }
+  ]
+ },
+ "S-186": {
+  "name": "Gashield",
+  "name_ja": "ガシルド",
+  "attr": null,
+  "effect": "When you win the Power showdown, your opponent's attack is negated.",
+  "flavor": [
+   {
+    "text": "Maruss's defensive spell, which guards him with a shield of iron pillars."
+   }
+  ]
+ },
+ "S-187": {
+  "name": "Darai Garon",
+  "name_ja": "ダライ・ガロン",
+  "attr": null,
+  "effect": "Flip a coin. • Heads: damage your opponent's Spell Book. • Tails: choose 1 of your opponent's MAMODO and deal damage to it. In either case, your opponent cannot “protect” against this SPELL's damage.",
+  "flavor": [
+   {
+    "text": "A powerful spell that drops a giant iron ball on the opponent."
+   }
+  ]
+ },
+ "S-188": {
+  "name": "Gigano Zegar",
+  "name_ja": "ギガノ・ゼガル",
+  "attr": null,
+  "effect": "Choose 1 of your opponent's MAMODO. Deal damage to your opponent's Spell Book and to the chosen MAMODO.",
+  "flavor": [
+   {
+    "text": "Fires a giant energy blast from the chest."
+   }
+  ]
+ },
+ "S-189": {
+  "name": "Mikor Ma Zegaruga",
+  "name_ja": "ミコルオ・マ・ゼガルガ",
+  "attr": null,
+  "effect": "When you win the Power showdown, discard 1 of your opponent's MAMODO. If you do, discard the “Kido” that was used to use this SPELL. [COUNTER] When you win the Power showdown, discard 1 of your opponent's MAMODO. If you do, discard the “Kido” that was used to use this SPELL.",
+  "flavor": [
+   {
+    "text": "Kido's greatest spell, which summons a mechanical goddess."
+   }
+  ]
+ },
+ "S-190": {
+  "name": "Shizaruk",
+  "name_ja": "シザルク",
+  "attr": null,
+  "effect": "Damage to your opponent's Spell Book. Flip a coin twice; this SPELL's damage is increased by the number of heads × 1.",
+  "flavor": [
+   {
+    "text": "Giant scissors assault the opponent."
+   }
+  ]
+ },
+ "S-191": {
+  "name": "Gigano Shizaruk",
+  "name_ja": "ギガノ・シザルク",
+  "attr": null,
+  "effect": "Flip a coin 3 times. If you get heads at least once, damage your opponent's Spell Book. If you get no heads at all, damage your own Spell Book.",
+  "flavor": [
+   {
+    "text": "A monster made of a mass of scissors charges at the opponent."
+   }
+  ]
+ },
+ "S-192": {
+  "name": "Garon",
+  "name_ja": "ガロン",
+  "attr": null,
+  "effect": "Damage to your opponent's Spell Book.",
+  "flavor": [
+   {
+    "text": "Fires a metallic pillar with sharp spikes."
+   }
+  ]
+ },
+ "S-193": {
+  "name": "Gigano Garanzu",
+  "name_ja": "ギガノ・ガランズ",
+  "attr": null,
+  "effect": "Damage to your opponent's Spell Book.",
+  "flavor": [
+   {
+    "text": "Crushes the opponent with a giant metal screw."
+   }
+  ]
+ },
+ "S-194": {
+  "name": "Grandsen",
+  "name_ja": "グランセン",
+  "attr": "Ground",
+  "effect": "Damage to your opponent's Spell Book. Flip a coin; if heads, this SPELL's damage is increased by 1.",
+  "flavor": [
+   {
+    "text": "Bombards with a rock cannon and giant chunks of stone."
+   }
+  ]
+ },
+ "S-195": {
+  "name": "Groundga Cobra",
+  "name_ja": "グランガ・コブラ",
+  "attr": "Ground",
+  "effect": "Damage to your opponent's Spell Book. When this deals damage to your opponent's Spell Book or MAMODO, during your opponent's next turn, your opponent cannot use “MAMODO effects” ([STANDBY] until the START PHASE of your opponent's next turn, and [STAY] during that turn).",
+  "flavor": [
+   {
+    "text": "A giant stone-like cobra bares its fangs."
+   }
+  ]
+ },
+ "S-196": {
+  "name": "Biraitsu",
+  "name_ja": "ビライツ",
+  "attr": null,
+  "effect": "Damage to your opponent's Spell Book. Flip a coin; if heads, this SPELL gets +2000 Power.",
+  "flavor": [
+   {
+    "text": "A spell that fires a beam from the fingertips of both hands pressed together."
+   }
+  ]
+ },
+ "S-197": {
+  "name": "Bireiorudo",
+  "name_ja": "ビレオルード",
+  "attr": null,
+  "effect": "• When used to attack: damage your opponent's Spell Book. • When used to defend: if your opponent's attack has a total Power of 7500 or less, negate that attack.",
+  "flavor": [
+   {
+    "text": "A ring of light. It can even repel the enemy's attacks."
+   }
+  ]
+ },
+ "S-198": {
+  "name": "Ganzu Biraitsu",
+  "name_ja": "ガンズ・ビライツ",
+  "attr": null,
+  "effect": "Choose 1 of your opponent's MAMODO. Flip a coin. • Heads: deal damage to that MAMODO. • Tails: discard the Partner attached to that MAMODO.",
+  "flavor": [
+   {
+    "text": "A spell that showers the opponent with countless beams from many directions."
+   }
+  ]
+ },
+ "S-199": {
+  "name": "Daibara Biranga",
+  "name_ja": "ダイバラ・ビランガ",
+  "attr": null,
+  "effect": "Damage to your opponent's Spell Book. When this deals damage to your opponent's Spell Book or MAMODO, choose all of your opponent's Partners and discard them.",
+  "flavor": [
+   {
+    "text": "Transforms into a giant mysterious beast and attacks the enemy."
+   }
+  ]
+ },
+ "S-200": {
+  "name": "Neshir",
+  "name_ja": "ネシル",
+  "attr": null,
+  "effect": "Damage to your opponent's Spell Book.",
+  "flavor": [
+   {
+    "text": "Hurls a highly destructive energy sphere at the opponent."
+   }
+  ]
+ },
+ "S-201": {
+  "name": "Neshiruga",
+  "name_ja": "ネシルガ",
+  "attr": null,
+  "effect": "Flip a coin; if heads, your opponent cannot defend against this SPELL. Damage to your opponent's Spell Book.",
+  "flavor": [
+   {
+    "text": "An energy sphere even more destructive than Neshir."
+   }
+  ]
+ },
+ "S-202": {
+  "name": "Ganjas Neshiruga",
+  "name_ja": "ガンジャス・ネシルガ",
+  "attr": null,
+  "effect": "Damage to your opponent's Spell Book. When this deals damage to your opponent's Spell Book or MAMODO, your opponent cannot use Partner effects until the END PHASE of your opponent's next turn ([STAY]).",
+  "flavor": [
+   {
+    "text": "Numerous energy bullets are fired from underground."
+   }
+  ]
+ },
+ "S-203": {
+  "name": "Egdoris Neshiruga",
+  "name_ja": "エグドリス・ネシルガ",
+  "attr": null,
+  "effect": "Damage to your opponent's Spell Book. Flip a coin 3 times; this SPELL's damage is the number of heads × 2.",
+  "flavor": [
+   {
+    "text": "Summons a giant square pyramid-shaped object and slams it into the opponent."
+   }
+  ]
+ },
+ "S-204": {
+  "name": "Degaruk",
+  "name_ja": "デガルク",
+  "attr": null,
+  "effect": "Damage to your opponent's Spell Book. Flip a coin; if heads, use 1 of the following effects. • This SPELL gets +2000 Power. • This SPELL's damage is increased by 1.",
+  "flavor": [
+   {
+    "text": "The shape of the horn on its head changes into an attack form."
+   }
+  ]
+ },
+ "S-205": {
+  "name": "Garuderuk",
+  "name_ja": "ガルデルク",
+  "attr": null,
+  "effect": "Damage to your opponent's Spell Book. Flip a coin; if heads, your opponent cannot “protect” against this SPELL's damage.",
+  "flavor": [
+   {
+    "text": "Baring its fangs, it charges forward while spinning at high speed."
+   }
+  ]
+ },
+ "S-206": {
+  "name": "Gigano Dioderuk",
+  "name_ja": "ギガノ・ディオデルク",
+  "attr": null,
+  "effect": "Damage to your opponent's Spell Book. When this deals damage to your opponent's Spell Book or MAMODO, look at your opponent's Spell Book, choose 1 Event card from any page, and discard it.",
+  "flavor": [
+   {
+    "text": "The highest-class attack spell, which strengthens and enlarges the head."
+   }
+  ]
+ },
+ "S-207": {
+  "name": "Amuruk",
+  "name_ja": "アムルク",
+  "attr": null,
+  "effect": "[STAY] Until the END PHASE of your next turn, your “Gantz” has the following “MAMODO effect”. • Giant Arm: Declare use → Attack with total Power 6000 (2 damage to your opponent's Spell Book) ([BATTLE ATTACK]).",
+  "flavor": [
+   {
+    "text": "A giant fist stretches all the way to the opponent."
+   }
+  ]
+ },
+ "S-208": {
+  "name": "Gigano Amuruk",
+  "name_ja": "ギガノ・アムルク",
+  "attr": null,
+  "effect": "[STAY] Until the END PHASE of your next turn, your “Gantz” has the following “MAMODO effect”. • Super Giant Arm: Declare use → Attack with total Power 6000 (3 damage to your opponent's Spell Book) ([BATTLE ATTACK]).",
+  "flavor": [
+   {
+    "text": "An enhanced version of Amuruk. Tremendous destructive power."
+   }
+  ]
+ },
+ "S-209": {
+  "name": "Magurga",
+  "name_ja": "マグルガ",
+  "attr": null,
+  "effect": "Damage to your opponent's Spell Book.",
+  "flavor": [
+   {
+    "text": "The claw marks of this beautiful attack take the shape of a “V”."
+   }
+  ]
+ },
+ "S-210": {
+  "name": "Magur Yoyo",
+  "name_ja": "マグル・ヨーヨー",
+  "attr": null,
+  "effect": "This SPELL can be used up to twice per turn. When you use it the second time, this SPELL's cost becomes 0. Damage to your opponent's Spell Book.",
+  "flavor": [
+   {
+    "text": "Wields its two arms, transformed into yo-yos, like whips."
+   }
+  ]
+ },
+ "S-211": {
+  "name": "Chagur",
+  "name_ja": "チャーグル",
+  "attr": null,
+  "effect": "Place 1 MP counter on your “Victoream”. • Placing 1 MP counter does not reduce your MP. • Up to 5 MP counters can be placed. • When “Victoream” is discarded, remove the MP counters.",
+  "flavor": [
+   {
+    "text": "As it charges energy, the 5 orbs on its body light up one after another."
+   }
+  ]
+ },
+ "S-212": {
+  "name": "Chagur Imisdon",
+  "name_ja": "チャーグル・イミスドン",
+  "attr": null,
+  "effect": "When you use this SPELL, remove all MP counters on your “Victoream”; for each one, this SPELL gets +2000 Power and +2 damage. Damage to your opponent's Spell Book.",
+  "flavor": [
+   {
+    "text": "Releases all at once the energy stored in the orbs of its body with Chagur."
+   }
+  ]
+ },
+ "S-213": {
+  "name": "Detach!",
+  "name_ja": "分離！",
+  "attr": null,
+  "effect": "Make your “Victoream” “Detached”. • Attach this card to the “Detached” “Victoream”. • You cannot use SPELLs other than “Magurga” and “Glorious Revolution 3-6-O” with the “Detached” “Victoream”. • During your BATTLE PHASE, you may use 1 action to end the “Detached” state (return this card to an empty page of your Spell Book).",
+  "flavor": [
+   {
+    "text": "Detaching its head: an ability Victoream has always had."
+   }
+  ]
+ },
+ "S-214": {
+  "name": "Glorious Revolution 3-6-O",
+  "name_ja": "荘厳回転３・６・０",
+  "attr": null,
+  "effect": "Can be used if you have a “Detached” Victoream in play. [STAY] During this turn, add the following effect to 1 “Magurga” in your Spell Book. When you win the Power showdown, do the following for each of your and your opponent's MAMODO. Choose 1 of your or your opponent's MAMODO and flip a coin; if tails, deal damage to that MAMODO.",
+  "flavor": [
+   {
+    "text": "Glorious Revolution, Three, Six, O! Accel, accel!!"
+   }
+  ]
+ },
+ "S-215": {
+  "name": "Zaker",
+  "name_ja": "ザケル",
+  "attr": "Thunder",
+  "effect": "Damage to your opponent's Spell Book.",
+  "flavor": [
+   {
+    "text": "Zatch's first spell, unleashing lightning from his mouth."
+   }
+  ]
+ },
+ "S-216": {
+  "name": "Zaker",
+  "name_ja": "ザケル",
+  "attr": "Thunder",
+  "effect": "This SPELL can be used up to twice per turn. Damage to your opponent's Spell Book.",
+  "flavor": [
+   {
+    "text": "Zatch! Don't waste your heart energy! Attack with certainty!!"
+   }
+  ]
+ },
+ "S-217": {
+  "name": "Bao Zakeruga",
+  "name_ja": "バオウ・ザケルガ",
+  "attr": "Thunder",
+  "effect": "Damage to your opponent's Spell Book. Flip a coin; if heads, your opponent cannot “protect” against this SPELL's damage.",
+  "flavor": [
+   {
+    "text": "A one-hit-kill spell that releases heart energy all at once to unleash a dragon of lightning."
+   }
+  ]
+ },
+ "S-218": {
+  "name": "Zakeruga",
+  "name_ja": "ザケルガ",
+  "attr": "Thunder",
+  "effect": "Damage to your opponent's Spell Book. Flip a coin; if heads, a MAMODO that “protected” against this SPELL's damage is discarded.",
+  "flavor": [
+   {
+    "text": "A piercing-type Zaker. It can also be cast in succession."
+   }
+  ]
+ },
+ "S-219": {
+  "name": "Rauzaruk",
+  "name_ja": "ラウザルク",
+  "attr": "Thunder",
+  "effect": "[COUNTER] When you win the Power showdown, deal damage to the MAMODO your opponent used to attack.",
+  "flavor": [
+   {
+    "text": "Nuooooooh!!!"
+   }
+  ]
+ },
+ "S-220": {
+  "name": "Ma Seshield",
+  "name_ja": "マ・セシルド",
+  "attr": null,
+  "effect": "[COUNTER] When you win the Power showdown, your opponent cannot attack during this turn ([STAY]).",
+  "flavor": [
+   {
+    "text": "I'll block it all, just watch!!"
+   }
+  ]
+ },
+ "S-221": {
+  "name": "Saifogeo",
+  "name_ja": "サイフォジオ",
+  "attr": null,
+  "effect": "Use both of the following effects, in any order. • Choose 1 of your “Injured” MAMODO and make it “Healthy”. • Increase your MP by 3.",
+  "flavor": [
+   {
+    "text": "How's that? A reliable spell, right?"
    }
   ]
  }

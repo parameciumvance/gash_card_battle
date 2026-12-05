@@ -104,6 +104,9 @@ def test_front_card_season_matches_engine(page):
     from gash.engine.seasons import card_season
     numbers = ["M-015", "M-016", "M-085", "M-086", "PR-004", "PR-005", "PR-010", "PR-011", "PR-013",
                "Ex-000", "Ex-048", "Ex-049", "Ex-074", "Ex-075", "Ex-099", "Ex-100", "Ex-101",
-               "MJ-006", "MJ-007", "M-107", "M-108", "PR-018", "PR-019", "Ex-098", "Ex-102", "MJ-012", "MJ-013"]
+               "MJ-006", "MJ-007", "M-107", "M-108", "PR-018", "PR-019", "Ex-098", "Ex-102", "MJ-012", "MJ-013",
+               "M-131", "M-132", "S-221", "PR-020", "PR-022", "PR-027", "PR-028"]
     front = page.evaluate("(ns) => ns.map((n) => cardSeason(n))", numbers)
     assert front == [card_season(n) for n in numbers]
+    by = dict(zip(numbers, front))
+    assert (by["M-131"], by["PR-027"], by["PR-020"], by["PR-028"]) == (6, 6, 7, None)   # 第 7 賽季還沒定義

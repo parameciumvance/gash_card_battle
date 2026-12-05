@@ -4,9 +4,10 @@ from gash.engine.cards import DATA_DIR, card_db
 from gash.engine.deck import DeckError, load_deck, validate_deck
 
 
-def test_card_db_has_534_cards():
+def test_card_db_has_633_cards():
     db = card_db()
-    assert len(db) == 534  # Level 1 67 + Level 2 67 + S-042 + 第三彈 102 + 第 3 賽季其餘 95 + 第 4 賽季 98 與 Ex-100、101 + 第 5 賽季 102
+    assert len(db) == 633  # Level 1 67 + Level 2 67 + S-042 + 第三彈 102 + 第 3 賽季其餘 95 + 第 4 賽季 98 與 Ex-100、101 + 第 5 賽季 102
+    #                        + 第 6 賽季 96 與 PR-020~022
     assert db["S-061"].damage is None and db["S-061"].damage_variable    # 「ダメージ?」:傷害依效果決定
     assert not db["S-001"].damage_variable
     assert db["M-001"].power_base == 4000

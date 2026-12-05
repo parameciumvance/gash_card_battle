@@ -37,7 +37,8 @@ def test_rules_page_lists_season_ranges_and_products(page):
     assert page.evaluate("(k) => t(k)", "product.level-1") not in s3[-1]   # 只列新增的產品
     # 特別歸屬的卡都註明所屬賽季;第 4 賽季已開放(season4-open),不再註明目前不能選
     assert page.locator("#rules-sec-seasons .rules-season-note").all_text_contents() == [
-        "Ex-100、Ex-101 屬於第 3 賽季。", "Ex-000、Ex-099 屬於第 4 賽季。"]
+        "Ex-100、Ex-101 屬於第 3 賽季。", "Ex-000、Ex-099 屬於第 4 賽季。",
+        "PR-020、PR-021、PR-022 屬於第 7 賽季,目前不能選。"]                # 第 7 賽季還沒定義(season6-card-data)
     s4 = rows["4"]
     assert s4[col["M"]] == "001–085" and s4[col["PR"]] == "001–013"
     assert page.evaluate("(k) => t(k)", "product.level-4") in s4[-1]
@@ -59,7 +60,8 @@ def test_unselectable_season_hidden_until_opened(page):
     assert rows["4"][col] == "001–085"
     assert page.evaluate("(k) => t(k)", "product.level-4") in rows["4"][-1]
     assert page.locator("#rules-sec-seasons .rules-season-note").all_text_contents() == [
-        "Ex-100、Ex-101 屬於第 3 賽季。", "Ex-000、Ex-099 屬於第 4 賽季。"]
+        "Ex-100、Ex-101 屬於第 3 賽季。", "Ex-000、Ex-099 屬於第 4 賽季。",
+        "PR-020、PR-021、PR-022 屬於第 7 賽季,目前不能選。"]                # 第 7 賽季還沒定義(season6-card-data)
 
 
 def test_season_table_follows_definition(page):

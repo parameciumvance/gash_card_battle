@@ -22,10 +22,13 @@
 | `level-5` | LEVEL:5 |
 | `limited-2` | LIMITED EDITION Ⅱ |
 | `ex-sheet-4` | 魔本拡張シート LEVEL:4 |
+| `level-6` | LEVEL:6 紫紺の千年闘争 |
+| `level-0` | LEVEL:0 紅きはじまりの本(スターターセット) |
 | `ex` | Ex カード(卡號 `Ex-` 開頭的所有卡,依卡號判定的虛擬產品) |
 | `promo` | 特典カード(PR) |
 
 目前的圖取自維護者的產品照片資料夾(Google Drive `1PGDVBjJcnA0dlLH3d8uynhs4rwzgCXUl`:補充包 / 卡組盒、魔本ファイル第1、2弾、LIMITED EDITION Ⅰ、Ⅱ、スペシャルボックス、魔本拡張シート),長邊縮到 400px 轉 WebP。
+`level-6`、`level-0` 取自同一資料夾的「booster0405-level-6.jpg」「starterset0405-level-0.jpg」(2026-12-02)。
 `festa-2004-spring` 用「魔本拡張シート 電撃フェスタ2004.jpg」;同資料夾檔名帶「+」的那張是 JR西日本 スタンプラリー 的宣傳卡片紙,不是同一個產品。
 `dx-red-book.webp` 照片資料夾沒有,取自使用者提供的網路圖片(2026-11-07),同樣轉成長邊 400px 的 WebP。
 特典卡不是單一商品,`promo.webp` 是以介面配色(深藍底、金框、金色「PR」字)產生的圖示;`ex.webp` 同樣配色,字樣為「Ex」。

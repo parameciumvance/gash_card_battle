@@ -25,9 +25,9 @@ def test_special_assignment_overrides_range():
     assert card_season("Ex-000") == 4
 
 
-@pytest.mark.parametrize("number", ["M-108", "Ex-102", "PR-019", "MJ-013", "S-180"])
+@pytest.mark.parametrize("number", ["M-132", "Ex-102", "PR-028", "MJ-013", "S-222"])
 def test_card_outside_every_season_has_none(number):
-    assert card_season(number) is None                   # 第 6 賽季以後,尚未定義
+    assert card_season(number) is None                   # 第 7 賽季以後,尚未定義
 
 
 @pytest.mark.parametrize("number, season", [("Ex-100", 3), ("Ex-101", 3), ("Ex-099", 4)])
@@ -52,6 +52,30 @@ def test_season4_cards(number):
 def test_season5_cards(number):
     # LIMITED EDITION Ⅱ、LEVEL:5、魔本拡張シート LEVEL:4、PR-014~018(PR-016/017 照範圍,不特別歸屬)
     assert card_season(number) == 5
+
+
+@pytest.mark.parametrize("number", ["M-108", "M-125", "S-180", "S-214", "P-057", "E-061",
+                                    "M-126", "M-131", "S-221", "P-070", "E-070",
+                                    "PR-019", "PR-023", "PR-024", "PR-025", "PR-026", "PR-027"])
+def test_season6_cards(number):
+    # LEVEL:6、LEVEL:0、PR-019 與 PR-023~027(season6-card-data D1)
+    assert card_season(number) == 6
+
+
+@pytest.mark.parametrize("number", ["PR-020", "PR-021", "PR-022"])
+def test_special_assignment_to_undefined_season(number):
+    # 電撃フェスタ2004 LEVEL:夏(2004-08-15):編號在第 6 賽季範圍內,特別歸屬還沒定義的第 7 賽季
+    assert card_season(number) == 7
+
+
+def test_season7_special_card_rejected_in_season6(monkeypatch):
+    # 尚未開放的檢查在賽季之前:先排除,確認走到賽季的檢查
+    monkeypatch.setattr("gash.engine.deck.pending_cards", lambda: set())
+    pages = _level1_with("PR-020")
+    validate_deck(pages, card_db())
+    with pytest.raises(DeckError) as exc:
+        validate_deck(pages, card_db(), season=6)
+    assert exc.value.code == "deck.season" and "PR-020" in str(exc.value)
 
 
 def test_preset_deck_seasons():

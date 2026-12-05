@@ -45,6 +45,8 @@ Ex-100~101 也在 61(--untyped --range Ex-000:Ex-000 --range Ex-049:Ex-050 --ran
 --range PR-012:PR-013)。
 第 5 賽季:pages/37(LEVEL:5)、55(魔本拡張シート LEVEL:4,Ex-075~098)、1176(LIMITED EDITION Ⅱ),
 以及 61 的 PR-014~018(--untyped --range PR-014:PR-018)。
+第 6 賽季:pages/38(LEVEL:6)、39(LEVEL:0),以及 61 的 PR-019~027(--untyped --range PR-019:PR-027;
+PR-020~022 特別歸屬第 7 賽季)。
 """
 
 from __future__ import annotations
@@ -81,6 +83,8 @@ STONE_TABLET_TOKEN = "石版魔物"
 # W魔物(LEVEL:5 起):名字是兩隻魔物以「＆」相連,搭檔行寫兩個搭檔。資料頭以「W魔物」取代「魔物」,
 # 類型照舊是魔物,另記 w_mamodo = "1";兩個名稱與搭檔由 build_cards_json 拆開
 W_MAMODO_TOKEN = "W魔物"
+# W石版魔物(LEVEL:6 起,M-125):同時是 W魔物與石版魔物,stone_tablet 與 w_mamodo 都記 "1"
+W_STONE_TABLET_TOKEN = "W石版魔物"
 CLASS_MAP = {"中級": "intermediate", "上級": "superior"}
 ELEMENT_TOKENS = {"水", "火", "雷", "氷", "木", "風", "重力", "土"}
 EFFECT_ICON_TOKENS = {"バトル", "非バトル", "ジャマー"}
@@ -169,7 +173,7 @@ def fix_list_name(number: str, name: str) -> str:
 # 修正前的「TBB」。最後一段中,第一個產品行之前的行是風味文,之後都是收錄產品
 PRODUCT_NAMES = {
     "LEVEL:1", "LEVEL:2", "別売魔本", "LEVEL:3", "ガッシュ・ベルと仲間たち", "ゼオンと最凶魔物達",
-    "LTD1", "SPBOX", "拡張1", "拡張2", "LEVEL:4", "拡張3", "限定拡張", "LEVEL:5", "LTD2", "拡張4", "プロモ", "LEVEL:S", "TBB1", "TBB2", "RE",
+    "LTD1", "SPBOX", "拡張1", "拡張2", "LEVEL:4", "拡張3", "限定拡張", "LEVEL:5", "LTD2", "拡張4", "LEVEL:6", "LEVEL:0", "プロモ", "LEVEL:S", "TBB1", "TBB2", "RE",
     "FILE:1", "TBB",
 }
 
@@ -250,9 +254,14 @@ FRAME_NOTE = "以上、枠囲み"
 # 對象魔物名不一定包在連結裡(比對前先 strip_tags),也不一定自成一行——可能跟前一句效果文
 # 黏在同一行(無 <br/> 分隔)。用 [^。] 排除句號,確保只切出「最後一個句號之後」的魔物名,
 # 不會把前面的敘述文字也吃進去;用 .search() 讓比對從最後一個句號之後的位置自然找到起點。
-SPELL_TAIL_RE = re.compile(r'([^。]+?)第(\d+|[XＸ])の?術$')   # 「第Xの術」:術番號未公開(S-100)
+SPELL_TAIL_RE = re.compile(r'([^。]+?)の?第(\d+|[XＸ])の?術$')   # 「第Xの術」:術番號未公開(S-100);「Xの第N の術」(S-210)
+# 多魔物戰術(PR-026「ガッシュ・ベル/ティオの術」):兩個以上魔物名以「/」相連,沒有「第N」。
+# 魔物名是連結,斜線兩側常有換行或空白,比對前先去掉空白;整行都要符合,以免吃進效果文
+JOINT_SPELL_TAIL_RE = re.compile(r'([^。、「」/\s]+(?:/[^。、「」/\s]+)+)の術')
 COMMAND_SPELL_TAIL = "コマンド"  # 指令術(不屬於特定魔物,對應英文 related_mamodo="Command: All")
 COMMAND_SPELL_TAIL_RE = re.compile(r'コマンド$')
+# 專用指令(S-213「ビクトリーム専用コマンド」):related_mamodo_ja 照原文存整段,由 build_cards_json 拆出魔物
+DEDICATED_COMMAND_TAIL_RE = re.compile(r'([^。]+?)専用コマンド$')
 PARTNER_TAIL_RE = re.compile(r'^魔物＝(.+)$')
 PARTNER_NAME_TAIL_RE = re.compile(r'^パートナー＝(.+)$')  # 魔物卡宣告綁定的搭檔(與上者鏡像對稱)
 
@@ -266,6 +275,9 @@ def classify_token(tok: str, header: dict, number: str) -> None:
         return
     if tok == W_MAMODO_TOKEN:
         header["w_mamodo"] = "1"
+        return
+    if tok == W_STONE_TABLET_TOKEN:
+        header["stone_tablet"] = header["w_mamodo"] = "1"
         return
     if tok in CLASS_MAP:
         header["class"] = CLASS_MAP[tok]
@@ -374,7 +386,8 @@ def _is_product_line(line: str) -> bool:
 def _is_tail_line(line: str, type_: str) -> bool:
     """整行是否為對應魔物 / 搭檔的尾行(戰術「X第N の術」/「コマンド」、搭檔「魔物＝X」、魔物「パートナー＝X」)。"""
     if type_ == "spell":
-        return bool(re.fullmatch(r"[^。]+?第(\d+|[XＸ])の?術", line) or line == COMMAND_SPELL_TAIL)
+        return bool(re.fullmatch(r"[^。]+?の?第(\d+|[XＸ])の?術", line) or line == COMMAND_SPELL_TAIL
+                    or JOINT_SPELL_TAIL_RE.fullmatch(re.sub(r"\s", "", line)))
     if type_ == "partner":
         return bool(PARTNER_TAIL_RE.match(line))
     if type_ == "mamodo":
@@ -389,7 +402,7 @@ def card_page_category(html: str, number: str) -> str:
     lines = [strip_tags(x) for x in BR_RE.split(divs[0])] if divs else []
     lines = [x for x in lines if x]
     token = lines[1].split("\u3000")[0] if len(lines) > 1 else ""
-    if token in (STONE_TABLET_TOKEN, W_MAMODO_TOKEN):
+    if token in (STONE_TABLET_TOKEN, W_MAMODO_TOKEN, W_STONE_TABLET_TOKEN):
         return "魔物"
     if token == MJ12_HEADER_TOKEN:
         return "MJ12"
@@ -412,8 +425,10 @@ def parse_card_page(html: str, category_ja: str, number: str) -> dict:
     main_lines = [x for x in BR_RE.split(main_raw) if strip_tags(x)]
     main_lines = main_lines[1:]  # 第一行是「卡號　名稱」,略去
     last_lines = [strip_tags(x) for x in BR_RE.split(flavor_raw) if strip_tags(x)]
-    # 拡張シート的卡把對應魔物 / 搭檔的尾行(「X第N の術」「魔物＝X」)印在最後一段開頭:移回效果文末
-    if last_lines and _is_tail_line(last_lines[0], type_):
+    # 拡張シート的卡把對應魔物 / 搭檔的尾行(「X第N の術」「魔物＝X」)印在最後一段開頭:移回效果文末。
+    # 第一段已經有尾行時不移(S-182 的風味文「空気の壁をつくるフェイン第3の術」也長得像尾行)
+    main_has_tail = bool(main_lines) and _is_tail_line(strip_tags(main_lines[-1]), type_)
+    if last_lines and not main_has_tail and _is_tail_line(last_lines[0], type_):
         main_lines.append(last_lines.pop(0))
     misplaced = []
     if number in KNOWN_MISPLACED_FLAVOR:
@@ -437,10 +452,18 @@ def parse_card_page(html: str, category_ja: str, number: str) -> dict:
         last = strip_tags(body_lines[-1])
         m = SPELL_TAIL_RE.search(last)
         cmd = COMMAND_SPELL_TAIL_RE.search(last) if not m else None
-        if m:
+        joint = JOINT_SPELL_TAIL_RE.fullmatch(re.sub(r"\s", "", last)) if not (m or cmd) else None
+        if joint:
+            result["related_mamodo_ja"] = joint.group(1)    # 多魔物戰術:沒有術號,由 build_cards_json 拆開
+            body_lines = body_lines[:-1]
+        elif m:
             result["related_mamodo_ja"] = m.group(1)
             result["spell_no"] = "X" if m.group(2) in ("X", "Ｘ") else m.group(2)   # 「第Xの術」:編號未公開(S-100)
             remainder = last[:m.start()]  # 保留最後一個句號之前的敘述文字(可能與尾巴同一行)
+            body_lines = body_lines[:-1] + ([remainder] if remainder else [])
+        elif cmd and (ded := DEDICATED_COMMAND_TAIL_RE.search(last)):
+            result["related_mamodo_ja"] = ded.group(1).strip() + "専用コマンド"   # 專用指令
+            remainder = last[:ded.start()]
             body_lines = body_lines[:-1] + ([remainder] if remainder else [])
         elif cmd:
             result["related_mamodo_ja"] = COMMAND_SPELL_TAIL  # 指令術,不屬於特定魔物

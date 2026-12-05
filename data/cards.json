@@ -1060,6 +1060,186 @@
   ]
  },
  {
+  "number": "E-061",
+  "type": "event",
+  "name_ja": "アーイル・ビー・バーック！！",
+  "related_mamodo": null,
+  "cost": 2,
+  "ad": "AD",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "自分の捨て札の魔物カード1枚を選び、場に出す。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "level-6",
+   "tbb2",
+   "re"
+  ]
+ },
+ {
+  "number": "E-062",
+  "type": "event",
+  "name_ja": "光が見える…",
+  "related_mamodo": null,
+  "cost": 0,
+  "ad": "AD",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "この効果は、自分のMPが1以下ならば使える。自分のMPを5にする。「MPをふやすことができない」ときにもふやすことができる。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "level-6"
+  ]
+ },
+ {
+  "number": "E-063",
+  "type": "event",
+  "name_ja": "絶対に勝つんだ！",
+  "related_mamodo": null,
+  "cost": 2,
+  "ad": "A",
+  "class": "superior",
+  "attr_name": null,
+  "effect_ja": "この効果は、自分ののこりページ数が、相手ののこりページ数より少なければ使える(同じときには使えない)。相手の魔本を2枚めくる。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "level-6",
+   "tbb2",
+   "re"
+  ]
+ },
+ {
+  "number": "E-064",
+  "type": "event",
+  "name_ja": "そうそう甘く見ないでよ",
+  "related_mamodo": null,
+  "cost": 2,
+  "ad": "AD",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "【ステイ】このターン中、相手はイベントカードを使えない。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "level-6",
+   "tbb2",
+   "re"
+  ]
+ },
+ {
+  "number": "E-065",
+  "type": "event",
+  "name_ja": "休息",
+  "related_mamodo": null,
+  "cost": 3,
+  "ad": "A",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "【スタンバイ】このターンのエンドフェイズに、自分は「魔本を1枚めくり、MPを2ふやす」処理をおこなわず、ターンを終了する。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "level-6",
+   "tbb2"
+  ]
+ },
+ {
+  "number": "E-066",
+  "type": "event",
+  "name_ja": "Ｖの体勢をとれ！",
+  "related_mamodo": null,
+  "cost": 0,
+  "ad": "D",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "この効果は、次のターンのスタートフェイズまで【スタンバイ】し、次のターン中【ステイ】する。自分の魔物1体を選ぶ。次のターン中、自分は「術を使えない」ときにもその魔物の術を使え、「魔物の効果を使えない」ときにもその魔物の「魔物の効果」を使える。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "level-6",
+   "re"
+  ]
+ },
+ {
+  "number": "E-067",
+  "type": "event",
+  "name_ja": "ナオミちゃん",
+  "related_mamodo": null,
+  "cost": 0,
+  "ad": "A",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "【スタンバイ】このターン中の次のバトル中、相手はダメージを「かばう」ことができない。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "level-0"
+  ]
+ },
+ {
+  "number": "E-068",
+  "type": "event",
+  "name_ja": "その名はゼオン",
+  "related_mamodo": null,
+  "cost": 3,
+  "ad": "A",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "相手の魔物1体を選び、ダメージをあたえる。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "level-0"
+  ]
+ },
+ {
+  "number": "E-069",
+  "type": "event",
+  "name_ja": "志を継いで",
+  "related_mamodo": null,
+  "cost": 2,
+  "ad": "A",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "【スタンバイ】自分の捨て札の魔物カード1枚を選ぶ。このターン中、「MPをへらす→」か「使用を宣言する→」か「このカードを捨て札にする」、その魔物の「魔物の効果」1つを1回使えるようになる(「MPをへらす→」効果は、MPをへらして使う。「このカードを捨て札にする→」効果は、使用を宣言するだけで使える)。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "level-0",
+   "re"
+  ]
+ },
+ {
+  "number": "E-070",
+  "type": "event",
+  "name_ja": "黒い覇道",
+  "related_mamodo": null,
+  "cost": 1,
+  "ad": "AD",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "相手の場の、魔物カード以外のカード1枚を選び、捨て札にする。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "level-0",
+   "re"
+  ]
+ },
+ {
   "number": "Ex-000",
   "type": "event",
   "name_ja": "１０００年に１度の戦い",
@@ -5560,6 +5740,596 @@
   ]
  },
  {
+  "number": "M-108",
+  "type": "mamodo",
+  "name_ja": "ガッシュ・ベル",
+  "related_mamodo": "ガッシュ・ベル",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《救出》MPを1へらす→【ステイ】自分の場の他の魔物1体を選ぶ。このターン中、相手の効果にかかわらず、自分はその魔物の「魔物の効果」や術を使うことができる。",
+  "effect_icon": null,
+  "power": {
+   "base": 3000
+  },
+  "damage": null,
+  "sets": [
+   "level-6",
+   "tbb2"
+  ],
+  "partners": [
+   "高嶺清麿"
+  ]
+ },
+ {
+  "number": "M-109",
+  "type": "mamodo",
+  "name_ja": "キャンチョメ",
+  "related_mamodo": "キャンチョメ",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《あいつは僕が倒す!》使用を宣言する→相手が直前に使った、自分(このカードの持ち主)の魔物1体を選ぶ効果で、選ぶ魔物をこの魔物に変更し、効果を解決しなおす。",
+  "effect_icon": "jammer",
+  "power": {
+   "base": 3000
+  },
+  "damage": null,
+  "sets": [
+   "level-6",
+   "tbb2",
+   "re"
+  ],
+  "partners": [
+   "パルコ・フォルゴレ"
+  ]
+ },
+ {
+  "number": "M-110",
+  "type": "mamodo",
+  "name_ja": "ティオ",
+  "related_mamodo": "ティオ",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《守りの陣》このカードが場にある→相手は、コスト0で使うイベントカードを使えない。",
+  "effect_icon": null,
+  "power": {
+   "base": 3000
+  },
+  "damage": null,
+  "sets": [
+   "level-6",
+   "re"
+  ],
+  "partners": [
+   "大海恵"
+  ]
+ },
+ {
+  "number": "M-111",
+  "type": "mamodo",
+  "name_ja": "フェイン",
+  "related_mamodo": "フェイン",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《さからえぬ王》このカードが場にある→自分のバトルフェイズに、相手が使うイベントカードのコストは2ふえる。",
+  "effect_icon": null,
+  "power": {
+   "base": 3000
+  },
+  "damage": null,
+  "sets": [
+   "level-6",
+   "tbb2"
+  ],
+  "partners": [
+   "清兵衛"
+  ]
+ },
+ {
+  "number": "M-112",
+  "type": "mamodo",
+  "name_ja": "マルス",
+  "related_mamodo": "マルス",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《裏切り》MPを1へらす→この効果は、次のターンのスタートフェイズまで【スタンバイ】し、次のターン中【ステイ】する。相手の魔物1体を選ぶ。次のターン中、相手は、その魔物の「魔物の効果」を使えない。",
+  "effect_icon": null,
+  "power": {
+   "base": 3500
+  },
+  "damage": null,
+  "sets": [
+   "level-6"
+  ],
+  "partners": [
+   "レンブラント"
+  ]
+ },
+ {
+  "number": "M-113",
+  "type": "mamodo",
+  "name_ja": "キッド",
+  "related_mamodo": "キッド",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《死んじゃいやだ!》MPを1へらす→コインを投げる。オモテなら、自分の捨て札から、このターン中に捨て札になった「ナゾナゾ博士」1枚を選び、場に出す。",
+  "effect_icon": null,
+  "power": {
+   "base": 4000
+  },
+  "damage": null,
+  "sets": [
+   "level-6",
+   "tbb2"
+  ],
+  "partners": [
+   "ナゾナゾ博士"
+  ]
+ },
+ {
+  "number": "M-114",
+  "type": "mamodo",
+  "name_ja": "パティ",
+  "related_mamodo": "パティ",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《地獄の天使》使用を宣言する→【ステイ】自分の石版魔物すべてを選ぶ。このターン中、その魔物は、以下の「魔物の効果」を持つ。●《格闘》MPを1へらす→合計魔力6000で攻撃(相手の魔本に2ダメージ)する（【バトル攻撃】）。",
+  "effect_icon": null,
+  "power": {
+   "base": 4500
+  },
+  "damage": null,
+  "sets": [
+   "level-6"
+  ],
+  "partners": [
+   "ウルル"
+  ]
+ },
+ {
+  "number": "M-115",
+  "type": "mamodo",
+  "name_ja": "ボルボラ",
+  "related_mamodo": "ボルボラ",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《ボルボルボル》このカードが場にある→この効果は、自分の場の魔物が石版魔物3体のとき使える。相手は自分(このカードの持ち主)のMPをへらす効果を使えない。",
+  "effect_icon": null,
+  "power": {
+   "base": 4500
+  },
+  "damage": null,
+  "sets": [
+   "level-6"
+  ],
+  "stone_tablet": true,
+  "partners": [
+   "ヘンリカ・アボット"
+  ]
+ },
+ {
+  "number": "M-116",
+  "type": "mamodo",
+  "name_ja": "ドグモス",
+  "related_mamodo": "ドグモス",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《ジシャアアア》このカードが場にある→この効果は、自分の場の魔物が石版魔物3体のとき使える。相手は自分(このカードの持ち主)の魔本をめくる効果(ダメージ以外)を使えない。",
+  "effect_icon": null,
+  "power": {
+   "base": 4500
+  },
+  "damage": null,
+  "sets": [
+   "level-6"
+  ],
+  "stone_tablet": true,
+  "partners": [
+   "ポール・カーン"
+  ]
+ },
+ {
+  "number": "M-117",
+  "type": "mamodo",
+  "name_ja": "エルジョ",
+  "related_mamodo": "エルジョ",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《フォオオオオ》このカードが場にある→この効果は、自分の場の魔物が石版魔物3体のとき使える。相手は相手自身の魔本をもどす効果を使えない。",
+  "effect_icon": null,
+  "power": {
+   "base": 4500
+  },
+  "damage": null,
+  "sets": [
+   "level-6"
+  ],
+  "stone_tablet": true,
+  "partners": [
+   "フランソワーズ・カルダン"
+  ]
+ },
+ {
+  "number": "M-118",
+  "type": "mamodo",
+  "name_ja": "アルム",
+  "related_mamodo": "アルム",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《力の電池》使用を宣言する→自分の場のパートナーカードを好きなだけ選び、捨て札にする。捨て札にした枚数×3、自分のMPをふやす。",
+  "effect_icon": null,
+  "power": {
+   "base": 5000
+  },
+  "damage": null,
+  "sets": [
+   "level-6"
+  ],
+  "stone_tablet": true,
+  "partners": [
+   "高橋真美子"
+  ]
+ },
+ {
+  "number": "M-119",
+  "type": "mamodo",
+  "name_ja": "ゲリュオス",
+  "related_mamodo": "ゲリュオス",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《ブリュオオオ》このカードが場にある→この効果は、自分の場の魔物が石版魔物3体のとき使える。自分は、「かばうことができない」ときでも、自分の魔物で「かばう」ことができる。",
+  "effect_icon": null,
+  "power": {
+   "base": 5000
+  },
+  "damage": null,
+  "sets": [
+   "level-6"
+  ],
+  "stone_tablet": true,
+  "partners": [
+   "ジョン・オーエン"
+  ]
+ },
+ {
+  "number": "M-120",
+  "type": "mamodo",
+  "name_ja": "ガンツ",
+  "related_mamodo": "ガンツ",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《ギルァアアア》このカードが場にある→この効果は、自分の場の魔物が石版魔物3体のとき使える。相手は相手のカードの効果で、魔本からカードを場に出すことはできない。",
+  "effect_icon": null,
+  "power": {
+   "base": 5000
+  },
+  "damage": null,
+  "sets": [
+   "level-6"
+  ],
+  "stone_tablet": true,
+  "partners": [
+   "ビリー・フェリス"
+  ]
+ },
+ {
+  "number": "M-121",
+  "type": "mamodo",
+  "name_ja": "ビクトリーム",
+  "related_mamodo": "ビクトリーム",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《ベリーシット!》このカードが場にある→この魔物による攻撃が、相手の防御以外の効果で無効にされたとき、そのバトル後に相手の魔本に1ダメージ。この効果は、相手の効果にかかわらず使うことができる。",
+  "effect_icon": null,
+  "power": {
+   "base": 5500
+  },
+  "damage": null,
+  "sets": [
+   "level-6",
+   "tbb2",
+   "re"
+  ],
+  "stone_tablet": true,
+  "partners": [
+   "モヒカン・エース"
+  ]
+ },
+ {
+  "number": "M-122",
+  "type": "mamodo",
+  "name_ja": "ゴーレン",
+  "related_mamodo": "ゴーレン",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《悪夢》このカードを捨て札にする→自分のバトルフェイズに、相手の魔物1体を選び、「石版状態」にする。1ターンに1回だけ使える。",
+  "effect_icon": null,
+  "power": {
+   "base": 6000
+  },
+  "damage": null,
+  "sets": [
+   "level-6",
+   "re"
+  ],
+  "partners": [
+   "モーリス"
+  ]
+ },
+ {
+  "number": "M-123",
+  "type": "mamodo",
+  "name_ja": "ガッシュ・ベル＆ティオ",
+  "related_mamodo": "ガッシュ・ベル＆ティオ",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "自分の「ガッシュ・ベル」か「ティオ」を捨て札にして場に出す。《最強のコンビ》使用を宣言する→【スタンバイ】このターン中の次のバトルで、自分は、「バトル攻撃」アイコンがついていない「ガッシュ・ベル」か「ティオ」の術1つをコスト0で使えるようにする。",
+  "effect_icon": null,
+  "power": {
+   "base": 4500
+  },
+  "damage": null,
+  "sets": [
+   "level-6",
+   "tbb2",
+   "re"
+  ],
+  "w_mamodo": true,
+  "w_names": [
+   "ガッシュ・ベル",
+   "ティオ"
+  ],
+  "w_partners": [
+   "高嶺清麿",
+   "大海恵"
+  ],
+  "partners": [
+   "高嶺清麿",
+   "大海恵"
+  ]
+ },
+ {
+  "number": "M-124",
+  "type": "mamodo",
+  "name_ja": "キャンチョメ＆ティオ",
+  "related_mamodo": "キャンチョメ＆ティオ",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "自分の「キャンチョメ」か「ティオ」を捨て札にして場に出す。《サポート》MPを1へらす→この効果は、次のターンのスタートフェイズまで【スタンバイ】し、次のターン中【ステイ】する。自分の場の他の魔物1体を選ぶ。次のターン中、自分も相手も、「カードを選ぶ」とき、その魔物を選ぶことができない。",
+  "effect_icon": null,
+  "power": {
+   "base": 4000
+  },
+  "damage": null,
+  "sets": [
+   "level-6",
+   "re"
+  ],
+  "w_mamodo": true,
+  "w_names": [
+   "キャンチョメ",
+   "ティオ"
+  ],
+  "w_partners": [
+   "パルコ・フォルゴレ",
+   "大海恵"
+  ],
+  "partners": [
+   "パルコ・フォルゴレ",
+   "大海恵"
+  ]
+ },
+ {
+  "number": "M-125",
+  "type": "mamodo",
+  "name_ja": "レイラ＆ビクトリーム",
+  "related_mamodo": "レイラ＆ビクトリーム",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "自分の「ビクトリーム」か「レイラ」を捨て札にして場に出す。《ベリーメロン!》このカードが場にある→自分のスタートフェイズに、「ステイ」している効果と「スタンバイ」している効果すべてを取りのぞく。自分のバトルフェイズに相手はイベントカードを使えない。",
+  "effect_icon": null,
+  "power": {
+   "base": 6000
+  },
+  "damage": null,
+  "sets": [
+   "level-6",
+   "re"
+  ],
+  "stone_tablet": true,
+  "w_mamodo": true,
+  "w_names": [
+   "レイラ",
+   "ビクトリーム"
+  ],
+  "w_partners": [
+   "アルベール",
+   "モヒカン・エース"
+  ],
+  "partners": [
+   "アルベール",
+   "モヒカン・エース"
+  ]
+ },
+ {
+  "number": "M-126",
+  "type": "mamodo",
+  "name_ja": "ガッシュ・ベル",
+  "related_mamodo": "ガッシュ・ベル",
+  "cost": null,
+  "ad": "AD",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "自分の魔物2体がいるとき場に出せる。《戦いのオーラ》MPを1へらす→合計魔力7000で攻撃(相手の魔本に2ダメージ)、または防御する。",
+  "effect_icon": null,
+  "power": {
+   "base": 4000
+  },
+  "damage": null,
+  "sets": [
+   "level-0"
+  ],
+  "partners": [
+   "高嶺清麿"
+  ]
+ },
+ {
+  "number": "M-127",
+  "type": "mamodo",
+  "name_ja": "ガッシュ・ベル",
+  "related_mamodo": "ガッシュ・ベル",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《友の力》このカードが場にある→自分のスタートフェイズに、自分の「キャンチョメ」と「ティオ」がいれば、自分のMPを2ふやす。",
+  "effect_icon": null,
+  "power": {
+   "base": 3000
+  },
+  "damage": null,
+  "sets": [
+   "level-0"
+  ],
+  "partners": [
+   "高嶺清麿"
+  ]
+ },
+ {
+  "number": "M-128",
+  "type": "mamodo",
+  "name_ja": "キャンチョメ",
+  "related_mamodo": "キャンチョメ",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《決意》MPを3へらす→【スタンバイ】このターン中、次に自分がコインを投げる効果を使うとき、コイン1回分を投げないでオモテにしてあつかう(投げたあとに、変更することはできない)。",
+  "effect_icon": null,
+  "power": {
+   "base": 3000
+  },
+  "damage": null,
+  "sets": [
+   "level-0"
+  ],
+  "partners": [
+   "パルコ・フォルゴレ"
+  ]
+ },
+ {
+  "number": "M-129",
+  "type": "mamodo",
+  "name_ja": "ティオ",
+  "related_mamodo": "ティオ",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《私の盾》使用を宣言する→【スタンバイ】このターン中、自分の魔本が1ダメージを受けるとき、そのダメージを受けない。あるいは、相手の効果で自分の魔本が1枚めくられるとき、自分の魔本をめくらなくてよい。",
+  "effect_icon": "battle",
+  "power": {
+   "base": 3000
+  },
+  "damage": null,
+  "sets": [
+   "level-0",
+   "re"
+  ],
+  "partners": [
+   "大海恵"
+  ]
+ },
+ {
+  "number": "M-130",
+  "type": "mamodo",
+  "name_ja": "ウマゴン",
+  "related_mamodo": "ウマゴン",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《メル?》MPを5へらす→自分のバトルフェイズに、相手の魔本を1枚めくる。",
+  "effect_icon": null,
+  "power": {
+   "base": 1000
+  },
+  "damage": null,
+  "sets": [
+   "level-0"
+  ],
+  "partners": [
+   "カフカ・サンビーム"
+  ]
+ },
+ {
+  "number": "M-131",
+  "type": "mamodo",
+  "name_ja": "キャンチョメ＆ティオ",
+  "related_mamodo": "キャンチョメ＆ティオ",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "自分の「キャンチョメ」か「ティオ」を捨て札にして場に出す。この魔物には2枚までパートナーカードをつけられる。《スター&アイドル》このカードが場にある→この魔物につけられたパートナーは、相手の効果では捨て札にならない。",
+  "effect_icon": null,
+  "power": {
+   "base": 4000
+  },
+  "damage": null,
+  "sets": [
+   "level-0"
+  ],
+  "w_mamodo": true,
+  "w_names": [
+   "キャンチョメ",
+   "ティオ"
+  ],
+  "w_partners": [
+   "パルコ・フォルゴレ",
+   "大海恵"
+  ],
+  "partners": [
+   "パルコ・フォルゴレ",
+   "大海恵"
+  ]
+ },
+ {
   "number": "MJ-001",
   "type": "mj12",
   "name_ja": "ツー・ライティング・アイ",
@@ -6767,6 +7537,251 @@
   ]
  },
  {
+  "number": "P-057",
+  "type": "partner",
+  "name_ja": "清兵衛",
+  "related_mamodo": "フェイン",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《弱いものイジメ》このカードが場にある→相手が、バトルフェイズ中に魔物カードを場に出すとき、相手自身のＭＰを魔物カード1枚につき1へらさなければ、魔物カードを場に出せない。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "level-6",
+   "tbb2"
+  ]
+ },
+ {
+  "number": "P-058",
+  "type": "partner",
+  "name_ja": "レンブラント",
+  "related_mamodo": "マルス",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《防御術無効》このカードを捨て札にする→このバトルの、相手の術による防御1つを無効にする。",
+  "effect_icon": "battle",
+  "power": {},
+  "damage": null,
+  "sets": [
+   "level-6",
+   "re"
+  ]
+ },
+ {
+  "number": "P-059",
+  "type": "partner",
+  "name_ja": "ポール・カーン",
+  "related_mamodo": "ドグモス",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《操られた心》このカードを捨て札にする→この効果は、このターン中に、相手が相手の効果で相手のＭＰをふやしていれば使える。相手の魔本に3ダメージ（ダメージなので「かばう」ことができる）。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "level-6"
+  ]
+ },
+ {
+  "number": "P-060",
+  "type": "partner",
+  "name_ja": "ヘンリカ・アボット",
+  "related_mamodo": "ボルボラ",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《閉ざされた心》このカードを捨て札にする→この効果は、このターン中に、相手が相手の効果で、相手自身の魔本をもどしていれば使える。相手の魔本に3ダメージ（ダメージなので「かばう」ことができる）。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "level-6"
+  ]
+ },
+ {
+  "number": "P-061",
+  "type": "partner",
+  "name_ja": "フランソワーズ・カルダン",
+  "related_mamodo": "エルジョ",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《失われた心》このカードを捨て札にする→この効果は、このターン中に、自分の魔本が相手のダメージ以外の効果でめくられていれば使える。相手の魔本に3ダメージ（ダメージなので「かばう」ことができる）。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "level-6"
+  ]
+ },
+ {
+  "number": "P-062",
+  "type": "partner",
+  "name_ja": "高橋真美子",
+  "related_mamodo": "アルム",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《エスパー真美子》このカードが場にある→自分が「アルム」で攻撃するバトル中、相手の効果によって自分のＭＰがへることはない。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "level-6"
+  ]
+ },
+ {
+  "number": "P-063",
+  "type": "partner",
+  "name_ja": "ジョン・オーエン",
+  "related_mamodo": "ゲリュオス",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《野球選手》このカードを捨て札にする→【ステイ】このターン中、相手は、石版魔物以外の魔物の「魔物の効果」を使えない。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "level-6"
+  ]
+ },
+ {
+  "number": "P-064",
+  "type": "partner",
+  "name_ja": "ビリー・フェリス",
+  "related_mamodo": "ガンツ",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《支配された心》このカードを捨て札にする→このバトルの、相手の、石版魔物以外の魔物による攻撃1つを無効にする。",
+  "effect_icon": "battle",
+  "power": {},
+  "damage": null,
+  "sets": [
+   "level-6"
+  ]
+ },
+ {
+  "number": "P-065",
+  "type": "partner",
+  "name_ja": "モヒカン・エース",
+  "related_mamodo": "ビクトリーム",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《ビクトリームのいいつけ》このカードを捨て札にする→この効果は、相手が直前に使った効果で、自分の場の「ビクトリーム」が選ばれているときに使える。相手が直前で使った効果１つを無効にする。",
+  "effect_icon": "jammer",
+  "power": {},
+  "damage": null,
+  "sets": [
+   "level-6",
+   "re"
+  ]
+ },
+ {
+  "number": "P-066",
+  "type": "partner",
+  "name_ja": "高嶺清麿",
+  "related_mamodo": "ガッシュ・ベル",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《必ず王に》このカードを捨て札にする→【スタンバイ】このターン中の次のバトルで、自分が「ガッシュ・ベル」で攻撃するとき、相手はそのバトルのダメージを「かばう」ことができない。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "level-0",
+   "file-1"
+  ]
+ },
+ {
+  "number": "P-067",
+  "type": "partner",
+  "name_ja": "パルコ・フォルゴレ",
+  "related_mamodo": "キャンチョメ",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《必死のフォルゴレ》このカードを捨て札にする→【ステイ】相手の魔物1体を選ぶ。このターン中、その魔物の「魔物の効果」や、その魔物につけられたパートナーの効果を使えない。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "level-0",
+   "re"
+  ]
+ },
+ {
+  "number": "P-068",
+  "type": "partner",
+  "name_ja": "パルコ・フォルゴレ",
+  "related_mamodo": "キャンチョメ",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《テーーン!!》このカードを捨て札にする→次の効果の１つを使う。●相手のＭＰを2へらす。●自分のＭＰを2ふやす。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "level-0"
+  ]
+ },
+ {
+  "number": "P-069",
+  "type": "partner",
+  "name_ja": "大海恵",
+  "related_mamodo": "ティオ",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《守りのアイドル》このカードを捨て札にする→このバトルの、相手の術1つを無効にする。ただし、「防御できない」ときには無効にできない。",
+  "effect_icon": "battle",
+  "power": {},
+  "damage": null,
+  "sets": [
+   "level-0",
+   "re"
+  ]
+ },
+ {
+  "number": "P-070",
+  "type": "partner",
+  "name_ja": "大海恵",
+  "related_mamodo": "ティオ",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《甘く見ないでよ》このカードを捨て札にする→自分のバトルフェイズに、相手が直前に使ったイベントカード1つを無効にする。",
+  "effect_icon": "jammer",
+  "power": {},
+  "damage": null,
+  "sets": [
+   "level-0",
+   "re"
+  ]
+ },
+ {
   "number": "PR-001",
   "type": "mamodo",
   "name_ja": "ガッシュ・ベル",
@@ -7133,6 +8148,183 @@
   ],
   "partners": [
    "パルコ・フォルゴレ"
+  ]
+ },
+ {
+  "number": "PR-019",
+  "type": "event",
+  "name_ja": "魔界のブックマーク",
+  "related_mamodo": null,
+  "cost": 1,
+  "ad": "AD",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "【スタンバイ】自分の今のページの術カードかイベントカード(このカード以外)1枚を選び、相手に見せる。このゲーム中1回だけ、選んだカードが自分の今のページにないときに、そのカードを使うことができる。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "promo"
+  ]
+ },
+ {
+  "number": "PR-020",
+  "type": "event",
+  "name_ja": "戦いの舞台へ",
+  "related_mamodo": null,
+  "cost": 1,
+  "ad": "A",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "自分の魔本の好きなページから、魔物カード1枚と、そのパートナーカード1枚を選んで場に出す(2枚出さなければならない)。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "promo"
+  ]
+ },
+ {
+  "number": "PR-021",
+  "type": "event",
+  "name_ja": "紫紺の千年闘争",
+  "related_mamodo": null,
+  "cost": 3,
+  "ad": "A",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "自分か相手の石版魔物1体を選び、捨て札にする。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "promo"
+  ]
+ },
+ {
+  "number": "PR-022",
+  "type": "event",
+  "name_ja": "Ｖ",
+  "related_mamodo": null,
+  "cost": 2,
+  "ad": "A",
+  "class": "superior",
+  "attr_name": null,
+  "effect_ja": "相手の魔本に5ダメージ(このダメージは「かばう」ことができる)。ゲーム中に1回だけ使える。",
+  "effect_icon": null,
+  "power": {},
+  "damage": null,
+  "sets": [
+   "promo"
+  ]
+ },
+ {
+  "number": "PR-023",
+  "type": "spell",
+  "name_ja": "ザグルゼム",
+  "related_mamodo": "ガッシュ・ベル",
+  "cost": 1,
+  "ad": "A",
+  "class": "intermediate",
+  "attr_name": "雷",
+  "effect_ja": "【スタンバイ】このゲーム中の次に相手の魔本が「雷」属性の術のダメージを受けたとき、相手の魔本をさらに2枚めくる(重複する)。その後、この効果は失われる。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 3000
+  },
+  "damage": null,
+  "sets": [
+   "promo"
+  ],
+  "spell_no": 7
+ },
+ {
+  "number": "PR-024",
+  "type": "spell",
+  "name_ja": "ザグルゼム",
+  "related_mamodo": "ガッシュ・ベル",
+  "cost": 1,
+  "ad": "A",
+  "class": "intermediate",
+  "attr_name": "雷",
+  "effect_ja": "【スタンバイ】このゲーム中の次に相手の魔本が「雷」属性の術のダメージを受けたとき、相手の魔本をさらに2枚めくる(重複する)。その後、この効果は失われる。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 3000
+  },
+  "damage": null,
+  "sets": [
+   "promo"
+  ],
+  "spell_no": 7
+ },
+ {
+  "number": "PR-025",
+  "type": "mamodo",
+  "name_ja": "ワイズマン",
+  "related_mamodo": "ワイズマン",
+  "cost": null,
+  "ad": null,
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "《天才》MPを2へらす→【スタンバイ】このターン中1回だけ、自分は、自分の魔本の今のページから、「ワイズマン」以外の魔物の術1つを、この魔物で使えるようになる。",
+  "effect_icon": null,
+  "power": {
+   "base": 4000
+  },
+  "damage": null,
+  "sets": [
+   "promo"
+  ],
+  "partners": [
+   "コトハ"
+  ]
+ },
+ {
+  "number": "PR-026",
+  "type": "spell",
+  "name_ja": "バルドフォルス",
+  "related_mamodo": "ガッシュ・ベル/ティオ",
+  "cost": 1,
+  "ad": "A",
+  "class": "superior",
+  "attr_name": null,
+  "effect_ja": "自分の「ガッシュ・ベル」と「ティオ」がいれば、自分はこの術を1ターンに2回まで使える。次の効果の1つを使う。●【スタンバイ】自分の魔本の好きなページにある「バルドフォルス」1つの選ぶ。このターン中の次のバトルで、その術の魔力を+3000、ダメージを+2する。(重複する)。この効果は、自分のターンに使う非バトルの術としてあつかう。●相手の魔本にダメージ。この効果は1ターンに1回しか使えない。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 3000
+  },
+  "damage": 2,
+  "sets": [
+   "promo"
+  ],
+  "joint_mamodo": [
+   "ガッシュ・ベル",
+   "ティオ"
+  ]
+ },
+ {
+  "number": "PR-027",
+  "type": "spell",
+  "name_ja": "バルドフォルス",
+  "related_mamodo": "ガッシュ・ベル/キャンチョメ/ウマゴン",
+  "cost": 1,
+  "ad": "A",
+  "class": "superior",
+  "attr_name": null,
+  "effect_ja": "自分の「キャンチョメ」と「ウマゴン」がいれば、自分はこの術を1ターンに2回まで使える。次の効果の1つを使う。●【スタンバイ】自分の魔本の好きなページにある「バルドフォルス」1つの選ぶ。このターン中の次のバトルで、その術の魔力を+3000、ダメージを+2する。(重複する)。この効果は、自分のターンに使う非バトルの術としてあつかう。●相手の魔本にダメージ。この効果は1ターンに1回しか使えない。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 3000
+  },
+  "damage": 2,
+  "sets": [
+   "promo"
+  ],
+  "joint_mamodo": [
+   "ガッシュ・ベル",
+   "キャンチョメ",
+   "ウマゴン"
   ]
  },
  {
@@ -10742,5 +11934,851 @@
    "tbb2"
   ],
   "spell_no": 3
+ },
+ {
+  "number": "S-180",
+  "type": "spell",
+  "name_ja": "ポルク",
+  "related_mamodo": "キャンチョメ",
+  "cost": 1,
+  "ad": "D",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "【カウンター】魔力勝負で勝ったとき、相手のMPを3へらす。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 4000
+  },
+  "damage": null,
+  "sets": [
+   "level-6"
+  ],
+  "spell_no": 1
+ },
+ {
+  "number": "S-181",
+  "type": "spell",
+  "name_ja": "ギガ・ラ・セウシル",
+  "related_mamodo": "ティオ",
+  "cost": 2,
+  "ad": "D",
+  "class": "intermediate",
+  "attr_name": null,
+  "effect_ja": "魔力勝負の勝敗にかかわらず、相手の2ダメージ以上の攻撃を無効にする。そうしたなら、相手が攻撃に使った魔物にダメージをあたえる。",
+  "effect_icon": null,
+  "power": {
+   "special": true
+  },
+  "damage": null,
+  "sets": [
+   "level-6",
+   "tbb2"
+  ],
+  "spell_no": 4
+ },
+ {
+  "number": "S-182",
+  "type": "spell",
+  "name_ja": "ウイシル",
+  "related_mamodo": "フェイン",
+  "cost": 1,
+  "ad": "D",
+  "class": "none",
+  "attr_name": "風",
+  "effect_ja": "魔力勝負で勝ったとき、相手の攻撃を無効にする。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 5000
+  },
+  "damage": null,
+  "sets": [
+   "level-6"
+  ],
+  "spell_no": 3
+ },
+ {
+  "number": "S-183",
+  "type": "spell",
+  "name_ja": "ギガノ・ウイガルガ",
+  "related_mamodo": "フェイン",
+  "cost": 2,
+  "ad": "AD",
+  "class": "intermediate",
+  "attr_name": "風",
+  "effect_ja": "この術のコストを、追加で1ふやすごとに、この術のダメージを+1することができる(追加できるコストは2まで)。相手の魔本にダメージ。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 5000
+  },
+  "damage": 1,
+  "sets": [
+   "level-6"
+  ],
+  "spell_no": 4
+ },
+ {
+  "number": "S-184",
+  "type": "spell",
+  "name_ja": "オル・ウイガル",
+  "related_mamodo": "フェイン",
+  "cost": 3,
+  "ad": "AD",
+  "class": "none",
+  "attr_name": "風",
+  "effect_ja": "相手の魔本にダメージ。コインを投げてオモテなら、相手は、この術のダメージを「かばう」ことができない。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 3000
+  },
+  "damage": 2,
+  "sets": [
+   "level-6"
+  ],
+  "spell_no": 5
+ },
+ {
+  "number": "S-185",
+  "type": "spell",
+  "name_ja": "ガルウルク",
+  "related_mamodo": "フェイン",
+  "cost": 1,
+  "ad": "A",
+  "class": "none",
+  "attr_name": "風",
+  "effect_ja": "相手の魔本にダメージ。魔力勝負に負けたとき、自分の「フェイン」にダメージをあたえる。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 2000
+  },
+  "damage": 2,
+  "sets": [
+   "level-6"
+  ],
+  "spell_no": 6
+ },
+ {
+  "number": "S-186",
+  "type": "spell",
+  "name_ja": "ガシルド",
+  "related_mamodo": "マルス",
+  "cost": 1,
+  "ad": "D",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "魔力勝負で勝ったとき、相手の攻撃を無効にする。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 5000
+  },
+  "damage": null,
+  "sets": [
+   "level-6"
+  ],
+  "spell_no": 5
+ },
+ {
+  "number": "S-187",
+  "type": "spell",
+  "name_ja": "ダライ・ガロン",
+  "related_mamodo": "マルス",
+  "cost": 6,
+  "ad": "A",
+  "class": "superior",
+  "attr_name": null,
+  "effect_ja": "コインを投げる。●オモテ:相手の魔本にダメージ。●ウラ:相手の魔物1体を選び、ダメージをあたえる。どちらの場合も、相手は、この術のダメージを「かばう」ことができない。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 6000
+  },
+  "damage": 3,
+  "sets": [
+   "level-6"
+  ],
+  "spell_no": 6
+ },
+ {
+  "number": "S-188",
+  "type": "spell",
+  "name_ja": "ギガノ・ゼガル",
+  "related_mamodo": "キッド",
+  "cost": 6,
+  "ad": "AD",
+  "class": "superior",
+  "attr_name": null,
+  "effect_ja": "相手の魔物1体を選ぶ。相手の魔本と、選んだ魔物にダメージをあたえる。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 6000
+  },
+  "damage": 2,
+  "sets": [
+   "level-6"
+  ],
+  "spell_no": 9
+ },
+ {
+  "number": "S-189",
+  "type": "spell",
+  "name_ja": "ミコルオ・マ・ゼガルガ",
+  "related_mamodo": "キッド",
+  "cost": 5,
+  "ad": "AD",
+  "class": "superior",
+  "attr_name": null,
+  "effect_ja": "魔力勝負に勝ったとき、相手の魔物1体を捨て札にする。そうしたなら、この術を使うのに使った「キッド」を捨て札にする。【カウンター】魔力勝負に勝ったとき、相手の魔物1体を捨て札にする。そうしたなら、この術を使うのに使った「キッド」を捨て札にする。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 6000
+  },
+  "damage": null,
+  "sets": [
+   "level-6"
+  ],
+  "spell_no": 10
+ },
+ {
+  "number": "S-190",
+  "type": "spell",
+  "name_ja": "シザルク",
+  "related_mamodo": "ノリトー・ハッサミー",
+  "cost": 2,
+  "ad": "A",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "相手の魔本にダメージ。コインを2回投げ、オモテの数×1、この術のダメージはふえる。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 3000
+  },
+  "damage": 1,
+  "sets": [
+   "level-6"
+  ],
+  "spell_no": 2
+ },
+ {
+  "number": "S-191",
+  "type": "spell",
+  "name_ja": "ギガノ・シザルク",
+  "related_mamodo": "ノリトー・ハッサミー",
+  "cost": 6,
+  "ad": "AD",
+  "class": "superior",
+  "attr_name": null,
+  "effect_ja": "コインを3回投げる。オモテが1回以上出れば、相手の魔本にダメージ。オモテが1回も出なければ、自分の魔本にダメージ。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 6000
+  },
+  "damage": 4,
+  "sets": [
+   "level-6"
+  ],
+  "spell_no": 6
+ },
+ {
+  "number": "S-192",
+  "type": "spell",
+  "name_ja": "ガロン",
+  "related_mamodo": "ボルボラ",
+  "cost": 1,
+  "ad": "A",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "相手の魔本にダメージ。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 2000
+  },
+  "damage": 2,
+  "sets": [
+   "level-6"
+  ],
+  "spell_no": 1
+ },
+ {
+  "number": "S-193",
+  "type": "spell",
+  "name_ja": "ギガノ・ガランズ",
+  "related_mamodo": "ボルボラ",
+  "cost": 6,
+  "ad": "AD",
+  "class": "superior",
+  "attr_name": null,
+  "effect_ja": "相手の魔本にダメージ。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 6000
+  },
+  "damage": 4,
+  "sets": [
+   "level-6"
+  ],
+  "spell_no": 2
+ },
+ {
+  "number": "S-194",
+  "type": "spell",
+  "name_ja": "グランセン",
+  "related_mamodo": "ドグモス",
+  "cost": 1,
+  "ad": "AD",
+  "class": "none",
+  "attr_name": "土",
+  "effect_ja": "相手の魔本にダメージ。コインを投げてオモテなら、この術のダメージを+1する。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 3000
+  },
+  "damage": 1,
+  "sets": [
+   "level-6"
+  ],
+  "spell_no": 1
+ },
+ {
+  "number": "S-195",
+  "type": "spell",
+  "name_ja": "グランガ・コブラ",
+  "related_mamodo": "ドグモス",
+  "cost": 5,
+  "ad": "AD",
+  "class": "intermediate",
+  "attr_name": "土",
+  "effect_ja": "相手の魔本にダメージ。相手の魔本か魔物にダメージをあたえたとき、次の相手のターン中、相手は「魔物の効果」を使えない(次の相手のターンのスタートフェイズまで【スタンバイ】し、そのターン中【ステイ】する)。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 5000
+  },
+  "damage": 3,
+  "sets": [
+   "level-6"
+  ],
+  "spell_no": 2
+ },
+ {
+  "number": "S-196",
+  "type": "spell",
+  "name_ja": "ビライツ",
+  "related_mamodo": "エルジョ",
+  "cost": 1,
+  "ad": "A",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "相手の魔本にダメージ。コイン投げてオモテなら、この術の魔力を+2000する。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 3000
+  },
+  "damage": 1,
+  "sets": [
+   "level-6"
+  ],
+  "spell_no": 1
+ },
+ {
+  "number": "S-197",
+  "type": "spell",
+  "name_ja": "ビレオルード",
+  "related_mamodo": "エルジョ",
+  "cost": 3,
+  "ad": "AD",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "●この術を攻撃に使ったとき相手の魔本にダメージ。●この術を防御に使ったとき相手の攻撃が合計魔力7500以下なら、その攻撃を無効にする。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 3000
+  },
+  "damage": 2,
+  "sets": [
+   "level-6"
+  ],
+  "spell_no": 2
+ },
+ {
+  "number": "S-198",
+  "type": "spell",
+  "name_ja": "ガンズ・ビライツ",
+  "related_mamodo": "エルジョ",
+  "cost": 3,
+  "ad": "A",
+  "class": "intermediate",
+  "attr_name": null,
+  "effect_ja": "相手の魔物1体を選ぶ。コインを投げる。●オモテ:その魔物にダメージをあたえる。●ウラ:その魔物についているパートナーを捨て札にする。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 4000
+  },
+  "damage": null,
+  "sets": [
+   "level-6"
+  ],
+  "spell_no": 3
+ },
+ {
+  "number": "S-199",
+  "type": "spell",
+  "name_ja": "ダイバラ・ビランガ",
+  "related_mamodo": "エルジョ",
+  "cost": 7,
+  "ad": "AD",
+  "class": "superior",
+  "attr_name": null,
+  "effect_ja": "相手の魔本にダメージ。相手の魔本か魔物にダメージをあたえたとき、相手のパートナーすべてを選び、捨て札にする。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 7000
+  },
+  "damage": 3,
+  "sets": [
+   "level-6"
+  ],
+  "spell_no": 4
+ },
+ {
+  "number": "S-200",
+  "type": "spell",
+  "name_ja": "ネシル",
+  "related_mamodo": "アルム",
+  "cost": 1,
+  "ad": "AD",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "相手の魔本にダメージ。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 2000
+  },
+  "damage": 1,
+  "sets": [
+   "level-6"
+  ],
+  "spell_no": 1
+ },
+ {
+  "number": "S-201",
+  "type": "spell",
+  "name_ja": "ネシルガ",
+  "related_mamodo": "アルム",
+  "cost": 2,
+  "ad": "AD",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "コインを投げてオモテなら、相手はこの術を防御できない。相手の魔本にダメージ。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 3000
+  },
+  "damage": 2,
+  "sets": [
+   "level-6"
+  ],
+  "spell_no": 2
+ },
+ {
+  "number": "S-202",
+  "type": "spell",
+  "name_ja": "ガンジャス・ネシルガ",
+  "related_mamodo": "アルム",
+  "cost": 3,
+  "ad": "AD",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "相手の魔本にダメージ。相手の魔本か魔物にダメージをあたえたとき、次の相手のターンのエンドフェイズまで、相手はパートナーの効果を使えない(【ステイ】)。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 3000
+  },
+  "damage": 2,
+  "sets": [
+   "level-6"
+  ],
+  "spell_no": 3
+ },
+ {
+  "number": "S-203",
+  "type": "spell",
+  "name_ja": "エグドリス・ネシルガ",
+  "related_mamodo": "アルム",
+  "cost": 6,
+  "ad": "AD",
+  "class": "superior",
+  "attr_name": null,
+  "effect_ja": "相手の魔本にダメージ。この術のダメージは、コインを3回投げて、オモテの数×2になる。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 6000
+  },
+  "damage": null,
+  "sets": [
+   "level-6"
+  ],
+  "damage_variable": true,
+  "spell_no": 4
+ },
+ {
+  "number": "S-204",
+  "type": "spell",
+  "name_ja": "デガルク",
+  "related_mamodo": "ゲリュオス",
+  "cost": 2,
+  "ad": "AD",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "相手の魔本にダメージ。コインを投げてオモテなら、次の効果の1つを使う。●この術の魔力を+2000する。●この術のダメージを+1する。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 2000
+  },
+  "damage": 2,
+  "sets": [
+   "level-6"
+  ],
+  "spell_no": 1
+ },
+ {
+  "number": "S-205",
+  "type": "spell",
+  "name_ja": "ガルデルク",
+  "related_mamodo": "ゲリュオス",
+  "cost": 3,
+  "ad": "A",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "相手の魔本にダメージ。コインを投げてオモテなら、相手は、この術のダメージを「かばう」ことができない。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 3000
+  },
+  "damage": 2,
+  "sets": [
+   "level-6"
+  ],
+  "spell_no": 2
+ },
+ {
+  "number": "S-206",
+  "type": "spell",
+  "name_ja": "ギガノ・ディオデルク",
+  "related_mamodo": "ゲリュオス",
+  "cost": 6,
+  "ad": "AD",
+  "class": "superior",
+  "attr_name": null,
+  "effect_ja": "相手の魔本にダメージ。相手の魔本か魔物にダメージをあたえたとき、相手の魔本を見て、好きなページからイベントカード1枚を選び、捨て札にする。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 4000
+  },
+  "damage": 2,
+  "sets": [
+   "level-6"
+  ],
+  "spell_no": 3
+ },
+ {
+  "number": "S-207",
+  "type": "spell",
+  "name_ja": "アムルク",
+  "related_mamodo": "ガンツ",
+  "cost": 2,
+  "ad": "A",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "【ステイ】次の自分のターンのエンドフェイズまで、自分の「ガンツ」は、以下の「魔物の効果」を持つ。●《巨大な腕》使用を宣言する→合計魔力6000で攻撃(相手の魔本に2ダメージ)する（【バトル攻撃】）。",
+  "effect_icon": "nonbattle",
+  "power": {
+   "special": true
+  },
+  "damage": null,
+  "sets": [
+   "level-6"
+  ],
+  "spell_no": 1
+ },
+ {
+  "number": "S-208",
+  "type": "spell",
+  "name_ja": "ギガノ・アムルク",
+  "related_mamodo": "ガンツ",
+  "cost": 5,
+  "ad": "A",
+  "class": "superior",
+  "attr_name": null,
+  "effect_ja": "【ステイ】次の自分のターンのエンドフェイズまで、自分の「ガンツ」は、以下の「魔物の効果」を持つ。●《超巨大な腕》使用を宣言する→合計魔力6000で攻撃(相手の魔本に3ダメージ)する（【バトル攻撃】）。",
+  "effect_icon": "nonbattle",
+  "power": {
+   "special": true
+  },
+  "damage": null,
+  "sets": [
+   "level-6"
+  ],
+  "spell_no": 2
+ },
+ {
+  "number": "S-209",
+  "type": "spell",
+  "name_ja": "マグルガ",
+  "related_mamodo": "ビクトリーム",
+  "cost": 2,
+  "ad": "A",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "相手の魔本にダメージ。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 4000
+  },
+  "damage": 2,
+  "sets": [
+   "level-6"
+  ],
+  "spell_no": 1
+ },
+ {
+  "number": "S-210",
+  "type": "spell",
+  "name_ja": "マグル・ヨーヨー",
+  "related_mamodo": "ビクトリーム",
+  "cost": 2,
+  "ad": "AD",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "この術は1ターンに2回まで使える。2回目に使うとき、この術のコストは0になる。相手の魔本にダメージ。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 2000
+  },
+  "damage": 1,
+  "sets": [
+   "level-6",
+   "tbb2"
+  ],
+  "spell_no": 2
+ },
+ {
+  "number": "S-211",
+  "type": "spell",
+  "name_ja": "チャーグル",
+  "related_mamodo": "ビクトリーム",
+  "cost": 1,
+  "ad": "A",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "自分の「ビクトリーム」の上に、MPカウンター1個をのせる。●MPカウンター1個をのせても、自分のMPがへるわけではない。●MPカウンターは5個までのせることができる。●「ビクトリーム」が捨て札になったとき、MPカウンターはとりのぞく。",
+  "effect_icon": "nonbattle",
+  "power": {
+   "special": true
+  },
+  "damage": null,
+  "sets": [
+   "level-6",
+   "tbb2"
+  ],
+  "spell_no": 3
+ },
+ {
+  "number": "S-212",
+  "type": "spell",
+  "name_ja": "チャーグル・イミスドン",
+  "related_mamodo": "ビクトリーム",
+  "cost": 2,
+  "ad": "AD",
+  "class": "superior",
+  "attr_name": null,
+  "effect_ja": "この術を使うとき、自分の「ビクトリーム」の上にあるMPカウンターすべてを取りのぞく、その数1つごとに、この術の魔力を+2000、ダメージを+2する。相手の魔本にダメージ。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 2000
+  },
+  "damage": 0,
+  "sets": [
+   "level-6",
+   "tbb2"
+  ],
+  "spell_no": 4
+ },
+ {
+  "number": "S-213",
+  "type": "spell",
+  "name_ja": "分離！",
+  "related_mamodo": "コマンド",
+  "cost": 0,
+  "ad": "A",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "自分の「ビクトリーム」を「分離状態」にする。●「分離状態」の「ビクトリーム」にはこのカードをつける。●自分は、「分離状態」の「ビクトリーム」で、「マグルガ」と「荘厳回転3・6・0」以外の術を使えない。●自分のバトルフェイズに1アクションを使って、「分離状態」を解除することができる(このカードを自分の魔本の空いているページにもどす)。",
+  "effect_icon": "nonbattle",
+  "power": {
+   "special": true
+  },
+  "damage": null,
+  "sets": [
+   "level-6"
+  ],
+  "command_mamodo": "ビクトリーム"
+ },
+ {
+  "number": "S-214",
+  "type": "spell",
+  "name_ja": "荘厳回転３・６・０",
+  "related_mamodo": "コマンド",
+  "cost": 1,
+  "ad": "A",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "自分の場に「分離状態」のビクトリームがいれば使える。【ステイ】このターン中、自分の魔本の「マグルガ」1つに、次の効果を書き加える。魔力勝負に勝ったとき、次の効果を自分と相手の魔物すべてについておこなう。自分か相手の魔物1体を選ぶ、コインを投げてウラなら、その魔物にダメージをあたえる。",
+  "effect_icon": "nonbattle",
+  "power": {
+   "special": true
+  },
+  "damage": null,
+  "sets": [
+   "level-6"
+  ],
+  "command_mamodo": "ビクトリーム"
+ },
+ {
+  "number": "S-215",
+  "type": "spell",
+  "name_ja": "ザケル",
+  "related_mamodo": "ガッシュ・ベル",
+  "cost": 1,
+  "ad": "AD",
+  "class": "none",
+  "attr_name": "雷",
+  "effect_ja": "相手の魔本にダメージ。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 2000
+  },
+  "damage": 2,
+  "sets": [
+   "level-0",
+   "re"
+  ],
+  "spell_no": 1
+ },
+ {
+  "number": "S-216",
+  "type": "spell",
+  "name_ja": "ザケル",
+  "related_mamodo": "ガッシュ・ベル",
+  "cost": 1,
+  "ad": "AD",
+  "class": "none",
+  "attr_name": "雷",
+  "effect_ja": "この術は1ターンに2回まで使える。相手の魔本にダメージ。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 1000
+  },
+  "damage": 1,
+  "sets": [
+   "level-0"
+  ],
+  "spell_no": 1
+ },
+ {
+  "number": "S-217",
+  "type": "spell",
+  "name_ja": "バオウ・ザケルガ",
+  "related_mamodo": "ガッシュ・ベル",
+  "cost": 8,
+  "ad": "AD",
+  "class": "superior",
+  "attr_name": "雷",
+  "effect_ja": "相手の魔本にダメージ。コインを投げてオモテなら、相手は、この術のダメージを「かばう」ことができない。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 8000
+  },
+  "damage": 3,
+  "sets": [
+   "level-0"
+  ],
+  "spell_no": 4
+ },
+ {
+  "number": "S-218",
+  "type": "spell",
+  "name_ja": "ザケルガ",
+  "related_mamodo": "ガッシュ・ベル",
+  "cost": 2,
+  "ad": "AD",
+  "class": "intermediate",
+  "attr_name": "雷",
+  "effect_ja": "相手の魔本にダメージ。コインを投げてオモテなら、この術のダメージを「かばった」魔物は捨て札になる。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 3000
+  },
+  "damage": 2,
+  "sets": [
+   "level-0"
+  ],
+  "spell_no": 5
+ },
+ {
+  "number": "S-219",
+  "type": "spell",
+  "name_ja": "ラウザルク",
+  "related_mamodo": "ガッシュ・ベル",
+  "cost": 1,
+  "ad": "D",
+  "class": "intermediate",
+  "attr_name": "雷",
+  "effect_ja": "【カウンター】魔力勝負で勝ったとき、相手が攻撃で使った魔物にダメージをあたえる。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 5000
+  },
+  "damage": null,
+  "sets": [
+   "level-0"
+  ],
+  "spell_no": 6
+ },
+ {
+  "number": "S-220",
+  "type": "spell",
+  "name_ja": "マ・セシルド",
+  "related_mamodo": "ティオ",
+  "cost": 2,
+  "ad": "D",
+  "class": "none",
+  "attr_name": null,
+  "effect_ja": "【カウンター】魔力勝負で勝ったとき、このターン中、相手は攻撃できない(【ステイ】)。",
+  "effect_icon": null,
+  "power": {
+   "bonus": 8000
+  },
+  "damage": null,
+  "sets": [
+   "level-0"
+  ],
+  "spell_no": 3
+ },
+ {
+  "number": "S-221",
+  "type": "spell",
+  "name_ja": "サイフォジオ",
+  "related_mamodo": "ティオ",
+  "cost": 1,
+  "ad": "A",
+  "class": "intermediate",
+  "attr_name": null,
+  "effect_ja": "次の効果の両方を、好きな順で使う。●自分の「負傷状態」の魔物1体を選び、「健康状態」にする。●自分のMPを3ふやす。",
+  "effect_icon": "nonbattle",
+  "power": {
+   "special": true
+  },
+  "damage": null,
+  "sets": [
+   "level-0"
+  ],
+  "spell_no": 5
  }
 ]
