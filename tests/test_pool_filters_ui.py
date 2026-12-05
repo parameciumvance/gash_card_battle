@@ -322,6 +322,17 @@ def test_pick_promo_shows_only_pr_cards(browser, server):
     assert not errors
 
 
+def test_promo_tile_uses_pr_icon(browser, server):
+    # deck-builder「產品的圖示與名稱」:特典カード以「PR」字樣的圖示(products/promo.webp)表示
+    context, page, errors = open_builder(browser, server, routes=[("**/data/pending_cards.json", all_open)])
+    menu(page, "product").click()
+    img = tile(page, "product", "promo").locator(".product-icon img")
+    assert img.get_attribute("src").endswith("/products/promo.webp")
+    page.wait_for_function("(e) => e.complete && e.naturalWidth > 0", arg=img.element_handle())
+    context.close()
+    assert not errors
+
+
 def test_pick_ex_shows_all_ex_cards(browser, server):
     # Ex 卡:卡號 Ex- 開頭的所有卡(跨魔本拡張シート LEVEL:1 / LEVEL:2)
     context, page, errors = open_builder(browser, server, routes=[("**/data/pending_cards.json", all_open)])
@@ -395,6 +406,9 @@ def test_w_mamodo_listed_under_both_families(builder, family):
     assert not [k for k in tile_keys(builder, "mamodo") if "＆" in k]
     assert "/M-001.webp" in tile(builder, "mamodo", "ガッシュ・ベル").locator(".filter-crop").evaluate(
         "(e) => e.style.backgroundImage")
+    for fam in ("ガッシュ・ベル", "キャンチョメ"):                         # M-103 不是任何家族的代表卡
+        assert "/M-103.webp" not in tile(builder, "mamodo", fam).locator(".filter-crop").evaluate(
+            "(e) => e.style.backgroundImage")
     tile(builder, "mamodo", family).click()
     numbers = pool_numbers(builder)
     assert "M-103" in numbers

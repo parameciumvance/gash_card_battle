@@ -427,3 +427,6 @@ Python 的呼叫堆疊不能存進 state,所以誘發效果要決策時,不在�
   - 疊放後放出 W 魔物另一個名稱的魔物、之後又移除最上層時,沒有規則依據,不處理。
 - **以哪一方行動**:`primitives.acting_names(game, battle, slot)`。W 魔物以戰術攻防時只有那張戰術所屬的一方,魔物效果的攻防兩方都算。`AttackStart.spell_of` / `by` 本來就看戰術的所屬;以攻防魔物本身判斷的 `OwnAttackBy`(P-003 / P-004)、`TotalPowerWhenBattlingWith`(Ex-036)改用它。
 
+## 需求拆分(spec-long-requirements)
+
+需求內文超過 500 字會讓 `openspec validate --specs --strict` 失敗,2026-12-05 拆分如下,行為不變:「ジャマー的使用時機與對應動作」→「事件卡的干擾」(Ex-096)。原需求保留名稱與全部 scenario,移出的規則成為子需求,原處以「見「…」」指引;部分原 scenario 驗證的是子需求的規則,因 OpenSpec 的 MODIFIED 不能移走 scenario 而留在原需求,之後改到這些規則時再搬到子需求。

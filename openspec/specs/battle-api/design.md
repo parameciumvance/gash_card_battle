@@ -102,3 +102,7 @@
 - 判斷在 `npc/candidates.py` 的 `other_actions_available`:`candidates()` 中排除等於預設回應的那一個,其餘在副本上以 `try_submit` 試送,任一合法即有。候選列舉本來就在 NPC 模組,引擎不反向依賴 NPC;副本(`settle.clone`)已設 `previewing`,不做保護的後果預告。防禦包含魔物效果防禦(`_mamodo_defenses`)。
 - 只給該玩家:對手翻開的頁是隱藏的,「有沒有可用行動」是私有資訊。開始階段(回合玩家)與決策不計算。
 - 資訊外洩:前端的自動 pass 會讓對手從回應速度推測有沒有可用行動;使用者知悉後決定所有模式預設開啟、3 秒延遲(見 battle-ui design「自動 pass」)。
+
+## 需求拆分(spec-long-requirements)
+
+需求內文超過 500 字會讓 `openspec validate --specs --strict` 失敗,2026-12-05 拆分如下,行為不變:「狀態快照與資訊隱藏」→「翻開頁對他人公開的例外」(使用中頁、P-024)。原需求保留名稱與全部 scenario,移出的規則成為子需求,原處以「見「…」」指引;部分原 scenario 驗證的是子需求的規則,因 OpenSpec 的 MODIFIED 不能移走 scenario 而留在原需求,之後改到這些規則時再搬到子需求。

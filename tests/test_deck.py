@@ -74,3 +74,10 @@ def test_pending_cards_rejected(monkeypatch):
     with pytest.raises(DeckError) as e:
         validate_deck(pages, db)
     assert e.value.code == "deck.card_pending"
+
+
+def test_preset_deck_records_source():
+    # card-data「預組魔書的來源」
+    import json
+    data = json.load(open(DATA_DIR / "decks" / "level2.json", encoding="utf-8"))
+    assert data["source"] == "https://w.atwiki.jp/zatchbell/pages/2054.html"

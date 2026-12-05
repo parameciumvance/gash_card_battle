@@ -104,6 +104,15 @@ def test_language_dialog_lists_languages_in_their_own_names(opened):
     assert page.locator('#info-body button[data-lang="zh-TW"]').get_attribute("aria-pressed") == "true"
 
 
+def test_switch_sets_lang_attribute_and_japanese_font(opened):
+    # battle-ui「切換語言」:頁面的 lang 隨語言切換,日文使用日文字型
+    page = opened("en-US")
+    assert current_lang(page) == "en"
+    pick_language(page, "ja")
+    assert current_lang(page) == "ja"
+    assert "Noto Sans JP" in page.evaluate("getComputedStyle(document.body).fontFamily")
+
+
 def test_choice_is_remembered(opened):
     page = opened("ja-JP")
     pick_language(page, "en")
