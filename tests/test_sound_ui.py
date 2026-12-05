@@ -141,3 +141,17 @@ def test_sound_pref_defaults_on_and_is_remembered(browser, server):  # noqa: F81
     assert page.evaluate("pref('sound')") == "off"
     context.close()
     assert not errors
+
+
+def test_injury_outranks_attack(quiet):
+    # battle-ui「音效與畫面同步」:宣告攻擊與魔物負傷同時發生,只播放負傷
+    opp = start_as(quiet, "defender")
+    me = 1 - opp
+    uid = quiet.evaluate(f"S.players[{me}].slots[0].uid")
+    reset(quiet)
+    quiet.evaluate(f"""Anim.apply([
+        {{seq: 90001, type: 'battle_in_check', player: {opp}}},
+        {{seq: 90002, type: 'mamodo_injured', player: {me}, slot: {uid}}},
+    ], S, render, {opp})""")
+    quiet.evaluate("Anim.idle()")
+    assert played(quiet) == ["hurt"]

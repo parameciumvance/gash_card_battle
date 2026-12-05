@@ -437,3 +437,9 @@ def test_app_js_does_not_wrap_card_names():
 @pytest.mark.parametrize("lang, quoted", [("zh-TW", "「X」"), ("zh-CN", "「X」"), ("ja", "「X」"), ("en", "“X”")])
 def test_quoted_card_template(lang, quoted):
     assert load(f"{lang}.json")["ui.quoted_card"].replace("{card}", "X") == quoted
+
+
+def test_en_card_name_from_tts_list():
+    # card-data「英文卡片文字的來源」:英文卡名取自 TTS 卡表
+    en = json.load(open(ROOT / "data" / "cards.en.json", encoding="utf-8"))
+    assert en["S-001"]["name"] == "Zaker"

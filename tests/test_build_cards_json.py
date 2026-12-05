@@ -253,3 +253,12 @@ def test_dedicated_command_spell(tmp_path):
     cards = {c["number"]: c for c in convert(p, expected=None)}
     assert cards["S-213"]["related_mamodo"] == "コマンド" and cards["S-213"]["command_mamodo"] == "ビクトリーム"
     assert "command_mamodo" not in cards["S-145"] and "joint_mamodo" not in cards["S-213"]
+
+
+def test_real_data_conversion_examples():
+    # card-data 拆出的子需求:魔物家族識別鍵、power、效果圖示(實際資料)
+    import json
+    cards = {c["number"]: c for c in json.load(open(CSV_PATH.parent / "cards.json", encoding="utf-8"))}
+    assert cards["E-001"]["related_mamodo"] is None
+    assert cards["S-040"]["power"] == {"special": True, "per_heads": 2000}
+    assert cards["M-026"]["effect_icon"] == "jammer"

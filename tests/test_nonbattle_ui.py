@@ -184,3 +184,11 @@ def test_choice_dialog_shows_generic_title_and_source_card(page):
     assert page.evaluate("TEXT['E-009'].effect").split()[0] in text
     page.evaluate("() => { S.pending.source = null; render(); }")
     assert page.locator("#action-bar .choice-source").count() == 0
+
+
+def test_nonbattle_not_limited_by_event_count(page):
+    # battle-ui「非對戰術的使用限制」:本回合事件卡已用完,非對戰術仍可使用
+    setup_spell(page, "S-043", "M-024")
+    page.evaluate("S.players[S.turn_player].events_exhausted=true; renderZoom()")
+    assert page.locator("#zoom-actions button").inner_text() == "使用"
+    assert page.locator("#zoom-actions button").is_enabled()
