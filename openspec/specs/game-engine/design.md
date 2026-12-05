@@ -419,7 +419,7 @@ Python 的呼叫堆疊不能存進 state,所以誘發效果要決策時,不在�
   - 非 W 魔物的名稱不含「＆」,行為不變。各呼叫處的分類記在 archive 的 tasks。
 - **放出**:`w_base` 找底(`families` 與 `w_names` 有交集的自己場上魔物;0 隻 `no_base`,2 隻以上 `same_name`),`w_place_block` 再檢查 P-048(`own_discard_blocked`)。場上已滿不擋,因為底會被棄掉。
   - `place_w_mamodo`:先取下對應的搭檔,以 `_discard_slot(..., whole=True)` 整疊棄掉底(規則處理;`ON_DISCARD` 照常,M-092 會誘發),W 魔物放到新的槽(新 UID,沿用底的欄位與位置),再裝回搭檔。不對應的搭檔隨底入墓。`card_played` 事件帶 `w_base`。
-  - 從翻開的頁(`_play_card`)、E-012 等從魔書(`DeployableMamodoInOwnBook` / `DeployMamodoFromBook`)、Ex-094 等從棄牌區(`DeployMamodoFromDiscard`)放出都走這裡;選項規格中 W 魔物要有底,場上已滿也列出。
+  - 從翻開的頁(`_play_card`)、E-012 等從魔書(`DeployableMamodoInOwnBook` / `DeployMamodoFromBook`)、Ex-094 等從棄牌區(`DeployMamodoFromDiscard`)放出都走這裡;選項規格中 W 魔物要有底(`w_place_block`),場上已滿也列出(E-012 的 `DeployableMamodoInOwnBook`、Ex-094 的 `MamodoDiscardedThisTurn`;後者原本漏了,fix-ex094-w-mamodo 修正)。
 - **不繼承**:新的槽沒有負傷、石版状態;綁在底的 UID 上的持續效果與限制自然不適用。
 - **疊放在 W 魔物上**(fix-w-mamodo-stack-anim):4 條疊放路徑(`_play_card`、`StackFromBookOnto`、`DeployMamodoFromBook`、`DeployMamodoFromDiscard`)共用 `primitives.stack_card`。疊上卡、發出 `card_played` 後,原本的最上層是 W 魔物而搭檔不對應新的 `families` 時,以 `discard_attached_partner(reason="w_stack")` 棄掉,再執行 `run_on_play`。
   - 只在原本的最上層是 W 魔物時判斷;其他疊放名稱不變,以效果裝上的不對應搭檔不受影響。

@@ -5555,15 +5555,18 @@ class HealAllMamodoBothSides(Effect):
 @dataclass(frozen=True)
 class MamodoDiscardedThisTurn:
     """自己棄牌區中本回合進入、可放出的魔物卡(Ex-094)。同卡號有多張時,只有本回合進入的張數(從後面數)可選。
-    放出規則同 E-012:場上未滿、要疊放的卡需要對象、不與場上同名;M-085、Ex-053 照常。選項值為棄牌區索引。"""
+    放出規則同 E-012:W 魔物要有底(場上已滿也可以,底會被棄掉);其他魔物場上未滿、要疊放的卡需要對象、
+    不與場上同名;M-085、Ex-053 照常。選項值為棄牌區索引。"""
 
     @staticmethod
     def _targets(game, player) -> list[dict]:
         from ..cards import MAMODO
-        from ..engine import MAX_FIELD_MAMODO, discard_return_blocked, name_deploy_blocked, same_name_in_play
+        from ..engine import (MAX_FIELD_MAMODO, discard_return_blocked, name_deploy_blocked, same_name_in_play,
+                              w_place_block)
         ps = game.state.players[player]
-        if discard_return_blocked(game, player) or len(ps.slots) >= MAX_FIELD_MAMODO:
+        if discard_return_blocked(game, player):
             return []
+        full = len(ps.slots) >= MAX_FIELD_MAMODO
         quota = {}
         for n in ps.discarded_this_turn:
             quota[n] = quota.get(n, 0) + 1
@@ -5575,6 +5578,12 @@ class MamodoDiscardedThisTurn:
             quota[number] -= 1
             card = game.db[number]
             if card.type != MAMODO or name_deploy_blocked(game, player, card):
+                continue
+            if card.w_names:                             # W 魔物:要有底(fix-ex094-w-mamodo)
+                if w_place_block(game, player, card) is None:
+                    out.append(discard_option(player, i, number))
+                continue
+            if full:
                 continue
             if number in reg.STACK_ON:
                 if stack_base(game, player, number) is None:
