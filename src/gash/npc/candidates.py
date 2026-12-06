@@ -7,6 +7,7 @@ from ..engine.effects import registry as reg
 from ..engine.effects.primitives import families
 from ..engine.engine import (
     _spell_any_page_standby, _spell_usable_by, has_partner_room, mamodo_attack_spec, mamodo_defense_spec,
+    nonbattle_usable,
 )
 from ..engine.state import BOOK_SIZE, GAME_OVER, START, STEP_DEFENSE, Game
 
@@ -68,12 +69,12 @@ def _actions(game: Game, player: int) -> list[dict]:
         elif card.type == PARTNER:   # 對應的魔物各一個(兩隻對應魔物時由 NPC 選擇裝備對象)
             out += [{"type": "play_card", "page": page, "slot_uid": s.uid} for s in ps.slots
                     if card.related_mamodo in families(game, s) and has_partner_room(game, s)]
-        elif card.type == EVENT or (card.type == SPELL and card.effect_icon == "nonbattle"):
+        elif card.type == EVENT or nonbattle_usable(card):
             out.append({"type": "use_book_card", "page": page})
     # 待命允許從任意頁使用的非戰鬥戰術(P-025)
     for page in range(1, BOOK_SIZE + 1):
         card = game.db[ps.card_at(page)]
-        if (page not in ps.open_pages() and card.type == SPELL and card.effect_icon == "nonbattle"
+        if (page not in ps.open_pages() and nonbattle_usable(card)
                 and _spell_any_page_standby(game, player, page)):
             out.append({"type": "use_book_card", "page": page})
     # 「1アクションを使って…捨て札にできる」(M-046 / P-020)

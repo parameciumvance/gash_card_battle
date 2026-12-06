@@ -44,18 +44,22 @@ def acting_names(game, battle, slot) -> frozenset:
         spell = (battle.attack_spell if slot.uid == battle.attack_slot
                  else battle.defense_spell if slot.uid == battle.defense_slot else None)
         card = game.db.get(spell) if spell else None
-        if card is not None and not card.is_command_spell and card.related_mamodo in names:
-            return frozenset((card.related_mamodo,))
+        owners = spell_names(game, card, slot)
+        if owners & names:
+            return owners & names
     return names
 
 
 def spell_names(game, card, slot) -> frozenset:
     """這個戰術算是哪些魔物的戰術(card-effects「『〇〇の術』的判定」):只看戰術卡的對應魔物。
     「X の術」是所屬,不看使用者:效果文另有「『X』で使った術」(P-045)的寫法指由 X 使用的戰術
-    (spell-ownership-literal)。指令戰術沒有對應魔物,不是任何魔物的戰術。slot 保留給呼叫端的介面一致。"""
-    if card is not None and not card.is_command_spell and card.related_mamodo:
-        return frozenset((card.related_mamodo,))
-    return frozenset()
+    (spell-ownership-literal)。指令戰術沒有對應魔物,不是任何魔物的戰術。多魔物戰術(PR-026)是列出的每一隻的
+    戰術(game-engine「多魔物戰術的使用者與所屬」)。slot 保留給呼叫端的介面一致。"""
+    if card is None or card.is_command_spell:
+        return frozenset()
+    if card.joint_mamodo:
+        return frozenset(card.joint_mamodo)
+    return frozenset((card.related_mamodo,)) if card.related_mamodo else frozenset()
 
 
 def mamodo_name(game, slot) -> str:

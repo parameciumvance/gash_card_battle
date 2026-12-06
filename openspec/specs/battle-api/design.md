@@ -112,3 +112,9 @@
 - `_slot_view` 輸出 `partners`(`_partner_view`:`card`、`owner`、`ability`、`action_discard`、`ability_used`,持有者另有 `ability_block`),取代單一搭檔的欄位。兩種來源並存會讓前端有兩套讀法,所以不保留舊欄位。
 - 卡號、持有者與效果資訊本來就公開(卡在場上);`ability_block` 依引擎判斷,可能看非公開資訊,比照魔物槽只給持有者。
 - 持續效果清單中搭檔的常駐效果(P-031 / P-038 等)逐張列出。
+
+## 兩用戰術(season6-joint-spells)
+
+- 翻開頁的 `dual_mode` 是卡片的性質(公開);`used_attack_pages` 是本回合以攻擊宣告過、且有「攻擊每回合 1 次」的頁,攻擊本來就公開。
+- 兩用戰術的非戰鬥使用可否看 `used_spell_pages`(已達次數),不看 `used_nonbattle_pages`。
+- 強化的待命(`spell_page_boost`)以 `name` 顯示戰術名稱,不送頁碼(選的頁可能尚未翻開)。

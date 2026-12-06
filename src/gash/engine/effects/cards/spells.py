@@ -12,6 +12,7 @@ from ..tree import (
     Recall, ReduceOwnMp, ZeroOpponentAttrSpellPowerInBattle,
     GuardBookAndNamedMamodo, LockOpponentMamodoPerHeads, OpponentMamodoCount, OpponentUsedAttrLastTurn,
     RestrictOwnNamedSpells, ScheduleAnyPageUse, ScheduleAttackSpellBoost, opponent_has_mamodo,
+    OwnBookSpellsNamed, ScheduleSpellPageBoost, UsesWhileOwnFieldHas,
     AddSpellPowerPerHeads, AddSpellSelfBonus, CounterBookDamage, EndBattleWithoutCounter, TurnPagesForward, AddAttackSelfBonus, AddDefenseSelfBonus, AddPowerToAllOpponentMamodo,
     AdjustDefenseDamage, All, Always, AttachPartnerFromDiscard, AnyOf, AttackBookDamage, BattleRemembered, Bound, CanStackFromBook, CanStackFromBookNamed, Choose,
     Coin, DamageBonusIfAttackTotalAtLeast, DamageOpponentBookOutsideBattle, DamageOpponentBookAndAllMamodo, DisableProtection,
@@ -983,6 +984,16 @@ reg.spell_nonbattle("PR-006", effect=Sequence(steps=(
     ScheduleAnyPageUse(any_spell=True, attack_only=True, next_battle=True),
     ScheduleAttackSpellBoost(power=3000, damage=1),
 )))
+
+# PR-026 / PR-027 多魔物戰術(card-effects「バルドフォルス」;使用者確認 2026-12-06):兩隻都在時每頁每回合 2 次
+# (兩種用法合計);非戰鬥使用為強化(魔書任一頁的「バルドフォルス」,下一場以那一頁攻擊時 +3000 / +2,可疊加);
+# 攻擊每頁每回合 1 次
+BALDFORCE_BOOST = Choose(OwnBookSpellsNamed("バルドフォルス"), bind="page", prompt="pick_card_in_own_book",
+                         then=ScheduleSpellPageBoost(power=3000, damage=2))
+for _number, _names in (("PR-026", ("ガッシュ・ベル", "ティオ")), ("PR-027", ("キャンチョメ", "ウマゴン"))):
+    reg.spell_self_use_limit(_number, value=UsesWhileOwnFieldHas(names=_names))
+    reg.spell_dual_mode(_number, effect=BALDFORCE_BOOST)
+    reg.attack_once_per_turn(_number)
 
 # PR-009:限制與不受傷害分開管理(P-034 / E-036 只移除「術を使えない」)
 reg.spell_nonbattle("PR-009", effect=Sequence(steps=(

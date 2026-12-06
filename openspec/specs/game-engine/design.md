@@ -440,3 +440,11 @@ Python 的呼叫堆疊不能存進 state,所以誘發效果要決策時,不在�
 - 指令:`command_partner` 取 `card`;只有 1 張時可省略,2 張而沒有指定時拒絕(`<prefix>.partner_ambiguous`),不自動挑第一張。
 - W 放出的保留選擇:`w_keep_choice_needed` 在對應的搭檔超過 W 魔物的上限時,以決策 `pick_partner_to_keep`(`reg.CHOICE_RESOLVERS`)由持有者選,選完以 `keep_partner` 重新執行 `_play_card`。E-027 的同名決策走效果樹(有 CHOICE_KEY),不衝突。以效果放出 W 魔物(`DeployMamodoFromBook` / `DeployMamodoFromDiscard`)時走效果樹的 `PLACE_W`(`Choose(WKeepPartnerOptions)` 再 `PlaceWMamodo`),同一個決策種類。疊放後對應的搭檔超過上限,目前的卡池不會發生,沒有實作選擇,出現這種卡時再處理。
 - 費用棄掉的還原(`_discard_return`)與ジャマー的快照都記整個清單。
+
+## 多魔物戰術、戰術卡自身的次數與兩用戰術(season6-joint-spells)
+
+- **所屬與使用者**:`CardDef.joint_mamodo`;`primitives.spell_names` 對多魔物戰術回傳全部名稱,是「〇〇の術」判定的單點。使用者判定 `_spell_usable_by` 以 `spell_names & families(slot)` 有交集判斷;直接比對戰術 `related_mamodo` 的地方(M-037 任意頁、PR-010、PR-004 的 `NamedSpellPowerBonus`、Ex-056 / Ex-057 / M-029 的戰術相容)都改用 `spell_names`。搭檔與魔物的 `related_mamodo` 比對不受影響。`acting_names` 取戰術所屬與 W 魔物名稱的交集。
+- **次數**:`spell_use_limit` 取場上卡給的上限(`SPELL_USE_LIMIT`,M-024)與卡片自身的上限(`SPELL_SELF_USE_LIMIT`,`reg.spell_self_use_limit`)的最大值,每次宣告時以當時的場面計算。自身上限是規則文字,不受「使えない」影響;S-210 / S-216 之後共用。
+- **兩用戰術**:`reg.spell_dual_mode` 把非戰鬥用法登記進 `SPELL_NONBATTLE` 並加入 `SPELL_DUAL_MODE`;`engine.nonbattle_usable(card)` 取代 `effect_icon == "nonbattle"` 的判斷(非戰鬥使用、NPC 候選)。非戰鬥使用時記在 `spell_page_uses`(與攻擊共用次數,jammer 還原以 `spell_page` 減回),也照樣加進 `used_nonbattle_pages`(只作紀錄,兩用戰術的可否不看它)。時機沿用 A 的非戰鬥戰術只能在自己回合的檢查。
+- **攻擊每回合 1 次**:`reg.attack_once_per_turn` / `ATTACK_ONCE_PER_TURN`;`PlayerState.attacked_spell_pages` 在攻擊準備(`_prepare_spell_attack`)時記錄、回合結束清空,宣告時 `attack_used_this_turn` 檢查(`spell.attack_used`)。
+- **限頁的下一場戰鬥加成**:待命 `spell_page_boost`(`data.spell_page`、`power`、`damage`、`name`),`BATTLE_START_STANDBYS` 中只在戰術攻擊且 `attack_page` 相同時套用(與 PR-006 共用 `_apply_attack_spell_boost`)。頁碼不用 `page` 鍵,因為 `page` 在快照的公開欄位白名單中,選的頁可能尚未翻開。

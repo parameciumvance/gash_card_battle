@@ -11,7 +11,7 @@ from __future__ import annotations
 from ..engine.engine import (
     _spell_any_page_standby, _spell_usable_by, ability_block, attack_target_condition_ok, field_attack_block, field_attack_spec, attack_undefendable, effect_block_sources, end_flip_loses, start_flip_end_loses,
     display_attack, event_cost_breakdown,
-    event_limit, exhausted_spell_pages, mamodo_attack_spec, mamodo_defense_spec, partner_targets, play_block,
+    attack_used_this_turn, event_limit, exhausted_spell_pages, mamodo_attack_spec, mamodo_defense_spec, partner_targets, play_block,
     power_breakdown, restriction_live,
     reveals_open_pages,
     side_breakdown, spell_block, spell_cost, spell_power_preview, spell_cost_breakdown, uses_this_turn,
@@ -221,6 +221,7 @@ def _any_page_spells(game: Game, p: int) -> list[dict]:
 
 
 def _player_view(game: Game, p: int, viewer) -> dict:
+    from ..engine.effects import registry as reg
     ps = game.state.players[p]
     in_use = _in_use_pages(game, p)
     open_pages = []
@@ -230,6 +231,8 @@ def _player_view(game: Game, p: int, viewer) -> dict:
             number = ps.card_at(page)
             card = game.db[number]
             entry = {"page": page, "card": number}
+            if card.number in reg.SPELL_DUAL_MODE:
+                entry["dual_mode"] = True   # 兩用戰術(battle-api「兩用戰術的翻開頁」)
             if card.type == "spell":
                 entry["cost"], entry["cost_breakdown"] = spell_cost_breakdown(
                 game, p, page, card, attack=display_attack(game, p, card))
@@ -260,6 +263,8 @@ def _player_view(game: Game, p: int, viewer) -> dict:
         "field_cards": [_field_card_view(game, p, f, viewer) for f in ps.field_cards],
         "discard": list(ps.discard),
         "used_spell_pages": sorted(exhausted_spell_pages(game, p)),   # 本回合不能再用的戰術卡頁
+        "used_attack_pages": sorted(pg for pg in ps.attacked_spell_pages   # 攻擊每回合 1 次已用掉的頁(PR-026)
+                                    if attack_used_this_turn(game, p, pg, game.db[ps.card_at(pg)])),
         "events_exhausted": ps.events_used_this_turn >= event_limit(game, p),   # 本回合事件卡已達上限(E-029 可提高)
         "end_flip_loses": end_flip_loses(game, p),   # 本回合結束時強制翻頁會落敗(公開)
         # 開始階段的回合玩家:依翻頁張數(0…上限)翻了之後本回合結束是否落敗(公開);其他時候 None

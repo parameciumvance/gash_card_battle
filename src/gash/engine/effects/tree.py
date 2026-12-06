@@ -27,7 +27,7 @@ from .primitives import (
     discard_from_book, discard_option, discard_partner, flip_coins, partner_discard_prevented,
     family, families, acting_names, heal_slot, mamodo_name, mark_opp_mp_reduced, mp_guarded, partner_discard_guarded, own_book_turn_effect, page_option, play_mamodo_from_book, reduce_mp,
     mp_counter_after_reduction, mp_zero_bonus, reduce_opponent_mp, return_to_book, run_on_play, selectable_opponent_slots,
-    selectable_own_slots,
+    selectable_own_slots, spell_names,
     card_name_key,
     schedule_standby, slot_option, stack_base, stack_card, take_from_book, partner_option, chosen_partner,
     turn_pages,
@@ -605,6 +605,37 @@ class OwnBookPartnerNamed:
         from ..engine import IllegalCommand
         if value not in {o["value"] for o in self.options(game, ctx)}:
             raise IllegalCommand("choose.invalid", "須選擇魔書中對應的搭檔卡")
+
+
+@dataclass(frozen=True)
+class OwnBookSpellsNamed:
+    """自己魔書任一頁(不限翻開的頁)上卡名完全為 name 的戰術卡(PR-026「自分の魔本の好きなページにある
+    『バルドフォルス』」)。選項值為頁碼。"""
+    name: str
+
+    def options(self, game, ctx) -> list[dict]:
+        from ..cards import SPELL
+        from ..engine import own_book_pages
+        ps = game.state.players[ctx["player"]]
+        return [page_option(ctx["player"], p, ps.card_at(p)) for p in own_book_pages(game, ctx["player"])
+                if game.db[ps.card_at(p)].type == SPELL and game.db[ps.card_at(p)].name_ja == self.name]
+
+    def validate(self, game, ctx, value) -> None:
+        from ..engine import IllegalCommand
+        if value not in {o["value"] for o in self.options(game, ctx)}:
+            raise IllegalCommand("choose.invalid", "須選擇魔書中指定名稱的戰術卡")
+
+
+@dataclass(frozen=True)
+class UsesWhileOwnFieldHas:
+    """戰術卡自身的每回合次數(reg.spell_self_use_limit):自己場上有 names 的全部魔物時為 uses,否則 1
+    (PR-026「自分の『ガッシュ・ベル』と『ティオ』がいれば、自分はこの術を1ターンに2回まで使える」;W 魔物算兩個名稱)。"""
+    names: tuple
+    uses: int = 2
+
+    def __call__(self, game, player) -> int:
+        present = set().union(*(families(game, s) for s in game.state.players[player].slots))
+        return self.uses if set(self.names) <= present else 1
 
 
 @dataclass(frozen=True)
@@ -3068,6 +3099,23 @@ class ScheduleFreeSpell(Effect):
 
 
 @dataclass(frozen=True)
+class ScheduleSpellPageBoost(Effect):
+    """[待命] 本回合下一場戰鬥以 page 綁定的那一頁攻擊時,魔力 +power、傷害 +damage(PR-026;多個各自套用即疊加)。
+    下一場不是以那一頁攻擊時失效(「次のバトル」的既有規則)。頁碼存在 spell_page(不在快照的公開欄位:
+    選的頁可能還沒翻開)。"""
+    power: int = 0
+    damage: int = 0
+    page: Ref = Ref("page")
+
+    def run(self, rt, ctx, path):
+        schedule_standby(rt.game, rt.batch, kind="spell_page_boost", source=ctx["source"], owner=ctx["player"],
+                         data={"spell_page": ctx[self.page.name], "power": self.power, "damage": self.damage,
+                               "name": rt.game.db[rt.game.state.players[ctx["player"]].card_at(ctx[self.page.name])].name_ja,
+                               "expires": "next_battle"})
+        return True
+
+
+@dataclass(frozen=True)
 class ScheduleAttackSpellBoost(Effect):
     """[待命] 本回合下一場戰鬥的攻擊戰術魔力 +power、傷害 +damage(【ステイ】,PR-006);魔物效果攻擊不適用。"""
     power: int = 0
@@ -4269,7 +4317,7 @@ class NamedSpellPowerBonus:
     amount: int
 
     def __call__(self, game, player, spell_card) -> int:
-        return self.amount if spell_card.related_mamodo == self.mamodo and spell_card.name_ja == self.name else 0
+        return self.amount if self.mamodo in spell_names(game, spell_card, None) and spell_card.name_ja == self.name else 0
 
 
 @dataclass(frozen=True)
@@ -4301,7 +4349,7 @@ class CanUseSpellsOfMamodo:
     mamodo: str
 
     def __call__(self, game, player, slot, spell_card) -> bool:
-        return spell_card.related_mamodo == self.mamodo
+        return self.mamodo in spell_names(game, spell_card, slot)
 
 
 @dataclass(frozen=True)
@@ -4321,7 +4369,7 @@ class CanUseSpellNamed:
     name: str
 
     def __call__(self, game, player, slot, spell_card) -> bool:
-        return spell_card.related_mamodo == self.mamodo and spell_card.name_ja == self.name
+        return self.mamodo in spell_names(game, spell_card, slot) and spell_card.name_ja == self.name
 
 
 @dataclass(frozen=True)
