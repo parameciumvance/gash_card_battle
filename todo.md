@@ -1,12 +1,11 @@
 - released level 3/16
 - history
 - 遊戲內回報(意見回報方案 B):對局中直接送出,自動附上快照與事件記錄,由 VPS 轉成 GitHub issue 或 Discord;防濫用(限流、Turnstile)
-- NPC 決策移出事件迴圈:`_drive_npc` 在主事件迴圈上同步執行 `decide` 的模擬,NPC 思考時所有房間的指令與推送都會卡住,同時有多場 NPC 對戰時延遲會先出現在這裡。改用 process pool(`run_in_executor`)執行;比負載平衡便宜,單一行程就能撐更多。房間狀態在單一行程記憶體(見 Dockerfile),不能直接開多 worker / replica;單機真的不夠時再考慮依房號分片
+- NPC 行程池(npc-decide-off-loop 之後,2026-12-02):NPC 已改在別的執行緒思考,一個 NPC 長時間思考時不再卡住所有房間;但受 GIL 限制,多個 NPC 同時思考時事件迴圈延遲改善有限(本機真實停頓 8 間最大 237 → 258ms)。上線後以 `tools/vps.py status` 看 `runtime` 的事件迴圈延遲與 NPC 思考時間,p95 明顯變高或常出現 WARNING 時,再評估行程池(正式站 2 顆 vCPU)
 - 累積人次(需要持久儲存;首頁對戰中人數已完成)
 - 關卡挑戰/衛冕戰
 - AI NPC
 - FAQ.規則判定延伸:擲硬幣結果改變階段,無關攻擊勝負,效果移除單位
-- 卡片故事文字也要
 - 作用中效果圖示
 - 封面封底
 - google表單清理,串issue
@@ -15,3 +14,16 @@
   - 中:結算對學習的回饋有限 → 主動翻頁、受傷翻頁、MP 收支摘要,重播或記錄匯出
   - 平衡:單場無法評估;NPC 有些回合不主動翻頁直接 Pass,未確定是否最佳(同評論 7)。真人連線、手機觸控、斷線重連、牌組碼匯入匯出未實測
 - 魔界王牌組/牌組博物館
+- 對手回合/自己回合/戰鬥中效果pass
+- 同時誘發的順序:規則書第 47 頁 Q&A「『このカードが場にある→』のようにさまざまな効果が同時に発生したときには…ターンプレイヤーが解決の順番を決めます」。目前同一事件的多個常駐效果依登記順序、玩家 0 再玩家 1 解決,不詢問(game-engine「同時誘發的順序」,design 標 `Pending Confirmation`);改成回合玩家排序,並把確認狀態更新為規則書依據(2026-11-28 W 魔物 explore 時發現)
+- 依卡號選的戰術改為依卡名(2026-11-29 ex077 propose 時發現):S-135「ウマゴン(ゴウ・シュドルク形態)」、S-175、S-048 目前以 `CanStackFromBook` / `OwnBookCopiesOf` 卡號選;效果文以「」卡名指定,目前每個卡名只有一張卡沒有差異,之後出同名卡時要改成依卡名(比照 S-086)
+- 瀏覽器測試也以 xdist 同時執行(2026-12-01 ci-faster-full-suite explore 評估後延後):每個 worker 會各自啟動伺服器,要先確認動畫計時在 CPU 忙碌時穩定、同時啟動不會搶到同一個 port
+- 減少舊批次自我對戰的 seed(同上,延後):`test_npc_selfplay_with_batch_cards` 23 個檔案共 584 秒,多數跑 3 個 seed × 3 種難度;3 個減成 1 個最多省約 360 秒,但會減少測到的情況
+- 下次發版時確認 CI(ci-faster-full-suite):以 `git push --atomic` 一起推送後,`main`、`dev` 的 Test 應該只跑 `gate`、跳過測試;Deploy 的 `test (engine)` 與 `test (browser)` 都要實際執行,兩邊的 pytest 數量要和本機一致
+- 升級到 Python 3.15(2026-12-02 評估 Dependabot PR #2 後延後):Dockerfile、CI 的 python-version、開發容器、兩個 lock 檔要一起升級(docker-deployment 規格要求 CI 與正式映像檔同版本),並在本機建置映像檔確認。評估時 requirements.lock 的 pyyaml 6.0.3 沒有 3.15 的預先編譯版本(6.0.4 有),其他套件尚未確認;PR #2 的 CI 用 3.14 跑測試、沒有建置映像檔,通過不代表可用
+- 各代魔界王
+- 帳號
+- 收藏冊
+- 迪歐朱克羅描述
+- 產品由新到舊,PR最前
+- 魔物篩選主次分開
