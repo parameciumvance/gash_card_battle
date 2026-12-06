@@ -10,8 +10,8 @@ def test_mamodo_attack_disabled_by_p053(page):
     page.evaluate("""(p) => {
         S = {...S, turn_player: p, action_player: p, phase: 'battle', battle: null, battle_in: null, pending: null,
              players: S.players.map((ps, i) => i !== p ? ps : {...ps, mp: 5, slots: ps.slots.map((s, j) => j !== 0 ? s : {
-                 ...s, mamodo_attack: {mp_cost: 1, power: 6500, damage: 1, per_turn: 1},
-                 mamodo_attack_used: 'book_damage_blocked'})})};
+                 ...s, mamodo_attacks: [{ability: 'mamodo_attack:' + s.top, source: s.top, mp_cost: 1, power: 6500,
+                 damage: 1, per_turn: 1, used: 'book_damage_blocked'}]})})};
         render();
     }""", p)
     uid = page.evaluate("(p) => S.players[p].slots[0].uid", p)

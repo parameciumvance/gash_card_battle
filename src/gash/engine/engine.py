@@ -2377,28 +2377,52 @@ def _granted_fighting(game: Game, player: int, slot: MamodoSlot):
                  and m.active(st.turn_no) and shares_name(m.data.get("mamodo"), fam)), None)
 
 
-def _granted_attack(game: Game, player: int, slot: MamodoSlot):
-    """S-165 / S-171 賦予、只能攻擊的「魔物の効果」:作用中的 granted_attack modifier 中,家族與這隻魔物相同的第一筆。"""
+def _granted_attacks(game: Game, player: int, slot: MamodoSlot) -> list:
+    """S-165 / S-171 / S-207 / S-208 / M-114 賦予、只能攻擊的「魔物の効果」:作用中的 granted_attack modifier 中
+    對象符合這隻魔物的(家族,或 M-114 的石版魔物;以當下判斷,期間中上場的也算),依來源卡號各取第一筆
+    (同一張卡賦予的是同一效果、不疊加;不同卡的是不同效果,M-114 FAQ Q2 / Q3)。"""
     st = game.state
     fam = family(game, slot)
-    return next((m for m in st.modifiers if m.kind == "granted_attack" and m.target_player == player
-                 and m.active(st.turn_no) and shares_name(m.data.get("mamodo"), fam)), None)
+    out, seen = [], set()
+    for m in st.modifiers:
+        if m.kind != "granted_attack" or m.target_player != player or not m.active(st.turn_no) or m.source in seen:
+            continue
+        if m.data.get("stone_tablet"):
+            if not is_stone_tablet(game, slot):
+                continue
+        elif not shares_name(m.data.get("mamodo"), fam):
+            continue
+        seen.add(m.source)
+        out.append(m)
+    return out
 
 
-def mamodo_attack_spec(game: Game, player: int, slot: MamodoSlot) -> dict | None:
-    """這隻魔物的魔物效果攻擊規格(含使用次數的鍵 key):卡號登記的(M-027 等),或效果賦予的(S-113)。"""
+def mamodo_attack_specs(game: Game, player: int, slot: MamodoSlot) -> list[dict]:
+    """這隻魔物的全部魔物效果攻擊規格:卡號登記的(M-027 等)、S-113 的《格闘》、各張卡賦予的攻擊,依此順序。
+    每項含使用次數的鍵 key(也是宣告時指定用的 ability)與來源 source(game-engine「魔物效果攻擊」)。"""
+    out = []
     spec = reg.MAMODO_ATTACK.get(slot.top)
     if spec is not None:
-        return {**spec, "key": f"mamodo_attack:{slot.top}"}
+        key = f"mamodo_attack:{slot.top}"
+        out.append({**spec, "key": key, "ability": key, "source": slot.top})
     m = _granted_fighting(game, player, slot)
     if m is not None:
-        return {"mp_cost": 0, "power": m.data["power"], "damage": m.data["damage"], "per_turn": 1,
-                "key": f"fighting:{m.source}:{slot.uid}", "granted_by": m.source}
-    m = _granted_attack(game, player, slot)
-    if m is None:
-        return None
-    return {"mp_cost": 0, "power": m.data["power"], "damage": m.data["damage"], "per_turn": 1,
-            "key": f"granted_attack:{m.source}:{slot.uid}", "granted_by": m.source}
+        key = f"fighting:{m.source}:{slot.uid}"
+        out.append({"mp_cost": 0, "power": m.data["power"], "damage": m.data["damage"], "per_turn": 1,
+                    "key": key, "ability": key, "source": m.source, "granted_by": m.source})
+    for m in _granted_attacks(game, player, slot):
+        key = f"granted_attack:{m.source}:{slot.uid}"
+        out.append({"mp_cost": m.data.get("mp_cost", 0), "power": m.data["power"], "damage": m.data["damage"],
+                    "per_turn": 1, "key": key, "ability": key, "source": m.source, "granted_by": m.source})
+    return out
+
+
+def mamodo_attack_spec(game: Game, player: int, slot: MamodoSlot, ability: str | None = None) -> dict | None:
+    """這隻魔物的魔物效果攻擊規格:指定 ability 時取那一個,否則取第一個;沒有時 None。"""
+    specs = mamodo_attack_specs(game, player, slot)
+    if ability is None:
+        return specs[0] if specs else None
+    return next((s for s in specs if s["ability"] == ability), None)
 
 
 def mamodo_defense_spec(game: Game, player: int, slot: MamodoSlot) -> dict | None:
@@ -2412,13 +2436,16 @@ def mamodo_defense_spec(game: Game, player: int, slot: MamodoSlot) -> dict | Non
     return {"mp_cost": 0, "power": m.data["power"], "key": f"fighting:{m.source}:{slot.uid}", "granted_by": m.source}
 
 
-def _validate_mamodo_attack(game: Game, player: int, slot_uid) -> tuple[MamodoSlot, dict]:
-    """魔物效果攻擊(M-027):驗證魔物已註冊魔物效果攻擊且可支付費用。"""
+def _validate_mamodo_attack(game: Game, player: int, slot_uid, ability: str | None = None) -> tuple[MamodoSlot, dict]:
+    """魔物效果攻擊(M-027):驗證魔物有指定的魔物效果攻擊(只有一個時可省略)且可支付費用。"""
     st = game.state
     slot = st.slot_by_uid(player, slot_uid if slot_uid is not None else -1)
     if slot is None:
         raise IllegalCommand("attack.no_slot", "找不到指定的場上魔物")
-    spec = mamodo_attack_spec(game, player, slot)
+    specs = mamodo_attack_specs(game, player, slot)
+    if ability is None and len(specs) > 1:
+        raise IllegalCommand("attack.ability_required", "這隻魔物有多個魔物效果攻擊,要指定用哪一個")
+    spec = mamodo_attack_spec(game, player, slot, ability)
     if spec is None:
         raise IllegalCommand("attack.no_mamodo_attack", "此魔物不能以魔物效果攻擊")
     block = mamodo_effect_block(game, player, slot)
@@ -2498,11 +2525,14 @@ def _declare_attack(game: Game, batch: list[dict], player: int, command: dict) -
     if restricted(game, player, ATTACK_ONCE) and st.players[player].attacks_this_turn >= 1:
         raise IllegalCommand("attack.limit", "本回合不能再攻擊(M-093)")
     if command.get("mode") == "mamodo":
-        slot, _spec = _validate_mamodo_attack(game, player, command.get("slot_uid"))
+        slot, spec = _validate_mamodo_attack(game, player, command.get("slot_uid"), command.get("ability"))
         st.interrupted_attack = None
-        st.battle_in = {"attacker": player, "mamodo_attack": True, "slot": slot.uid}
+        # granted_by:效果賦予的攻擊的來源卡(舞台與記錄顯示賦予的效果名稱用)
+        granted = {"granted_by": spec["granted_by"]} if spec.get("granted_by") else {}
+        st.battle_in = {"attacker": player, "mamodo_attack": True, "slot": slot.uid, "ability": spec["ability"],
+                        **granted}
         game.emit(batch, "battle_in_check", attacker=player, spell=None,
-                  mamodo=slot.top, slot=slot.uid)
+                  mamodo=slot.top, slot=slot.uid, **granted)
         return
     if command.get("mode") == "field":       # 場上卡的效果攻擊(MJ-007)
         fc, _spec = _validate_field_attack(game, player, command.get("field_uid"))
@@ -2552,6 +2582,7 @@ def _battle_in_response(game: Game, batch: list[dict], player: int, command: dic
         st.battle_in = None
         st.interrupted_attack = {"attacker": bi["attacker"], "page": bi.get("page"),
                                  "mamodo_attack": bool(bi.get("mamodo_attack")), "slot": bi["slot"],
+                                 "ability": bi.get("ability"),
                                  "field_attack": bool(bi.get("field_attack")), "field_uid": bi.get("field_uid"),
                                  "turn_no": st.turn_no}
         game.emit(batch, "battle_in_voided", attacker=bi["attacker"])
@@ -2637,7 +2668,7 @@ def _prepare_spell_attack(game: Game, batch: list[dict], bi: dict) -> AttackStar
 def _prepare_mamodo_attack(game: Game, batch: list[dict], bi: dict) -> AttackStart:
     """魔物效果攻擊(M-027):合計魔力與傷害為卡片指定固定值,費用為固定 MP。"""
     attacker, slot_uid = bi["attacker"], bi["slot"]
-    slot, spec = _validate_mamodo_attack(game, attacker, slot_uid)  # 插入行動可能已改變盤面
+    slot, spec = _validate_mamodo_attack(game, attacker, slot_uid, bi.get("ability"))  # 插入行動可能已改變盤面
     ps = game.state.players[attacker]
     if spec.get("reuse"):
         _consume_ability_reuse(game, batch, attacker, slot)
@@ -2645,10 +2676,13 @@ def _prepare_mamodo_attack(game: Game, batch: list[dict], bi: dict) -> AttackSta
     pay_mp(game, batch, attacker, spec["mp_cost"], spec["key"])
     return AttackStart(
         battle={"attack_page": None, "attack_spell": None, "attack_slot": slot_uid},
-        data={"attack_fixed_power": spec["power"], "attack_fixed_source": slot.top,
+        # 固定魔力的來源:賦予的攻擊為賦予它的卡(S-207 等),舞台與明細據此顯示
+        data={"attack_fixed_power": spec["power"], "attack_fixed_source": spec.get("granted_by") or slot.top,
               "attack_fixed_damage": spec["damage"],
+              **({"attack_granted_by": spec["granted_by"]} if spec.get("granted_by") else {}),
               "attack_usage": usage_record(slot.top, "attack", spec["mp_cost"], {"ability": key})},
-        started={"spell": None, "mamodo": slot.top, "slot": slot_uid}, is_spell=False,
+        started={"spell": None, "mamodo": slot.top, "slot": slot_uid,
+                 **({"granted_by": spec["granted_by"]} if spec.get("granted_by") else {})}, is_spell=False,
         slot_uid=slot_uid, family=family(game, slot))
 
 

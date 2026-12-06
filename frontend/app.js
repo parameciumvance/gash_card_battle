@@ -137,6 +137,17 @@ function cname(num) {
     ? t("ui.card_with_attr", { name: z.name, attr: z.attr }) : z.name;
 }
 
+// 效果賦予的「魔物の効果」名稱:取賦予卡效果文中「●《名稱》」(英文為「• Name:」),依顯示語言;
+// 取不到時 null(battle-ui「多個魔物效果攻擊的按鈕」)
+function grantedAbilityName(num) {
+  return TEXT[num] ? abilityNameIn(TEXT[num].effect) : null;
+}
+
+function abilityNameIn(effect) {
+  const m = effect && effect.match(/[●•]\s*(?:《([^》]+)》|([^:：]+)[:：])/);
+  return m ? (m[1] || m[2]).trim() : null;
+}
+
 // ---------------------------------------------------------------- 演出設定(存於瀏覽器)
 
 const PREFS = { spotlight: ["normal", "fast", "off"], motion: ["on", "off", "system"], sound: ["on", "off"] };
@@ -2465,16 +2476,22 @@ function slotButtons(p, slot) {
       onclick: () => send({ type: "use_field_ability", player: p, zone: "mamodo", slot_uid: slot.uid }),
     });
   }
-  // 魔物效果攻擊(M-027 バルトロ〈裝甲〉):回合玩家、非戰鬥、非決策時可宣告
-  if (slot.mamodo_attack && iControl(p) && p === S.turn_player && canActNow(p)) {
-    const spec = slot.mamodo_attack;
-    const blocked = usedReason(slot.mamodo_attack_used)
-      || (S.players[p].mp < spec.mp_cost ? mpReason(p, spec.mp_cost) : null);
-    buttons.push({
-      label: t("ui.mamodo_attack", { power: spec.power, dam: spec.damage }),
-      primary: true, disabled: !!blocked, reason: blocked,
-      onclick: () => send({ type: "declare_attack", player: p, mode: "mamodo", slot_uid: slot.uid }),
-    });
+  // 魔物效果攻擊(M-027 バルトロ〈裝甲〉、效果賦予的):回合玩家、非戰鬥、非決策時可宣告;
+  // 每個效果一個按鈕,賦予的附來源卡名(battle-ui「多個魔物效果攻擊的按鈕」)
+  if (iControl(p) && p === S.turn_player && canActNow(p)) {
+    for (const spec of slot.mamodo_attacks || []) {
+      const blocked = usedReason(spec.used)
+        || (S.players[p].mp < spec.mp_cost ? mpReason(p, spec.mp_cost) : null);
+      const args = { power: spec.power, dam: spec.damage, name: cname(spec.source),
+                     ability: grantedAbilityName(spec.source) };
+      buttons.push({
+        label: spec.source === slot.top ? t("ui.mamodo_attack", args)
+          : t(args.ability ? "ui.mamodo_attack_named" : "ui.mamodo_attack_from", args),
+        primary: true, disabled: !!blocked, reason: blocked,
+        onclick: () => send({ type: "declare_attack", player: p, mode: "mamodo", slot_uid: slot.uid,
+                              ability: spec.ability }),
+      });
+    }
   }
   // 魔物效果防禦(M-039):防禦宣告時,防方可不用戰術卡、以這隻魔物防禦
   if (slot.mamodo_defense && iControl(p) && !S.pending && S.battle && S.battle.step === "defense"
@@ -2778,7 +2795,8 @@ function fixedPowerSource(breakdown, mamodo) {
 }
 
 // 對決舞台一方的縮小卡面:魔物+戰術(魔物效果攻擊為固定魔力來源卡),點擊開純展示放大檢視;被無效時加標記
-function stageCards(player, slotUid, spell, breakdown, negated) {
+// granted:效果賦予的魔物效果攻擊的來源卡(S-207 等),戰術格改放「魔物效果攻擊」文字、效果名稱與來源卡小圖示
+function stageCards(player, slotUid, spell, breakdown, negated, granted = null) {
   const box = document.createElement("div");
   box.className = "stage-cards";
   const slot = S.players[player].slots.find((s) => s.uid === slotUid);
@@ -2793,6 +2811,7 @@ function stageCards(player, slotUid, spell, breakdown, negated) {
     cell.onclick = (ev) => { ev.stopPropagation(); zoom(num); };
     box.appendChild(cell);
   }
+  if (granted) box.appendChild(grantedAttackCell(granted));
   if (negated) {
     const mark = document.createElement("span");
     mark.className = "stage-negated";
@@ -2800,6 +2819,48 @@ function stageCards(player, slotUid, spell, breakdown, negated) {
     box.appendChild(mark);
   }
   return box;
+}
+
+// 魔物效果攻擊的記錄:效果賦予的(事件帶 granted_by)附賦予的效果名稱
+function logMamodoAttack(key, ev) {
+  const ability = ev.granted_by ? grantedAbilityName(ev.granted_by) : null;
+  return t(ability ? `${key}_named` : key, { player: pname(ev.attacker), mamodo: cname(ev.mamodo), ability });
+}
+
+// 舞台戰術格的賦予魔物效果攻擊:「魔物效果攻擊」文字、效果名稱與來源卡小圖示
+function grantedAttackCell(num) {
+  const cell = document.createElement("div");
+  cell.className = "stage-granted";
+  cell.dataset.granted = num;
+  const title = document.createElement("span");
+  title.className = "granted-title";
+  title.textContent = t("ui.stage_granted_attack");
+  cell.appendChild(title);
+  const name = grantedAbilityName(num);
+  if (name) {
+    const ab = document.createElement("span");
+    ab.className = "granted-name";
+    ab.textContent = t("ui.stage_granted_name", { ability: name });
+    cell.appendChild(ab);
+  }
+  cell.appendChild(sourceCardIcon(num));
+  return cell;
+}
+
+// 來源卡小圖示(賦予的魔物效果攻擊):卡圖上方裁切,點擊開放大檢視
+function sourceCardIcon(num) {
+  const icon = document.createElement("span");
+  icon.className = "source-icon";
+  icon.dataset.card = num;
+  icon.title = cname(num);
+  const img = document.createElement("img");
+  img.src = artUrl(num);
+  img.alt = cname(num);
+  img.onerror = () => { img.onerror = null; img.src = "/static/back.jpg"; };
+  icon.appendChild(img);
+  icon.onclick = (ev) => { ev.stopPropagation(); zoom(num); };
+  icon._num = num;   // 詳情面板的懸停
+  return icon;
 }
 
 function attackerName(player, slotUid) {
@@ -2921,7 +2982,7 @@ function renderBattleStage() {
             mamodo: attackerName(bi.attacker, bi.slot) });
     const att = document.createElement("div");
     att.className = "stage-side attack";
-    att.appendChild(stageCards(bi.attacker, bi.slot, bi.spell || bi.card || null, null, false));
+    att.appendChild(stageCards(bi.attacker, bi.slot, bi.spell || bi.card || null, null, false, bi.granted_by));
     content.appendChild(att);
     content.appendChild(mkLabel("stage-hint", label, bi.spell ? [bi.spell] : bi.card ? [bi.card] : []));
     return;
@@ -2934,7 +2995,8 @@ function renderBattleStage() {
         mamodo: b.attack_card ? cname(b.attack_card) : attackerName(b.attacker, b.attack_slot) });
   const att = document.createElement("div");
   att.className = "stage-side attack";
-  att.appendChild(stageCards(b.attacker, b.attack_slot, b.attack_spell, b.attacker_breakdown, b.attack_negated));
+  att.appendChild(stageCards(b.attacker, b.attack_slot, b.attack_spell,
+    b.attack_granted_by ? null : b.attacker_breakdown, b.attack_negated, b.attack_granted_by));
   att.appendChild(mkLabel("side-label",
     attackLabel +
     (b.attack_negated ? `(${t("ui.negated")})` : "") +
@@ -4456,7 +4518,7 @@ function logLine(ev) {
       return ev.spell
         ? t("log.battle_in_check", { player: pname(ev.attacker), spell: cname(ev.spell) })
         : ev.card ? t("log.battle_in_check_field", { player: pname(ev.attacker), card: cname(ev.card) })
-        : t("log.battle_in_check_mamodo", { player: pname(ev.attacker), mamodo: cname(ev.mamodo) });
+        : logMamodoAttack("log.battle_in_check_mamodo", ev);
     case "battle_in_voided": return t("log.battle_in_voided");
     case "field_attack_declared": return t("log.field_attack_declared", { player: pname(ev.player), card: cname(ev.card) });
     case "field_attack_failed": return t("log.field_attack_failed", { player: pname(ev.player), card: cname(ev.card) });
@@ -4464,7 +4526,7 @@ function logLine(ev) {
       return ev.spell
         ? t("log.battle_started", { player: pname(ev.attacker), spell: cname(ev.spell) })
         : ev.card ? t("log.battle_started_field", { player: pname(ev.attacker), card: cname(ev.card) })
-        : t("log.battle_started_mamodo", { player: pname(ev.attacker), mamodo: cname(ev.mamodo) });
+        : logMamodoAttack("log.battle_started_mamodo", ev);
     case "card_returned_to_book": return t("log.card_returned_to_book", { ...P, card: cname(ev.card) });
     case "stack_detached": return t("log.stack_detached", { ...P, card: cname(ev.detached) });
     case "coin_set": return t("log.coin_set", { ...P, card: cname(ev.card), n: ev.index + 1 });

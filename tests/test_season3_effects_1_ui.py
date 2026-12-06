@@ -41,7 +41,7 @@ def test_vanilla_mamodo_has_no_effect_ui(page):
         S = {...S, phase: 'battle', turn_player: p, action_player: p, battle: null, battle_in: null, pending: null,
              players: S.players.map((x, i) => i !== p ? x : {...x, mp: 10, slots: x.slots.map((s, j) => j !== 0 ? s :
                {...s, stack: ['Ex-001'], top: 'Ex-001', partners: [], ability: null,
-                mamodo_attack: null, mamodo_defense: null, action_discard: false})})};
+                mamodo_attacks: [], mamodo_defense: null, action_discard: false})})};
         render();
         const uid = S.players[p].slots[0].uid;
         return [zoomActions({kind: 'slot', p, uid}).buttons.length, TEXT['Ex-001'].effect];
@@ -56,7 +56,8 @@ def test_mamodo_attack_button_until_per_turn_used(page):
         S = {...S, phase: 'battle', turn_player: p, action_player: p, battle: null, battle_in: null, pending: null,
              players: S.players.map((x, i) => i !== p ? x : {...x, mp: 10, slots: x.slots.map((s, j) => j !== 0 ? s :
                {...s, stack: ['M-068'], top: 'M-068', ability: null,
-                mamodo_attack: {mp_cost: 1, power: 6000, damage: 1, per_turn: 2}, mamodo_attack_used: false})})};
+                mamodo_attacks: [{ability: 'mamodo_attack:M-068', source: 'M-068', mp_cost: 1, power: 6000, damage: 1, per_turn: 2,
+                                  used: false}]})})};
         render();
         return zoomActions({kind: 'slot', p, uid: S.players[p].slots[0].uid}).buttons.map((b) => b.disabled);
     }""", p)

@@ -74,3 +74,34 @@ def test_stage_card_opens_display_only_zoom(page):
     side(page, "attack").locator('.stage-card[data-card="S-001"]').click()
     assert page.locator("#zoom-card .card").is_visible()
     assert page.locator("#zoom-actions button").count() == 0
+
+
+def test_granted_attack_spell_cell_shows_text_and_source_icon(page):
+    # 效果賦予的魔物效果攻擊(S-207):戰術格放「魔物效果攻擊」、效果名稱與來源卡小圖示,不放卡面
+    to_effects(page)
+    patch_battle(page, {"attack_spell": None, "attack_granted_by": "S-207", "attacker_breakdown": [
+        {"kind": "fixed", "source": "S-207", "amount": 6000}]})
+    assert side_cards(page, "attack") == ["M-001"]
+    cell = side(page, "attack").locator(".stage-granted")
+    assert cell.inner_text().split() == ["魔物效果攻擊", "《巨大手臂》"]
+    assert cell.locator(".source-icon").get_attribute("data-card") == "S-207"
+    assert "巨大手臂" not in side(page, "attack").locator(".side-label").inner_text()   # 標籤維持原本的文字
+
+
+def test_granted_attack_battle_in_hint(page):
+    declare_attack(page)
+    page.evaluate("""() => { S = {...S, battle_in: {...S.battle_in, spell: null, page: null,
+        mamodo_attack: true, granted_by: 'S-208'}}; render(); }""")
+    assert side_cards(page, "attack") == ["M-001"]
+    cell = side(page, "attack").locator(".stage-granted")
+    assert "《超巨大手臂》" in cell.inner_text()
+    assert cell.locator(".source-icon").get_attribute("data-card") == "S-208"
+
+
+def test_granted_attack_log_text(page):
+    declare_attack(page)
+    text = page.evaluate("""() => [logMamodoAttack('log.battle_started_mamodo',
+        {attacker: 0, mamodo: 'Ex-080', granted_by: 'S-207'}),
+        logMamodoAttack('log.battle_started_mamodo', {attacker: 0, mamodo: 'M-027'}),
+        t('log.battle_started_mamodo', {player: pname(0), mamodo: cname('M-027')})]""")
+    assert "《巨大手臂》" in text[0] and text[1] == text[2]

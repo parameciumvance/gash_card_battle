@@ -913,6 +913,12 @@ reg.spell_rider("S-179", on_declare=Choose(
     FinishAttackWithoutDamage(),
 )), on_win_owns_damage=True, targets_opponent_mamodo=True)
 
+# 比照 S-165;S-207 與 S-208 是不同的「魔物の効果」,同時作用時各自可用(atwiki 卡頁)
+reg.spell_nonbattle("S-207", effect=GrantFamilyAttack(family="ガンツ", power=6000, damage=2,
+                                                      duration=DUR_UNTIL_END_OWN_NEXT_TURN))
+reg.spell_nonbattle("S-208", effect=GrantFamilyAttack(family="ガンツ", power=6000, damage=3,
+                                                      duration=DUR_UNTIL_END_OWN_NEXT_TURN))
+
 reg.spell_rider("Ex-014", counter=True)
 # Ex-015:攻擊獲勝時(防方獲勝時攻方的效果不解決)
 reg.spell_rider("Ex-015", on_win=RestrictOpponent(flag=NO_EFFECTS_AND_SPELLS, duration=DUR_UNTIL_END_NEXT_TURN))

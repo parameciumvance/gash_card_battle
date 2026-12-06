@@ -315,8 +315,8 @@ def test_used_effect_buttons_disabled(page):
         S = {...S, phase: 'battle', turn_player: p, action_player: p, battle: null, battle_in: null, pending: null,
              players: S.players.map((x, i) => i !== p ? x : {...x, mp: 10, slots: x.slots.map((s, j) => j !== 0 ? s :
                {...s, ability: {mode: 'mp', mp_cost: 1, timing: 'nonbattle', own_turn: false, per_game: false},
-                ability_used: 'turn', ability_block: 'used', mamodo_attack: {mp_cost: 1, power: 5000, damage: 2},
-                mamodo_attack_used: 'turn'})})};
+                ability_used: 'turn', ability_block: 'used', mamodo_attacks: [{ability: 'mamodo_attack:' + s.top, source: s.top, mp_cost: 1,
+                power: 5000, damage: 2, used: 'turn'}]})})};
         render();
         return zoomActions({kind: 'slot', p, uid: S.players[p].slots[0].uid}).buttons
           .map((b) => [b.disabled, b.reason]);

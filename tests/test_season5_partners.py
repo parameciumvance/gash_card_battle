@@ -169,7 +169,7 @@ def test_p053_blocks_mamodo_effect_attack():
     cmd = {"type": "declare_attack", "player": 0, "mode": "mamodo", "slot_uid": slot0(g, 0).uid}
     assert code(g, cmd) == "attack.book_damage_blocked"
     slots = snapshot(g, 0)["players"][0]["slots"]
-    assert slots[0]["mamodo_attack_used"] == "book_damage_blocked"
+    assert slots[0]["mamodo_attacks"][0]["used"] == "book_damage_blocked"
 
 
 def test_p053_blocked_by_no_partner_effects_allows_attack():

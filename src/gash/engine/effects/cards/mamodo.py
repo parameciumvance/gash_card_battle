@@ -7,6 +7,7 @@ from ...state import (
 )
 from .. import registry as reg
 from ..tree import (
+    GrantStoneTabletsAttack,
     AdjustAttrSpellDamageThisBattle, ProtectorsOfSelfDiscardedThisTurn, ScheduleNoProtectOwnSpellNextBattle,
     SelfAttackedInPreviousOwnTurn, UsedNonCommandSpellThisTurn,
     SetBothMp, TurnPagesBack, ReplaceMpGainRecipient, OwnDiscardMamodoNamed, ScheduleEndPhaseTree,
@@ -491,6 +492,11 @@ reg.activated("M-106", mode="mp", mp_cost=1, timing="nonbattle", own_turn=True, 
 # 雙方場上的搭檔不會被棄掉、雙方不能棄掉搭檔(含以棄掉搭檔為代價的效果);魔物入墓時搭檔照樣一起棄
 reg.activated("M-107", mode="mp", mp_cost=1, timing="nonbattle",
               effect=RestrictBothPlayers(flag=PARTNER_NO_DISCARD, duration=DUR_TURN))
+
+# 「自分の石版魔物すべてを選ぶ。このターン中、その魔物は…を持つ」:之後放出的也有、沒有使用條件(比照 Ex-069);
+# パティ本身不是石版魔物(FAQ Q1);兩次使用不疊加(Q2);與魔物本身的《格闘》是不同效果(Q3)
+reg.activated("M-114", mode="declare", timing="nonbattle",
+              effect=GrantStoneTabletsAttack(power=6000, damage=2, mp_cost=1, duration=DUR_TURN))
 
 # W魔物(放出規則見 engine);「2枚までパートナーカードをつけられる」是規則文字;
 # 《スター&アイドル》同 M-049,保護這隻魔物的全部搭檔(card-effects「指魔物身上搭檔的效果文」)
