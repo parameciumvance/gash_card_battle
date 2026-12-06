@@ -219,7 +219,7 @@ def test_product_rows_skip_reprints(builder):
                               SEASON_ROWS)
     assert rows == [r for r in listed if r]                                    # 只列卡池列得出卡片的產品
     captions = panel(builder, "product").locator(".filter-caption").all_text_contents()
-    assert captions[0] == builder.evaluate("t('product.level-1')")
+    assert captions[0] == builder.evaluate("t('product.promo')")                # 由新到舊,PR 最前
 
 
 def all_open(route):
@@ -243,15 +243,15 @@ def open_products() -> set[str]:
     return found & {p for row in SEASON_ROWS for p in row}
 
 
-SEASON_ROWS = [
-    ["level-1"],
-    ["level-2", "mahon-file", "ex-sheet-1"],
+SEASON_ROWS = [                                                              # 由新到舊,PR 與 Ex 同排在最前
+    ["promo", "ex"],
+    ["level-6", "level-0"],
+    ["level-5", "limited-2", "ex-sheet-4"],
+    ["level-4", "ex-sheet-3", "festa-2004-spring"],
     ["level-3", "cardset-gash-nakama", "cardset-zeon", "limited-1", "special-box", "mahon-file-2", "ex-sheet-2",
      "dx-red-book"],
-    ["level-4", "ex-sheet-3", "festa-2004-spring"],
-    ["level-5", "limited-2", "ex-sheet-4"],
-    ["level-6", "level-0"],
-    ["ex", "promo"],
+    ["level-2", "mahon-file", "ex-sheet-1"],
+    ["level-1"],
 ]
 
 
@@ -301,7 +301,7 @@ def test_product_without_open_cards_still_listed_in_builder(browser, server):
 def test_long_product_row_wraps_with_indent_on_phone(browser, server):
     context, page, errors = open_builder(browser, server, viewport=PHONE, routes=[("**/data/pending_cards.json", all_open)])
     menu(page, "product").click()
-    boxes = panel(page, "product").locator(".filter-row").nth(2).locator(".filter-tile").evaluate_all(
+    boxes = panel(page, "product").locator(".filter-row:has([data-key=level-3])").locator(".filter-tile").evaluate_all(
         "(ts) => ts.map((t) => { const r = t.getBoundingClientRect(); return [r.left, r.top]; })")
     first_left, first_top = boxes[0]
     wrapped = [b for b in boxes if b[1] > first_top + 1]
@@ -350,7 +350,7 @@ def test_pick_ex_shows_all_ex_cards(browser, server):
 def test_ex_and_promo_side_by_side(browser, server):
     context, page, errors = open_builder(browser, server, routes=[("**/data/pending_cards.json", all_open)])
     menu(page, "product").click()
-    tops = [tile(page, "product", k).bounding_box()["y"] for k in ("ex", "promo")]
+    tops = [tile(page, "product", k).bounding_box()["y"] for k in ("promo", "ex")]
     assert tops[0] == tops[1]
     context.close()
     assert not errors
@@ -361,7 +361,7 @@ def test_product_names_follow_language(browser, server):
     page.wait_for_function("document.documentElement.lang === 'en'")
     menu(page, "product").click()
     en = json.loads(open("frontend/i18n/en.json", encoding="utf-8").read())
-    assert panel(page, "product").locator(".filter-caption").first.inner_text() == en["product.level-1"]
+    assert panel(page, "product").locator(".filter-caption").first.inner_text() == en["product.promo"]   # PR 最前
     context.close()
     assert not errors
 
@@ -418,7 +418,9 @@ def test_w_mamodo_listed_under_both_families(builder, family):
 
 def test_mamodo_order_follows_config(browser, server):
     config = json.loads(open("frontend/pool-filters.json", encoding="utf-8").read())
-    config["mamodo"] = ["ティオ", "ガッシュ・ベル"]                   # 沒列出的家族接在後面
+    config["mamodo_groups"] = [{"group": "main", "families": ["ティオ", "ガッシュ・ベル"]},
+                               {"group": "media", "families": ["グリサ"]},
+                               {"group": "minor", "families": ["ゴフレ"]}]    # 沒列出的家族接在次要的最後
 
     def serve(route):
         route.fulfill(content_type="application/json", body=json.dumps(config))
@@ -426,7 +428,51 @@ def test_mamodo_order_follows_config(browser, server):
     context, page, errors = open_builder(browser, server, routes=[("**/static/pool-filters.json", serve)])
     menu(page, "mamodo").click()
     keys = tile_keys(page, "mamodo")
-    assert keys[:4] == ["__none__", "ティオ", "ガッシュ・ベル", "レイコム"]   # レイコム 為下一個代表卡卡號
+    assert keys[:6] == ["__none__", "ティオ", "ガッシュ・ベル", "グリサ", "ゴフレ", "レイコム"]   # レイコム 為下一個代表卡卡號
+    context.close()
+    assert not errors
+
+
+MAMODO_GROUPS = {
+    "main": ["ガッシュ・ベル", "ブラゴ", "コルル", "キャンチョメ", "ティオ", "ゾフィス", "ゼオン", "ヨポポ", "ロップス",
+             "ダニー", "パピプリオ", "ウォンレイ", "ウマゴン", "バリー", "パティ", "キッド", "ビョンコ", "ゴーレン",
+             "ビクトリーム", "レイラ"],
+    "media": ["ハイド", "ニャルラト", "ノリトー・ハッサミー", "グリサ", "黒騎士", "ワイズマン"],
+}
+
+
+def mamodo_sections(page):
+    """魔物網格依組名分段:[(組名, [家族…]), …];組名之前的(「無」)組名為 None。"""
+    return panel(page, "mamodo").evaluate("""(p) => {
+        const out = [[null, []]];
+        for (const el of p.querySelectorAll('.filter-group-title, .filter-tile[data-key]')) {
+            if (el.classList.contains('filter-group-title')) out.push([el.textContent, []]);
+            else out[out.length - 1][1].push(el.dataset.key);
+        }
+        return out;
+    }""")
+
+
+def test_mamodo_grouped_main_media_minor(builder):
+    menu(builder, "mamodo").click()
+    sections = mamodo_sections(builder)
+    assert [name for name, _ in sections] == [None, "主要", "媒體原創", "次要"]
+    assert sections[0][1] == ["__none__"]
+    assert sections[1][1] == MAMODO_GROUPS["main"]
+    assert sections[2][1] == MAMODO_GROUPS["media"]
+    minor = sections[3][1]
+    assert minor[:4] == ["レイコム", "ゴフレ", "スギナ", "フェイン"]
+    assert not set(minor) & (set(MAMODO_GROUPS["main"]) | set(MAMODO_GROUPS["media"]))
+    titles = panel(builder, "mamodo").locator(".filter-group-title").evaluate_all(
+        "(ts) => ts.map((t) => getComputedStyle(t).gridColumnStart + '/' + getComputedStyle(t).gridColumnEnd)")
+    assert titles == ["1/-1"] * 3                                              # 組名佔整列,各組另起一列
+
+
+def test_mamodo_group_names_follow_language(browser, server):
+    context, page, errors = open_builder(browser, server, locale="en")
+    menu(page, "mamodo").click()
+    assert [name for name, _ in mamodo_sections(page)][1:] == page.evaluate(
+        "['main', 'media', 'minor'].map((g) => t('builder.filter.mamodo_group.' + g))")
     context.close()
     assert not errors
 

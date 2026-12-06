@@ -4868,7 +4868,7 @@ function compareCardNumbers(a, b) {
 const TYPE_BADGES = { mamodo: ["M-001", "魔"], partner: ["P-001", "使"], spell: ["S-001", "術"], event: ["E-001", "鍵"],
   other: ["MJ-001", "他"] };   // 「其他」的圖示先用 MJ12 的符號
 const MAMODO_ART = [26, 24, 412, 388];   // 魔物卡的插圖區(卡名列以上),所有魔物卡共用
-let FILTER_CFG = { products: [], mamodo: [], mamodo_merge: {} };   // frontend/pool-filters.json:產品分排、魔物順序與合併
+let FILTER_CFG = { products: [], mamodo_groups: [], mamodo_merge: {} };   // frontend/pool-filters.json:產品分排、魔物分組與合併
 
 const FILTER_MENUS = ["mamodo", "product", "season", "tag"];
 
@@ -4926,11 +4926,17 @@ function mamodoFilterItems(withPending) {
           && (!reps[fam] || compareCardNumbers(c.number, reps[fam]) < 0)) reps[fam] = c.number;
     }
   }
-  const order = FILTER_CFG.mamodo || [];
+  // 分組(主要 / 媒體原創 / 次要)與組內順序依設定檔;沒列出的家族依代表卡卡號接在最後一組(次要)的最後
+  const groups = FILTER_CFG.mamodo_groups || [];
+  const order = groups.flatMap((g) => g.families);
+  const groupOf = (fam) => {
+    const g = groups.find((x) => x.families.includes(fam));
+    return g ? g.group : (groups.length ? groups[groups.length - 1].group : null);
+  };
   const rank = (fam) => (order.includes(fam) ? order.indexOf(fam) : order.length);
   const fams = Object.keys(reps).sort((x, y) => rank(x) - rank(y)
     || (!reps[x] - !reps[y]) || (reps[x] && reps[y] ? compareCardNumbers(reps[x], reps[y]) : 0));
-  return fams.map((fam) => ({ key: fam, card: reps[fam],
+  return fams.map((fam) => ({ key: fam, card: reps[fam], group: groupOf(fam),
     label: familyLabel(reps[fam] && TEXT[reps[fam]] ? TEXT[reps[fam]].name : fam) }));
 }
 
@@ -5094,8 +5100,16 @@ function renderCardPoolFilters(holder, filters, onChange, opts = {}) {
         panel.appendChild(line);
       }
     } else {
+      // 魔物:各組前加組名(佔整列),「無」在最前、不屬於任何組
       const grid = el("div", "filter-grid");
-      for (const item of g.items) grid.appendChild(tileFor(item));
+      let shown = null;
+      for (const item of g.items) {
+        if (item.group && item.group !== shown) {
+          shown = item.group;
+          grid.appendChild(el("div", "filter-group-title", t(`builder.filter.mamodo_group.${item.group}`)));
+        }
+        grid.appendChild(tileFor(item));
+      }
       panel.appendChild(grid);
     }
     menus[group] = { btn, panel, tiles, allBtn };
