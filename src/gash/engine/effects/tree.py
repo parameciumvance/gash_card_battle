@@ -226,6 +226,18 @@ class SideIs:
 
 
 @dataclass(frozen=True)
+class DamageCounts:
+    """這張戰術的傷害會用到:用於攻擊,或用於【カウンター】防禦(card-effects「非反擊防禦不提供增加傷害的選項」)。
+    作為 EffectOptions 的 requires:非反擊防禦時移除「傷害 +N」的選項(S-204)。"""
+
+    def test(self, game, ctx) -> bool:
+        if ctx.get("side") == "attack":
+            return True
+        rider = reg.SPELL_RIDERS.get(ctx.get("source"))
+        return bool(rider and rider.counter)
+
+
+@dataclass(frozen=True)
 class HeadsAtLeast:
     count: int = 1
 
@@ -636,6 +648,15 @@ class UsesWhileOwnFieldHas:
     def __call__(self, game, player) -> int:
         present = set().union(*(families(game, s) for s in game.state.players[player].slots))
         return self.uses if set(self.names) <= present else 1
+
+
+@dataclass(frozen=True)
+class FixedUses:
+    """戰術卡自身的每回合次數(reg.spell_self_use_limit):固定 uses 次(S-216「この術は1ターンに2回まで使える」)。"""
+    uses: int = 2
+
+    def __call__(self, game, player) -> int:
+        return self.uses
 
 
 @dataclass(frozen=True)
@@ -1944,6 +1965,22 @@ class DiscardChosenPartner(Effect):
             rt.game.emit(rt.batch, "discard_prevented", player=opp, slot=slot.uid, card=card)
             return True
         discard_partner(rt.game, rt.batch, opp, slot, card, ctx["source"])
+        return True
+
+
+@dataclass(frozen=True)
+class DiscardAllOpponentPartners(Effect):
+    """「相手のパートナーすべてを選び、捨て札にする」(S-199):依場上順序棄掉對手全部的搭檔卡;
+    不會被對手效果棄掉的搭檔(M-049)留下。"""
+
+    def run(self, rt, ctx, path):
+        opp = 1 - ctx["player"]
+        for slot in list(rt.game.state.players[opp].slots):
+            for card in list(slot.partner_cards):
+                if partner_discard_guarded(rt.game, opp, slot, card):
+                    rt.game.emit(rt.batch, "discard_prevented", player=opp, slot=slot.uid, card=card)
+                    continue
+                discard_partner(rt.game, rt.batch, opp, slot, card, ctx["source"])
         return True
 
 

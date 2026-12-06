@@ -555,3 +555,9 @@ Anim.apply(events, prevState, renderFn, actor)   每批事件排隊,前一批播
 - 使用者回饋(2026-12-06):賦予的效果有名稱,應該顯示。
 - 舞台與記錄(使用者回饋 2026-12-06:戰鬥舞台也要顯示效果名稱):引擎在 `battle_in`、`battle_in_check` / `battle_started` 事件與戰鬥資料(`attack_granted_by`)帶賦予的卡號,只在賦予的攻擊時才有(魔物本身的攻擊與既有戰鬥資料不變);固定魔力的明細來源改為賦予的卡。舞台的戰術格改放 `grantedAttackCell`:「魔物效果攻擊」(`ui.stage_granted_attack`)、效果名稱(`ui.stage_granted_name`)與來源卡小圖示(`sourceCardIcon`,卡圖上方裁切,點擊放大),與縮小卡同尺寸;有 `attack_granted_by` 時不以明細的固定魔力來源補卡面,標籤與提示維持一般的魔物效果攻擊文字。使用者回饋(2026-12-06):來源卡放進對決卡面不對、寫在標籤太長,改為戰術格放文字加小圖示。記錄附效果名稱(`log.*_mamodo_named`),名稱以 `grantedAbilityName` 取得。
 
+
+## 追加費用只列出非 0 的增加量(season6-spells-basic)
+
+- `choiceLabel` 的 `extra_cost`:魔力與傷害都有時沿用 `choice.extra_cost`;只有一項時用 `choice.extra_cost_power` / `choice.extra_cost_damage`。原因是 S-183 每 1 費用只加傷害,原寫法會出現「魔力 +0」;S-097 原本的「傷害 +0」一併消失。
+- 非反擊的防禦由引擎把追加的傷害設為 0(card-effects「非反擊防禦不提供增加傷害的選項」),前端照選項的數值顯示,不另外判斷攻防。
+- S-204 的效果選項沿用 `damage_plus_one`,新增 `power_plus_2000`(「魔力 +2000」)。
