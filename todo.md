@@ -1,4 +1,9 @@
-- released level 3/16
+- released level 5/16
+  - season6-spells-advanced(S-181 等 14 張與 PR-023 / 024;解讀已確認,見 archive season6-spells-basic design「下一批」)
+  - season6-mamodo(M-108〜M-130、PR-025)
+  - season6-partners-events(P-057〜P-070、E-061〜E-070、PR-019〜PR-022)
+  - season6-victoream(S-211〜S-214)
+  - season6-retarget-jammer(M-109)、season6-discard-abilities(E-069)、season6-open
 - history
 - 遊戲內回報(意見回報方案 B):對局中直接送出,自動附上快照與事件記錄,由 VPS 轉成 GitHub issue 或 Discord;防濫用(限流、Turnstile)
 - NPC 行程池(npc-decide-off-loop 之後,2026-12-02):NPC 已改在別的執行緒思考,一個 NPC 長時間思考時不再卡住所有房間;但受 GIL 限制,多個 NPC 同時思考時事件迴圈延遲改善有限(本機真實停頓 8 間最大 237 → 258ms)。上線後以 `tools/vps.py status` 看 `runtime` 的事件迴圈延遲與 NPC 思考時間,p95 明顯變高或常出現 WARNING 時,再評估行程池(正式站 2 顆 vCPU)

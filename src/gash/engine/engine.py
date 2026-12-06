@@ -2310,6 +2310,11 @@ def _ask_extra_cost(game: Game, batch: list[dict], side: str, decl: dict) -> boo
         return False
     rider = reg.SPELL_RIDERS[card.number]
     step, _, power, damage = rider.extra_cost
+    if side == "defense" and not rider.counter:        # 非反擊的防禦用不到傷害:不列出,只加傷害時不詢問(S-183)
+        damage = 0
+        if not power and not rider.extra_cost_effect:
+            decl["extra"] = 0
+            return False
     options = [{"value": v, "label": "extra_cost", "amount": v, "power": power * v // step,
                 "damage": damage * v // step} for v in values]
     if rider.extra_cost_effect:                        # Ex-063:追加改變的是效果,不是魔力 / 傷害

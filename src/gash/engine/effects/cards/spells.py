@@ -2,7 +2,7 @@
 
 from ...state import (
     DUR_TURN, DUR_UNTIL_END_NEXT_TURN, DUR_UNTIL_END_OWN_NEXT_TURN, NO_DEFENSE, NO_EFFECTS_AND_SPELLS,
-    DUR_BATTLE, NO_DISCARD_COST_EFFECTS, NO_EVENTS, NO_PARTNER_EFFECTS, NO_SPELLS,
+    DUR_BATTLE, NO_ATTACK, NO_DISCARD_COST_EFFECTS, NO_EVENTS, NO_PARTNER_EFFECTS, NO_SPELLS,
 )
 from .. import registry as reg
 from ..tree import (
@@ -35,6 +35,8 @@ from ..tree import (
     LockUserSlot, ScheduleSpellFromNextSpreads,
     AddToBattleList, DiscardPicksRemain, DiscardRememberedOpponentCards, GrantFamilyAttack, OpponentNonMamodoCards,
     PartnerCardsInOpponentDiscard, ProtectAnyway, ProtectionCostsMp, RepeatWhile, UnhandledOpponentMamodo,
+    AwaitBookReviewEnd, DamageCounts, DiscardAllOpponentPartners, FixedUses, GainMp, OpponentBookCards,
+    RevealOpponentBook, by_choice,
 )
 
 # S-022 セウシル / S-024 マ・セシルド / S-028 伏せろ!:防禦獲勝時將攻擊無效 = 防方獲勝本就使攻方
@@ -913,11 +915,140 @@ reg.spell_rider("S-179", on_declare=Choose(
     FinishAttackWithoutDamage(),
 )), on_win_owns_damage=True, targets_opponent_mamodo=True)
 
+# ---------------------------------------------------------------- 第 6 賽季第 1 批(season6-spells-basic)
+# 香草戰術:S-192 S-193 S-200 S-209 S-215;S-182 / S-186 為防禦獲勝時無效(資料驅動)。
+
+# 【カウンター】魔力勝負で勝ったとき、相手のMPを3へらす:取代反擊傷害(同 S-149)
+reg.spell_rider("S-180", counter=True, on_counter=Sequence(steps=(
+    ReduceOpponentMp(amount=3),
+    EndBattleWithoutCounter(),
+)))
+
+# 「追加で1ふやすごとに、この術のダメージを+1」(最多 2);非反擊的防禦不詢問(只加傷害)
+reg.spell_rider("S-183", extra_cost=(1, 2, 0, 1))
+
+reg.spell_rider("S-184", on_declare=When(
+    SideIs("attack"),
+    then=Coin(
+        count=1, on=HeadsAtLeast(1),
+        then=DisableProtection(),
+    ),
+))
+
+# 「コインを2回投げ、オモテの数×1、この術のダメージはふえる」:印刷傷害 1 加正面數
+reg.spell_rider("S-190", on_declare=When(
+    SideIs("attack"),
+    then=Coin(
+        count=2, on=Always(),
+        then=IncreaseThisSpellDamagePerHeads(per_head=1),
+    ),
+))
+
+reg.spell_rider("S-194", on_declare=When(
+    SideIs("attack"),
+    then=Coin(
+        count=1, on=HeadsAtLeast(1),
+        then=IncreaseThisSpellDamage(amount=1),
+    ),
+))
+
+reg.spell_rider("S-196", on_declare=Coin(
+    count=1, on=HeadsAtLeast(1),
+    then=AddSpellSelfBonus(amount=2000),
+))
+
+# 「相手のパートナーすべてを選び、捨て札にする」:全部,不讓玩家挑
+reg.spell_rider("S-199", on_damage=DiscardAllOpponentPartners())
+
+reg.spell_rider("S-201", on_declare=When(
+    SideIs("attack"),
+    then=Coin(
+        count=1, on=HeadsAtLeast(1),
+        then=MakeAttackUndefendable(),
+    ),
+))
+
+reg.spell_rider("S-202", on_damage=RestrictOpponent(flag=NO_PARTNER_EFFECTS, duration=DUR_UNTIL_END_NEXT_TURN))
+
+# 「この術のダメージは、コインを3回投げて、オモテの数×2になる」(同 S-137)
+reg.spell_rider("S-203", on_declare=When(
+    SideIs("attack"),
+    then=Coin(
+        count=3, on=Always(),
+        then=IncreaseThisSpellDamagePerHeads(per_head=2),
+    ),
+))
+
+# 「次の効果の1つを使う」:攻防都擲(魔力在防禦有意義);正面時由使用者選,不能略過;
+# 非反擊的防禦不列出傷害 +1,只剩魔力 +2000 時自動使用
+reg.spell_rider("S-204", on_declare=Coin(
+    count=1, on=HeadsAtLeast(1),
+    then=Choose(
+        EffectOptions((("power", "power_plus_2000", None), ("damage", "damage_plus_one", DamageCounts()))),
+        bind="boost", prompt="pick_effect",
+        then=by_choice("boost", (
+            ("power", AddSpellSelfBonus(amount=2000)),
+            ("damage", IncreaseThisSpellDamage(amount=1)),
+        )),
+    ),
+))
+
+reg.spell_rider("S-205", on_declare=When(
+    SideIs("attack"),
+    then=Coin(
+        count=1, on=HeadsAtLeast(1),
+        then=DisableProtection(),
+    ),
+))
+
+# 「相手の魔本を見て、好きなページからイベントカード1枚を選び、捨て札にする」(比照 E-017,不付費);
+# 沒有事件卡時只檢視
+reg.spell_rider("S-206", on_damage=Sequence(steps=(
+    RevealOpponentBook(),
+    When(
+        HasOptions(OpponentBookCards("event")),
+        then=Choose(
+            OpponentBookCards("event"), bind="page", prompt="pick_opponent_book_card", auto_single=False,
+            then=DiscardFromOpponentBook(),
+        ),
+        otherwise=AwaitBookReviewEnd(),
+    ),
+)))
+
 # 比照 S-165;S-207 與 S-208 是不同的「魔物の効果」,同時作用時各自可用(atwiki 卡頁)
 reg.spell_nonbattle("S-207", effect=GrantFamilyAttack(family="ガンツ", power=6000, damage=2,
                                                       duration=DUR_UNTIL_END_OWN_NEXT_TURN))
 reg.spell_nonbattle("S-208", effect=GrantFamilyAttack(family="ガンツ", power=6000, damage=3,
                                                       duration=DUR_UNTIL_END_OWN_NEXT_TURN))
+
+# 「この術は1ターンに2回まで使える」:攻擊與防禦都算(以頁計)
+reg.spell_self_use_limit("S-216", value=FixedUses(uses=2))
+
+reg.spell_rider("S-217", on_declare=When(
+    SideIs("attack"),
+    then=Coin(
+        count=1, on=HeadsAtLeast(1),
+        then=DisableProtection(),
+    ),
+))
+
+# 【カウンター】魔力勝負で勝ったとき、このターン中、相手は攻撃できない(【ステイ】):戰術與魔物效果的攻擊都不能
+reg.spell_rider("S-220", counter=True, on_counter=Sequence(steps=(
+    RestrictOpponent(flag=NO_ATTACK, duration=DUR_TURN),
+    EndBattleWithoutCounter(),
+)))
+
+# 「次の効果の両方を、好きな順で使う」:先選先用哪個效果(沒有「不使用」);沒有負傷魔物時只有 MP +3
+S221_HEAL = Choose(OwnInjuredMamodo(), bind="slot", prompt="pick_own_injured_mamodo",
+                   then=HealSlot(target=Ref("slot")))
+reg.spell_nonbattle("S-221", effect=Choose(
+    EffectOptions((("heal", "heal_injured", OwnInjuredMamodo()), ("mp", "gain_mp_3", None))),
+    bind="first", prompt="pick_effect",
+    then=by_choice("first", (
+        ("heal", Sequence(steps=(S221_HEAL, GainMp(amount=3)))),
+        ("mp", Sequence(steps=(GainMp(amount=3), When(HasOptions(OwnInjuredMamodo()), then=S221_HEAL)))),
+    )),
+))
 
 reg.spell_rider("Ex-014", counter=True)
 # Ex-015:攻擊獲勝時(防方獲勝時攻方的效果不解決)

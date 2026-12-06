@@ -3499,6 +3499,7 @@ function choiceLabel(opt, results) {
     case "wood_damage_own": return t("choice.wood_damage_own");             // M-095
     case "wood_damage_opponent": return t("choice.wood_damage_opponent");
     case "damage_plus_one": return t("choice.damage_plus_one");
+    case "power_plus_2000": return t("choice.power_plus_2000");             // S-204
     case "damage_minus_one": return t("choice.damage_minus_one");
     case "gain_mp_2": return t("choice.gain_mp_2");
     case "gain_mp_3": return t("choice.gain_mp_3");
@@ -3507,8 +3508,11 @@ function choiceLabel(opt, results) {
     case "both_mp_minus_2": return t("choice.both_mp_minus_2");
     case "extra_cost":
       if (opt.amount && opt.effect) return t(`choice.extra_cost.${opt.effect}`, { amount: opt.amount });   // Ex-063
-      return opt.amount ? t("choice.extra_cost", { amount: opt.amount, power: opt.power, damage: opt.damage })
-      : t("choice.extra_cost_none");
+      if (!opt.amount) return t("choice.extra_cost_none");
+      // 只列出非 0 的增加量(S-183 只加傷害、S-097 只加魔力;非反擊防禦時引擎已把傷害設為 0)
+      if (opt.power && opt.damage) return t("choice.extra_cost", { amount: opt.amount, power: opt.power, damage: opt.damage });
+      return opt.damage ? t("choice.extra_cost_damage", { amount: opt.amount, damage: opt.damage })
+        : t("choice.extra_cost_power", { amount: opt.amount, power: opt.power });
     case "damage_book": return t("choice.damage_book");
     case "damage_mamodo": return t("choice.damage_mamodo");
     case "damage_opponent_stone_tablet": return t("choice.damage_opponent_stone_tablet");          // Ex-000
