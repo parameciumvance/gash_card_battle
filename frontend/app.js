@@ -364,6 +364,14 @@ async function send(command) {
   }
 }
 
+// 以指定的快照重繪盤面,畫完把全域 S 換回最新(動畫佇列中較早的一批用)
+function renderState(state) {
+  if (!state || state === S) { render(); return; }
+  const latest = S;
+  S = state;
+  try { render(); } finally { S = latest; }
+}
+
 function applyPayload(body) {
   const prevS = S;
   if (body.state) { S = body.state; LOCAL_PICK = null; }   // 新快照:前端的場上選擇作廢
@@ -385,7 +393,10 @@ function applyPayload(body) {
     S = next;
   }
   tutorialUpdate(fresh);
-  const played = Anim.apply(fresh, prevS, render, body.actor);
+  // 這批演完時畫這批的盤面:下一批可能在演出中就到了(對手很快決定),先畫最新的會讓下一批的演出
+  // 從已變化的盤面開始(battle-ui「依批次的盤面重繪」);最後一批畫的就是最新狀態
+  const batchState = S;
+  const played = Anim.apply(fresh, prevS, () => renderState(batchState), body.actor);
   // 檢視對手頁面(E-014 / M-018):只對即時批次(有行動者)在演出結束後跳出;
   // 伺服器已依視角過濾,帶 cards 的就是自己檢視的
   const live = body.actor !== null && body.actor !== undefined;
