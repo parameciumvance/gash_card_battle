@@ -454,3 +454,18 @@ Python 的呼叫堆疊不能存進 state,所以誘發效果要決策時,不在�
 - **清單**:`mamodo_attack_specs` 回傳全部;賦予的 `granted_attack` 依來源卡號各取第一筆(同一張卡是同一效果、不疊加,不同卡的是不同效果,M-114 FAQ Q2 / Q3)。對象以 `data["mamodo"]`(家族)或 `data["stone_tablet"]`(石版魔物,`is_stone_tablet` 以最上層的卡判斷)比對,都以當下的場面判斷;費用 `data["mp_cost"]`(預設 0)。
 - **指令**:`declare_attack` 的選填 `ability`;省略且有兩個以上時 `attack.ability_required`,不在清單中時 `attack.no_mamodo_attack`。`battle_in`、`interrupted_attack` 記下 `ability`,戰鬥準備再驗證同一個;NPC 的重新宣告帶回它。Ex-061 的再用仍以魔物計,套用在所選的效果上。
 - **快照**:魔物槽的 `mamodo_attacks` 清單取代 `mamodo_attack` / `mamodo_attack_used`(每項的 `used` 為原本的原因代碼),不留舊欄位以免兩處不一致。
+
+## 戰鬥中的效果傷害與攻擊失敗時的效果(season6-spells-advanced)
+
+- **`battle_effect`**:戰鬥中由效果造成、不是攻擊也不是反擊的傷害(S-185 對自己的フェイン、S-191 對自己的魔書)。`_finish_damage` 與 `battle_counter` 同樣走 `_finish_battle_damage`,但那裡只對 `battle_attack` 觸發 `on_damage`、`on_protected`、`on_defense_damaged`,保護者入墓、P-027、S-079、M-031 的免疫也只看攻擊(與反擊),所以處理完只結束戰鬥。節點以 `tree._battle_effect_damage` 共用,沒有對象時直接結束戰鬥。
+- **`on_lose`**(攻擊戰術):防禦方獲勝、攻擊沒被無效時解決。與【カウンター】同時發生時,依規則書第 47 頁由回合玩家選順序(決策 `effect_order`,`_effect_order_resolver`);沒有反擊時不詢問。使用者先選了固定先處理反擊,後改為照規則書詢問(2026-12-06)。
+  - 先解決 `on_lose`(`_resolve_lose_first`):記 `defense_win_pending`;效果傷害處理完由 `finish_battle_effect` 取出記號,接著 `_resolve_defense_win`。`_finish_battle_damage` 對 `battle_effect` 一律交給 `finish_battle_effect`;沒有對象時由 `tree._battle_effect_damage` 呼叫。
+  - 先解決【カウンター】:記 `pending_lose` 後 `_resolve_defense_win`。反擊的結束路徑很多(魔書傷害、合計 0、`on_counter` 自訂),都會到 `_end_battle`,所以在它開頭取出記號(只執行一次)執行 `on_lose`,效果處理完再結束戰鬥。
+  - **保險**(`_run_on_lose`,兩種順序共用):執行前記 `lose_open`,`finish_battle_effect` 會取出它。效果返回時若沒有等待中的決定、戰鬥還在、記號也還在(沒有開始傷害、也沒有走到出口),由引擎替它呼叫 `finish_battle_effect`,所以 `on_lose` 的效果樹不必自己寫出口(S-185 沒有フェイン時就靠這個)。限制:效果停下來等選擇、選完後才沒走到出口的情況不在保險範圍內(例如提供「不使用」的選擇);那種卡仍要自己接出口。`on_win_owns_damage`、`on_counter` 仍要求效果樹自己結束戰鬥,尚未加保險。
+  - 一般化的「同時誘發的順序」仍是 todo,這裡只處理 S-185 與【カウンター】。
+- **S-181 是【カウンター】**:效果文以自家規則補上【カウンター】(card-data「自家規則的卡片資料覆寫」),`counter=True`。防禦方的 `on_effects_end` 是同步的、不能停下等保護選擇,所以無效在那裡處理並記下 `damage_attacker`,對攻擊魔物的傷害由 `on_counter` 的 `CounterDamageAttackingMamodo`(`battle_counter`,M-031 依防禦方合計魔力判斷免疫)。曾另設 `on_defense_win`,後又讓 `on_counter` 不限【カウンター】;使用者認為不該多一個概念,改為補效果文(2026-12-06)。
+- **整場遊戲的待命**:`data["expires"] == "game"` 的待命不在回合結束時清除(PR-023 / PR-024 的 `thunder_book_flip`)。觸發點在 `_apply_damage_item` 的魔書分支,實際翻頁且沒有因此敗北之後(`_thunder_book_flip`):傷害來源是「雷」屬性的戰術卡時,消耗擁有者為受方對手的全部這種待命,各以 `turn_pages` 翻 `leaves` 張。
+- **`protect_discard_battle`**:S-218 正面時的持續效果(DUR_BATTLE,`data["spell"]`);`_maybe_discard_protector` 在保護這張戰術的傷害時,不論是否受到傷害都棄掉保護者。
+- **第 2 次費用 0**:`reg.second_use_free` / `SECOND_USE_FREE`;`_spell_cost_items` 最後在同頁本回合已用 1 次時加 `cost_zero` 明細(與 S-159 同為最終費用)。
+- **對魔物的反擊傷害不看傷害量**:`counter_damage_attacking_mamodo`(S-157、S-219)只要攻擊用的魔物在場就造成傷害,不經 `counter_damage_amount`。魔物受到傷害與傷害量無關,傷害欄與加值只影響魔書。原本(season5-mamodo-c2a)沿用魔書反擊的「合計為 0 就不造成傷害」,對魔物沒有意義,這次移除(使用者確認,2026-12-06)。
+

@@ -1,5 +1,4 @@
 - released level 5/16
-  - season6-spells-advanced(S-181 等 14 張與 PR-023 / 024;解讀已確認,見 archive season6-spells-basic design「下一批」)
   - season6-mamodo(M-108〜M-130、PR-025)
   - season6-partners-events(P-057〜P-070、E-061〜E-070、PR-019〜PR-022)
   - season6-victoream(S-211〜S-214)
@@ -21,6 +20,8 @@
 - 魔界王牌組/牌組博物館
 - 對手回合/自己回合/戰鬥中效果pass
 - 同時誘發的順序:規則書第 47 頁 Q&A「『このカードが場にある→』のようにさまざまな効果が同時に発生したときには…ターンプレイヤーが解決の順番を決めます」。目前同一事件的多個常駐效果依登記順序、玩家 0 再玩家 1 解決,不詢問(game-engine「同時誘發的順序」,design 標 `Pending Confirmation`);改成回合玩家排序,並把確認狀態更新為規則書依據(2026-11-28 W 魔物 explore 時發現)
+- 戰鬥效果的出口保險(2026-12-06 season6-spells-advanced):`on_win_owns_damage`、`on_counter` 的效果樹要自己結束戰鬥,沒走到出口會卡住;比照 `_run_on_lose` 加保險
+- 無魔力戰術的合計魔力計算機制(2026-12-06 season6-spells-advanced 時提出):魔力欄為「特殊」(`power_special`,如 S-181)的戰術,目前在合計魔力以 0 加入(`side_breakdown`);依規則確認後補上規格
 - 依卡號選的戰術改為依卡名(2026-11-29 ex077 propose 時發現):S-135「ウマゴン(ゴウ・シュドルク形態)」、S-175、S-048 目前以 `CanStackFromBook` / `OwnBookCopiesOf` 卡號選;效果文以「」卡名指定,目前每個卡名只有一張卡沒有差異,之後出同名卡時要改成依卡名(比照 S-086)
 - 瀏覽器測試也以 xdist 同時執行(2026-12-01 ci-faster-full-suite explore 評估後延後):每個 worker 會各自啟動伺服器,要先確認動畫計時在 CPU 忙碌時穩定、同時啟動不會搶到同一個 port
 - 減少舊批次自我對戰的 seed(同上,延後):`test_npc_selfplay_with_batch_cards` 23 個檔案共 584 秒,多數跑 3 個 seed × 3 種難度;3 個減成 1 個最多省約 360 秒,但會減少測到的情況

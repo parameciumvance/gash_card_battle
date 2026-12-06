@@ -27,7 +27,7 @@ from .primitives import (
     discard_from_book, discard_option, discard_partner, flip_coins, partner_discard_prevented,
     family, families, acting_names, heal_slot, mamodo_name, mark_opp_mp_reduced, mp_guarded, partner_discard_guarded, own_book_turn_effect, page_option, play_mamodo_from_book, reduce_mp,
     mp_counter_after_reduction, mp_zero_bonus, reduce_opponent_mp, return_to_book, run_on_play, selectable_opponent_slots,
-    selectable_own_slots, spell_names,
+    selectable_own_slots, shares_name, spell_names,
     card_name_key,
     schedule_standby, slot_option, stack_base, stack_card, take_from_book, partner_option, chosen_partner,
     turn_pages,
@@ -41,7 +41,7 @@ RESERVED_KINDS = frozenset({
 
 # SpellRider 中可以傳效果樹的掛鉤(其餘欄位是旗標或數值查詢,不是效果)
 RIDER_TREE_HOOKS = ("on_declare", "on_damage", "on_win", "on_defense_damaged", "on_counter", "on_protected",
-                    "on_effects_end")
+                    "on_effects_end", "on_lose")
 
 CHOICE_KEY = "tree_choice"   # Choose 建立的 pending:引擎只依此鍵把回應交給 resume
 CONT_KEY = "tree_cont"       # Coin / Standby 的 callback payload,只由 effect_tree_resume 讀取
@@ -492,6 +492,7 @@ class OwnMamodo:
     會讓自己場上變成 0 體的除外(game-engine「不能自己讓場上變成 0 體」,使用時判斷)。"""
     discard: bool = False
     keep_field: bool = False
+    named: str = ""   # 只列名稱(家族)相符的魔物(S-185「自分の『フェイン』」)
 
     def options(self, game, ctx) -> list[dict]:
         from ..engine import own_mamodo_discard_blocked
@@ -499,7 +500,8 @@ class OwnMamodo:
         if self.discard and own_mamodo_discard_blocked(game, player):
             return []
         return [slot_option(player, s) for s in selectable_own_slots(game, player, discard=self.discard)
-                if not (self.keep_field and empties_own_field(game, player, s))]
+                if not (self.keep_field and empties_own_field(game, player, s))
+                and (not self.named or shares_name(self.named, family(game, s)))]
 
     def validate(self, game, ctx, value) -> None:
         from ..engine import IllegalCommand
@@ -2082,6 +2084,7 @@ class DamageOpponentBookAndAllMamodo(Effect):
     受方只在魔物傷害之間決定順序。
     """
     book_first: bool = False
+    book: bool = True   # False:只對宣告時選定的魔物(S-187 反面、S-198 正面)
 
     def run(self, rt, ctx, path):
         from ..engine import _attack_damage_amount, _start_damage
@@ -2091,7 +2094,9 @@ class DamageOpponentBookAndAllMamodo(Effect):
         battle = game.state.battle
         amount = _attack_damage_amount(game, battle)
         items = []
-        if battle.data.get("injure_instead"):             # S-057:「相手の魔本にダメージ」改為傷害選定的魔物(S-115)
+        if not self.book:
+            pass
+        elif battle.data.get("injure_instead"):             # S-057:「相手の魔本にダメージ」改為傷害選定的魔物(S-115)
             target = game.state.slot_by_uid(opp, battle.data.get("injure_target", -1)) \
                 if battle.data.get("injure_target") is not None else None
             if target is not None:
@@ -3431,11 +3436,133 @@ class CounterBookDamage(Effect):
 
 @dataclass(frozen=True)
 class CounterDamageAttackingMamodo(Effect):
-    """【反擊】的結算:以此戰術的傷害對攻擊用的魔物造成傷害(須搭配 on_counter;S-157)。"""
+    """【反擊】的結算:對攻擊用的魔物造成傷害(須搭配 on_counter;S-157、S-181、S-219)。
+    魔物受到傷害與傷害量無關,不看傷害欄(S-219 傷害欄為空也造成)。"""
 
     def run(self, rt, ctx, path):
         from ..engine import counter_damage_attacking_mamodo
         counter_damage_attacking_mamodo(rt.game, rt.batch)
+        return True
+
+
+@dataclass(frozen=True)
+class AttackDamageAtLeast:
+    """這場攻擊的當下傷害(含 +N 加成)在 amount 以上(S-181「相手の2ダメージ以上の攻撃」)。"""
+    amount: int = 0
+
+    def test(self, game, ctx) -> bool:
+        from ..engine import _attack_damage_amount
+        battle = game.state.battle
+        return battle is not None and _attack_damage_amount(game, battle) >= self.amount
+
+
+def _battle_effect_damage(rt, ctx, items) -> None:
+    """戰鬥中的效果傷害(game-engine「戰鬥中的效果傷害」):原因 battle_effect,處理完結束戰鬥;沒有對象時直接結束。"""
+    from ..engine import _start_damage, finish_battle_effect
+    if not items:
+        finish_battle_effect(rt.game, rt.batch)
+        return
+    _start_damage(rt.game, rt.batch, items,
+                  {"cause": "battle_effect", "source": ctx["source"], "source_player": ctx["player"],
+                   "amount": items[0]["amount"]})
+
+
+@dataclass(frozen=True)
+class DamageOwnSlotInBattle(Effect):
+    """對自己 target 綁定的魔物造成傷害(可保護),處理完結束戰鬥(S-185 on_lose)。"""
+    target: Ref = Ref("slot")
+
+    def run(self, rt, ctx, path):
+        player = ctx["player"]
+        slot = rt.game.state.slot_by_uid(player, ctx[self.target.name])
+        _battle_effect_damage(rt, ctx, [{"kind": "slot", "player": player, "slot_uid": slot.uid, "amount": 1}]
+                              if slot is not None else [])
+        return True
+
+
+@dataclass(frozen=True)
+class DamageOwnBookWithThisSpell(Effect):
+    """攻擊獲勝時改為對自己的魔書造成這張戰術的傷害(含加成,可保護;S-191 オモテが1回も出なければ)。
+    須搭配 on_win_owns_damage。不是對對手造成的傷害,不觸發 on_damage 等攻擊的效果。"""
+
+    def run(self, rt, ctx, path):
+        from ..engine import _attack_damage_amount, finish_attack_without_damage
+        battle = rt.game.state.battle
+        amount = _attack_damage_amount(rt.game, battle)
+        if amount <= 0:
+            finish_attack_without_damage(rt.game, rt.batch)
+            return True
+        _battle_effect_damage(rt, ctx, [{"kind": "book", "player": ctx["player"], "amount": amount}])
+        return True
+
+
+@dataclass(frozen=True)
+class DiscardRememberedMamodoThenUser(Effect):
+    """棄掉宣告時記下(battle.data[key])的對手魔物;實際棄掉了(那隻已離場或最上層的卡已棄掉)而且使用這張戰術的
+    魔物名稱為 named 時,再棄掉使用的魔物(S-189「そうしたなら、この術を使うのに使った『キッド』を捨て札にする」)。"""
+    key: str = "discard_target"
+    named: str = ""
+
+    def run(self, rt, ctx, path):
+        from ..engine import _discard_slot
+        game = rt.game
+        st = game.state
+        battle = st.battle
+        player = ctx["player"]
+        opp = 1 - player
+        uid = battle.data.get(self.key) if battle is not None else None
+        target = st.slot_by_uid(opp, uid) if uid is not None else None
+        if target is None:
+            return True
+        top = target.top
+        _discard_slot(game, rt.batch, opp, target, reason=ctx["source"])
+        if target in st.players[opp].slots and target.top == top:
+            return True
+        user_uid = battle.attack_slot if player == battle.attacker else battle.defense_slot
+        user = st.slot_by_uid(player, user_uid) if user_uid is not None else None
+        if user is not None and shares_name(self.named, family(game, user)):
+            _discard_slot(game, rt.batch, player, user, reason=ctx["source"])
+        return True
+
+
+@dataclass(frozen=True)
+class DiscardPartnersOfRemembered(Effect):
+    """棄掉宣告時選定(battle.data["declared_targets"])的對手魔物身上全部的搭檔卡;不會被對手效果棄掉的(M-049)
+    留下(S-198 ウラ「その魔物についているパートナーを捨て札にする」)。"""
+
+    def run(self, rt, ctx, path):
+        battle = rt.game.state.battle
+        opp = 1 - ctx["player"]
+        for uid in (battle.data.get("declared_targets") or ()) if battle is not None else ():
+            slot = rt.game.state.slot_by_uid(opp, uid)
+            for card in list(slot.partner_cards) if slot is not None else ():
+                if partner_discard_guarded(rt.game, opp, slot, card):
+                    rt.game.emit(rt.batch, "discard_prevented", player=opp, slot=slot.uid, card=card)
+                    continue
+                discard_partner(rt.game, rt.batch, opp, slot, card, ctx["source"])
+        return True
+
+
+@dataclass(frozen=True)
+class ProtectorsDiscardedThisBattle(Effect):
+    """這場戰鬥中,保護這張戰術傷害的魔物入墓(不論是否受到傷害;S-218「この術のダメージを『かばった』魔物は
+    捨て札になる」)。由 engine._maybe_discard_protector 讀取。"""
+
+    def run(self, rt, ctx, path):
+        add_modifier(rt.game, rt.batch, kind="protect_discard_battle", source=ctx["source"], owner=ctx["player"],
+                     duration=DUR_BATTLE, target_player=1 - ctx["player"], data={"spell": ctx["source"]})
+        return True
+
+
+@dataclass(frozen=True)
+class ScheduleThunderBookFlip(Effect):
+    """[待命,整場遊戲] 對手的魔書下一次實際受到「雷」屬性戰術的傷害時,再翻 leaves 張後失效(PR-023 / PR-024;
+    由 engine._thunder_book_flip 處理,不分使用者)。"""
+    leaves: int = 2
+
+    def run(self, rt, ctx, path):
+        schedule_standby(rt.game, rt.batch, kind="thunder_book_flip", source=ctx["source"], owner=ctx["player"],
+                         data={"leaves": self.leaves, "expires": "game"})
         return True
 
 

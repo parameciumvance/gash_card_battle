@@ -31,3 +31,16 @@ def test_s204_effect_choice_labels(page):
                        "options": [{"value": "power", "label": "power_plus_2000"},
                                    {"value": "damage", "label": "damage_plus_one"}]})
     assert page.locator("#action-bar .choice-options button").all_text_contents() == ["魔力 +2000", "傷害 +1"]
+
+
+def test_effect_order_buttons(page):
+    # S-185 與【カウンター】同時發生:回合玩家選先解決哪一個(season6-spells-advanced)
+    p = start(page)
+    opts = [{"value": "lose", "label": "end_phase_effect", "card": "S-185"},
+            {"value": "counter", "label": "end_phase_effect", "card": "Ex-014"}]
+    set_pending(page, {"kind": "effect_order", "player": p, "source": None, "options": opts})
+    assert page.locator("#action-bar .choice-title").inner_text().endswith("選擇先解決哪一個效果")
+    names = page.evaluate("[cname('S-185'), cname('Ex-014')]")
+    assert page.locator(BUTTONS).all_text_contents() == [f"先解決「{names[0]}」", f"先解決「{names[1]}」"]
+    page.locator(BUTTONS).nth(1).click()
+    assert sent(page) == [{"type": "choose", "player": p, "value": "counter"}]

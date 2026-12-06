@@ -30,7 +30,7 @@ def test_mj007_house_rule_attack_icon():
 def test_house_rule_list_separate_from_known_gaps():
     from tools.build_cards_json import HOUSE_RULE_FIELDS
     from tools.scrape_ja_effects import KNOWN_DATA_GAPS
-    assert HOUSE_RULE_FIELDS == {"MJ-007": {"ad": "A"}}
+    assert HOUSE_RULE_FIELDS["MJ-007"] == {"ad": "A"}
     assert "MJ-007" not in KNOWN_DATA_GAPS
 
 

@@ -83,6 +83,10 @@ class SpellRider:
     power_per_count: tuple | None = None
     declare_condition: Any = None         # 宣告時的使用條件(條件規格,ctx 含 slot / side);不成立 spell.condition(S-146)
     once_per_turn: bool = False           # 「この術は1ターンに1回だけ使える」:同名戰術每回合 1 次(S-146)
+    # 攻擊戰術:魔力勝負攻擊失敗(防禦方獲勝、攻擊沒被無效)時;與防禦方的【カウンター】同時發生時由回合玩家選順序;
+    # 效果沒走到出口時由引擎接著處理(_run_on_lose)
+    # fn(game, batch, attacker)(S-185;game-engine「攻擊失敗時的效果」)
+    on_lose: Callable | None = None
     extra_cost_effect: str | None = None  # 追加費用改變效果時的選項文字種類(Ex-063)  # 戰術的魔力 = (計數規格, 每單位魔力):魔力勝負時依當下計數計算(S-143)
 
 
@@ -459,6 +463,8 @@ def has_passive(number: str | None) -> bool:
 # 戰術卡自身的每回合次數(「この術を1ターンに2回まで使える」;PR-026 / PR-027,S-210 / S-216 共用):卡號 -> fn(game, player) -> int。
 # 卡片的規則文字,不受「使えない」影響;與場上卡給的上限(SPELL_USE_LIMIT,M-024)取大者
 SPELL_SELF_USE_LIMIT: dict[str, Callable] = {}
+# 「2回目に使うとき、この術のコストは0になる」:同頁本回合第 2 次使用時最終費用為 0(S-210)
+SECOND_USE_FREE: set[str] = set()
 # 兩用戰術(game-engine「兩用戰術」):攻擊戰術另可當作自己回合的非戰鬥戰術使用(PR-026 / PR-027)
 SPELL_DUAL_MODE: set[str] = set()
 # 攻擊「この効果は1ターンに1回しか使えない」的戰術(以頁計;PR-026 / PR-027)
@@ -474,6 +480,11 @@ def spell_dual_mode(number: str, *, effect, when: Callable | None = None):
     """兩用戰術:攻擊照常宣告,非戰鬥使用時執行 effect(登記為非戰鬥戰術)。"""
     SPELL_DUAL_MODE.add(number)
     spell_nonbattle(number, effect=effect, when=when)
+
+
+def second_use_free(number: str):
+    """「2回目に使うとき、この術のコストは0になる」(S-210)。"""
+    SECOND_USE_FREE.add(number)
 
 
 def attack_once_per_turn(number: str):

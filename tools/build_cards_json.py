@@ -34,8 +34,11 @@ POWER_BASE_RE = re.compile(r"^(\d+)$")
 # 自家規則的卡片資料覆寫(card-data「自家規則的卡片資料覆寫」):本專案決定、與實體卡不同的欄位,轉換時套用;
 # cards_ja.csv 維持與 atwiki 一致。與 scrape_ja_effects.KNOWN_DATA_GAPS(實體卡有、atwiki 漏刊)分開。
 # MJ-007:實體卡與 atwiki 卡頁都沒有「バトル攻撃」圖示,補上以比照有圖示的攻擊效果處理(使用者決定,2026-11-21)
+# S-181:實體卡沒有【カウンター】,補在「そうしたなら」那段之前,防禦成功後對攻擊魔物的傷害比照反擊處理
+# (使用者決定,2026-12-06);effect_ja 也套用到日文文字檔(build_card_texts.build_ja)
 HOUSE_RULE_FIELDS: dict[str, dict] = {
     "MJ-007": {"ad": "A"},
+    "S-181": {"effect_ja": "魔力勝負の勝敗にかかわらず、相手の2ダメージ以上の攻撃を無効にする。【カウンター】そうしたなら、相手が攻撃に使った魔物にダメージをあたえる。"},
 }
 
 EFFECT_ICON_MAP = {"バトル": "battle", "非バトル": "nonbattle", "ジャマー": "jammer"}

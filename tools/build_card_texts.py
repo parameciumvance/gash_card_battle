@@ -20,6 +20,11 @@ from pathlib import Path
 
 import openpyxl
 
+try:
+    from tools.build_cards_json import HOUSE_RULE_FIELDS
+except ModuleNotFoundError:          # 以 python tools/build_card_texts.py 執行時
+    from build_cards_json import HOUSE_RULE_FIELDS
+
 ROOT = Path(__file__).resolve().parent.parent
 CSV_PATH = ROOT / "data/cards_ja.csv"
 XLSX = ROOT / "openspec/specs/card-data/Zatch Bell CCG List for TTS.xlsx"
@@ -71,7 +76,7 @@ def build_ja(rows: list[dict]) -> dict[str, dict]:
             "name": row["name_ja"],
             "name_ja": row["name_ja"],
             "attr": ja_attr(row),
-            "effect": row["effect_ja"],
+            "effect": HOUSE_RULE_FIELDS.get(row["number"], {}).get("effect_ja", row["effect_ja"]),   # 自家規則的覆寫
             "flavor": parse_flavor(row),
         }
         for row in sorted(rows, key=lambda r: r["number"])
