@@ -11,7 +11,7 @@ from gash.engine.deck import load_deck
 
 RANGES = {"M": (108, 131), "S": (180, 221), "P": (57, 70), "E": (61, 70), "PR": (19, 27)}
 NEW = [f"{p}-{i:03d}" for p, (lo, hi) in RANGES.items() for i in range(lo, hi + 1)]
-IMPLEMENTED: set[str] = set()
+IMPLEMENTED = {"M-131", "PR-026", "PR-027"}   # 實作完成的 change 移出尚未開放清單(金手指可試用)
 
 
 def _raw():
@@ -32,12 +32,21 @@ def test_new_cards_pending():
     assert not IMPLEMENTED & pending_cards()
 
 
-@pytest.mark.parametrize("number", ["M-108", "M-126", "M-125", "PR-026"])
+@pytest.mark.parametrize("number", ["M-108", "M-126", "M-125", "PR-025"])
 def test_room_with_new_card_rejected(number):
     pages = list(load_deck(DATA_DIR / "decks/level1.json", card_db()).pages)
     pages[20] = number
     res = TestClient(app).post("/api/rooms", json={"mode": "online", "deck": {"pages": pages}})
     assert res.status_code == 422 and res.json()["detail"]["code"] == "deck.card_pending"
+
+
+@pytest.mark.parametrize("number", sorted(IMPLEMENTED))
+def test_implemented_card_still_needs_open_season(number):
+    # 移出尚未開放清單後,第 6 賽季尚未開放:對局構築仍以賽季拒絕(只能用金手指試用)
+    pages = list(load_deck(DATA_DIR / "decks/level1.json", card_db()).pages)
+    pages[20] = number
+    res = TestClient(app).post("/api/rooms", json={"mode": "online", "deck": {"pages": pages}})
+    assert res.status_code == 422 and res.json()["detail"]["code"] == "deck.season"
 
 
 def test_products():

@@ -564,6 +564,7 @@ POWER_UP_MODIFIERS = {
 POWER_UP_STANDBYS = {
     "spell_bonus": lambda sb: sb.data.get("power_delta", 0) > 0,           # P-007 / P-023(M-008 為減)
     "attack_spell_boost": lambda sb: sb.data.get("power", 0) > 0,          # PR-006
+    "spell_page_boost": lambda sb: sb.data.get("power", 0) > 0,            # PR-026 / PR-027
     "attack_power_from_mamodo": lambda sb: True,                           # S-089
     "after_battle": lambda sb: sb.data.get("action") == "attr_power",      # S-062(戰鬥結束時才開始)
 }
@@ -1744,8 +1745,9 @@ def _use_book_card(game: Game, batch: list[dict], player: int, command: dict) ->
         _queue_action_jammer(game, batch, player, number, snapshot, ("event",), start, page=page,
                              usage=usage_record(number, "event", cost, {"events": 1}))
     elif card.type == SPELL:
-        if card.effect_icon != "nonbattle":
+        if not nonbattle_usable(card):
             raise IllegalCommand("spell.not_nonbattle", "此戰術卡沒有非戰鬥圖示")
+        dual = card.number in reg.SPELL_DUAL_MODE
         if views_opponent_book(card) and book_hidden(game, 1 - player):
             raise IllegalCommand("spell.book_hidden", "對手的魔書不能被看(M-079)")
         if other_pages_blocked(game, player, number):
@@ -1757,7 +1759,8 @@ def _use_book_card(game: Game, batch: list[dict], player: int, command: dict) ->
         user = _nonbattle_spell_user(game, player, page, card, command.get("slot_uid"))
         if any_page and _spell_any_page_standby(game, player, page, user, "nonbattle") is None:
             raise IllegalCommand("page.not_open", "該頁未翻開或卡片已不在魔書中")
-        reuse = page in st.players[player].used_nonbattle_pages
+        reuse = (st.players[player].spell_page_uses.get(page, 0) >= spell_use_limit(game, player, card) if dual
+                 else page in st.players[player].used_nonbattle_pages)   # 兩用戰術:與攻擊共用該頁的次數
         if reuse and _reuse_standby(game, player, page) is None:
             raise IllegalCommand("spell.used", "此非戰鬥戰術本回合已使用過")
         handler = reg.SPELL_NONBATTLE.get(number)
@@ -1783,6 +1786,8 @@ def _use_book_card(game: Game, batch: list[dict], player: int, command: dict) ->
         if any_page:
             _consume_any_page(game, batch, player, page, user, "nonbattle")   # P-025:從任意頁使用
         st.players[player].used_nonbattle_pages.add(page)
+        if dual:
+            st.players[player].spell_page_uses[page] = st.players[player].spell_page_uses.get(page, 0) + 1
         _record_spell_attr(game, player, card)
         _lock_after_own_spell(game, batch, player, user)   # M-075
         _consume_spell_cost_up(game, batch, player)        # P-056
@@ -1796,7 +1801,8 @@ def _use_book_card(game: Game, batch: list[dict], player: int, command: dict) ->
         _queue_action_jammer(game, batch, player, number, snapshot, (), start,
                              usage=usage_record(number, "nonbattle_spell", cost,
                                                 {"nonbattle_page": page, "spell_name": card.name_ja,
-                                                 "spell_attr": card.attr_name}))
+                                                 "spell_attr": card.attr_name,
+                                                 **({"spell_page": page} if dual else {})}))
     else:
         raise IllegalCommand("book.not_usable", "此卡不能留在魔書中使用")
 
@@ -1848,7 +1854,7 @@ def _any_page_allows(game: Game, player: int, d: dict, card: CardDef, page: int,
     if not name:
         return False
     if not d.get("by_name"):
-        return card.related_mamodo == name and page in d.get("pages", ())
+        return name in spell_names(game, card, slot) and page in d.get("pages", ())
     # 「X の術」只看所屬(card-effects「『〇〇の術』的判定」):不論使用的魔物是否已定,都依戰術卡的對應魔物
     return name in spell_names(game, card, slot)
 
@@ -1879,8 +1885,10 @@ def _consume_reuse(game: Game, batch: list[dict], player: int, page: int) -> boo
 
 
 def spell_use_limit(game: Game, player: int, card: CardDef) -> int:
-    """戰術卡每張每回合可用次數:預設 1;場上有登記 SPELL_USE_LIMIT 的卡時取其最大值(M-024 二身一体)。"""
-    limit = 1
+    """戰術卡每張每回合可用次數:預設 1;場上有登記 SPELL_USE_LIMIT 的卡時取其最大值(M-024 二身一体);
+    卡片自身的上限(SPELL_SELF_USE_LIMIT,PR-026「1ターンに2回まで」)也取大者(game-engine「戰術卡自身的每回合次數」)。"""
+    self_limit = reg.SPELL_SELF_USE_LIMIT.get(card.number)
+    limit = max(1, self_limit(game, player)) if self_limit else 1
     for number, fn in reg.SPELL_USE_LIMIT.items():
         if any(s.top == number and not card_effect_blocked(game, player, s, number)
                for s in game.state.players[player].slots):
@@ -1888,6 +1896,16 @@ def spell_use_limit(game: Game, player: int, card: CardDef) -> int:
             if value is not None:
                 limit = max(limit, value)
     return limit
+
+
+def nonbattle_usable(card: CardDef) -> bool:
+    """可以當作非戰鬥戰術使用:非戰鬥圖示,或兩用戰術(game-engine「兩用戰術」)。"""
+    return card.type == SPELL and (card.effect_icon == "nonbattle" or card.number in reg.SPELL_DUAL_MODE)
+
+
+def attack_used_this_turn(game: Game, player: int, page: int, card: CardDef) -> bool:
+    """攻擊每回合 1 次的戰術(PR-026)本回合已以這一頁攻擊過。"""
+    return card.number in reg.ATTACK_ONCE_PER_TURN and page in game.state.players[player].attacked_spell_pages
 
 
 def exhausted_spell_pages(game: Game, player: int) -> set[int]:
@@ -2042,7 +2060,7 @@ def _spell_usable_by(game: Game, player: int, slot: MamodoSlot, card: CardDef) -
     """此戰術卡是否可由場上這隻魔物使用(家族相符或戰術相容性擴充,如 M-023/M-029)。石版状態的魔物不能使用戰術。"""
     if slot.petrified:
         return False
-    if card.related_mamodo in families(game, slot):   # W 魔物:兩方的戰術都能用
+    if spell_names(game, card, slot) & families(game, slot):   # W 魔物:兩方的戰術都能用;多魔物戰術:列出的任一隻
         return True
     rule = reg.RULE_SPELL_COMPAT.get(slot.top)   # 專用規則(M-029)
     if rule and rule(game, player, slot, card):
@@ -2112,6 +2130,8 @@ def _validate_spell_declaration(game: Game, player: int, page, slot_uid, *, atta
     if (st.players[player].spell_page_uses.get(page, 0) >= spell_use_limit(game, player, card)
             and _reuse_standby(game, player, page) is None):
         raise IllegalCommand("spell.used", "此戰術卡本回合已使用過")
+    if attack and attack_used_this_turn(game, player, page, card):
+        raise IllegalCommand("spell.attack_used", "這一頁的攻擊本回合已使用過(1ターンに1回)")
     if card.is_command_spell:
         slot = st.slot_by_uid(player, slot_uid if slot_uid is not None else -1)
         if slot is None:
@@ -2600,6 +2620,7 @@ def _prepare_spell_attack(game: Game, batch: list[dict], bi: dict) -> AttackStar
         cost = 0                                         # PR-001:費用 0(追加費用照付)
     extra = _affordable_extra(game, attacker, cost, bi.get("extra", 0), card)
     _record_spell_use(game, attacker, page)
+    st.players[attacker].attacked_spell_pages.add(page)
     _lock_after_own_spell(game, batch, attacker, using_slot)   # M-075
     _consume_spell_cost_up(game, batch, attacker)              # P-056
     pay_mp(game, batch, attacker, cost + extra, f"spell:{number}")
@@ -2681,6 +2702,9 @@ BATTLE_START_STANDBYS = (
     ("battle_lock", lambda sb, a: a.by(sb.data.get("mamodo")), _apply_battle_lock),
     # PR-006:下一場戰鬥的攻擊戰術(不論來自哪一頁)魔力與傷害加成;魔物效果攻擊不適用
     ("attack_spell_boost", lambda sb, a: a.is_spell, _apply_attack_spell_boost),
+    # PR-026 / PR-027:以選定的那一頁攻擊時魔力與傷害加成
+    ("spell_page_boost", lambda sb, a: a.is_spell and a.battle.get("attack_page") == sb.data.get("spell_page"),
+     _apply_attack_spell_boost),
     # E-013:本場戰鬥中,使用者的對手不能保護(魔書與魔物的傷害)
     ("no_protect", lambda sb, a: True, _apply_no_protect),
     # M-091:以「この魔物の術」(使用時的名稱)攻擊時,對手不能保護攻擊的傷害(同 S-060 的做法)
@@ -3181,7 +3205,8 @@ def _spell_named_modifiers(game: Game, player: int, card: CardDef) -> list[Modif
     st = game.state
     return [m for m in st.modifiers
             if m.kind == "spell_named" and m.active(st.turn_no) and m.target_player == player
-            and shares_name(card.related_mamodo, m.data.get("mamodo")) and card.name_ja == m.data.get("name")]
+            and any(shares_name(n, m.data.get("mamodo")) for n in spell_names(game, card, None))
+            and card.name_ja == m.data.get("name")]
 
 
 def _attack_power_from(game: Game, battle: BattleState, total: int, items: list[dict]) -> tuple[int, list[dict]]:
@@ -4796,6 +4821,7 @@ def _continue_end_phase(game: Game, batch: list[dict], stage: int) -> None:
         p.spell_page_uses.clear()
         p.used_abilities.clear()
         p.used_nonbattle_pages.clear()
+        p.attacked_spell_pages.clear()
         p.events_used_this_turn = 0
         p.negated_this_turn.clear()
         p.dealt_damage_this_turn = False

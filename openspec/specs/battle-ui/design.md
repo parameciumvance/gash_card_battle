@@ -542,3 +542,7 @@ Anim.apply(events, prevState, renderFn, actor)   每批事件排隊,前一批播
 - 2 張時搭檔欄加 `two-partners`:欄位尺寸不變,兩張縮為 0.8 倍沿對角線錯開(先裝的在左上、後裝的在右下且在上層),卡名移到卡圖上方,兩張的卡名都不被蓋住。桌面與手機都以截圖確認。
 - 決策選項:`zone: "slot"` 且卡號是那隻魔物的搭檔,或 `zone: "partner"` 帶 `slot` 時,對應到 `玩家:uid:partner:卡號`,在原位置發光。
 - 動畫以 `data-card` 區分同一欄的兩張(`slotZoneSelector`)。
+
+## 兩用戰術的按鈕(season6-joint-spells)
+
+- `pageButtons`:翻開頁 `dual_mode` 時同時出「非戰鬥使用」(`ui.use_nonbattle`,`nonbattleSpellUsable`)與「攻擊」(`spellUsable`);攻擊也是使用,所以不用一般戰術的「使用」標籤(使用者回饋 2026-12-06)。兩用戰術的非戰鬥使用以 `used_spell_pages` 判斷次數;攻擊另看 `used_attack_pages`,停用原因沿用錯誤碼文字 `error.spell.attack_used`。

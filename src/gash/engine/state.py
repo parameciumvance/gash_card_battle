@@ -203,6 +203,7 @@ class PlayerState:
     events_used_this_turn: int = 0             # 本回合已使用的事件卡張數(上限見 engine.event_limit)
     used_abilities: set[str] = field(default_factory=set)   # 本回合已用啟動效果 key
     used_nonbattle_pages: set[int] = field(default_factory=set)  # 本回合已用的非戰鬥戰術所在頁(以頁計,同名的另一頁仍可用)
+    attacked_spell_pages: set[int] = field(default_factory=set)  # 本回合以攻擊宣告過的戰術頁(攻擊每回合 1 次,PR-026)
     used_per_game: set[str] = field(default_factory=set)    # 一場遊戲限一次
     discarded_this_turn: list[str] = field(default_factory=list)  # 本回合入墓的卡(E-022)
     page_effect_used: bool = False        # 本回合已用「翻自己魔書」的效果(P-010 / E-005)

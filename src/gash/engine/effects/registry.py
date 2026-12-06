@@ -456,6 +456,31 @@ def has_passive(number: str | None) -> bool:
 
 # ---------------------------------------------------------------- 純資料登記(不是效果)
 
+# 戰術卡自身的每回合次數(「この術を1ターンに2回まで使える」;PR-026 / PR-027,S-210 / S-216 共用):卡號 -> fn(game, player) -> int。
+# 卡片的規則文字,不受「使えない」影響;與場上卡給的上限(SPELL_USE_LIMIT,M-024)取大者
+SPELL_SELF_USE_LIMIT: dict[str, Callable] = {}
+# 兩用戰術(game-engine「兩用戰術」):攻擊戰術另可當作自己回合的非戰鬥戰術使用(PR-026 / PR-027)
+SPELL_DUAL_MODE: set[str] = set()
+# 攻擊「この効果は1ターンに1回しか使えない」的戰術(以頁計;PR-026 / PR-027)
+ATTACK_ONCE_PER_TURN: set[str] = set()
+
+
+def spell_self_use_limit(number: str, *, value):
+    """戰術卡自身的每回合次數 fn(game, player) -> int。"""
+    return _value_hook(SPELL_SELF_USE_LIMIT, number, "spell_self_use_limit", value)
+
+
+def spell_dual_mode(number: str, *, effect, when: Callable | None = None):
+    """兩用戰術:攻擊照常宣告,非戰鬥使用時執行 effect(登記為非戰鬥戰術)。"""
+    SPELL_DUAL_MODE.add(number)
+    spell_nonbattle(number, effect=effect, when=when)
+
+
+def attack_once_per_turn(number: str):
+    """以攻擊使用每頁每回合 1 次。"""
+    ATTACK_ONCE_PER_TURN.add(number)
+
+
 def rule_on_play(number: str, *, effect):
     """放出時執行的專用規則(效果樹);與 on_play 不同,不受「使えない」影響。"""
     _slot_hook(RULE_ON_PLAY, number, "rule_on_play", effect)

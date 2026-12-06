@@ -1674,7 +1674,9 @@ function nonbattleSpellUsable(p, entry) {
   if ((def.ad === "A" && p !== S.turn_player) || (def.ad === "D" && p === S.turn_player)) {
     return { ok: false, reason: t(def.ad === "A" ? "ui.spell.own_turn" : "ui.spell.other_turn") };
   }
-  if ((ps.used_nonbattle_pages || []).includes(entry.page)) return { ok: false, reason: t("ui.used") };   // 以頁計,同名的另一頁仍可用
+  // 以頁計,同名的另一頁仍可用;兩用戰術(PR-026)與攻擊共用次數,看已達次數的頁
+  const used = entry.dual_mode ? ps.used_spell_pages : ps.used_nonbattle_pages;
+  if ((used || []).includes(entry.page)) return { ok: false, reason: t("ui.used") };
   if (entry.condition_ok === false) return { ok: false, reason: t("ui.condition") };   // 例如選不到對象
   return spellUsersCheck(p, entry);
 }
@@ -1686,6 +1688,9 @@ function spellUsable(p, entry, forAttack) {
   const icon = forAttack ? ["A", "AD"] : ["D", "AD"];
   if (!icon.includes(def.ad)) return { ok: false };
   if ((ps.used_spell_pages || []).includes(entry.page)) return { ok: false, reason: t("ui.used") };
+  if (forAttack && (ps.used_attack_pages || []).includes(entry.page)) {   // 攻擊每回合 1 次(PR-026)
+    return { ok: false, reason: t("error.spell.attack_used") };
+  }
   // 攻擊時要選對手魔物的戰術(S-058 等)選不到對象:不能宣告
   if (forAttack && entry.condition_ok === false) return { ok: false, reason: t("ui.condition") };
   return { ...spellUsersCheck(p, entry), isCommand: isCommandSpell(def) };
@@ -2700,11 +2705,12 @@ function pageButtons(p, entry) {
       buttons.push(eventButton(p, entry, def, def.effect_icon === "battle" ? t("ui.why.battle_only")
         : def.effect_icon === "jammer" ? t("ui.why.jammer_only") : null));
     }
-    // 非戰鬥戰術:非戰鬥中輪到自己,或確認進入戰鬥時非回合玩家插入的 1 個行動(由 canActNow 判斷)
-    if (def.type === "spell" && def.effect_icon === "nonbattle") {
+    // 非戰鬥戰術:非戰鬥中輪到自己,或確認進入戰鬥時非回合玩家插入的 1 個行動(由 canActNow 判斷);
+    // 兩用戰術(快照 dual_mode,PR-026)另有攻擊按鈕(battle-ui「兩用戰術的按鈕」)
+    if (def.type === "spell" && (def.effect_icon === "nonbattle" || entry.dual_mode)) {
       const u = nonbattleSpellUsable(p, entry);
-      buttons.push({
-        label: t("ui.use_event"), primary: true, disabled: !u.ok, reason: u.reason,
+      buttons.push({   // 兩用戰術:攻擊也是「使用」,另一種用法標明非戰鬥
+        label: t(entry.dual_mode ? "ui.use_nonbattle" : "ui.use_event"), primary: true, disabled: !u.ok, reason: u.reason,
         onclick: () => pickSpellUser(p, entry,
           (uid) => send({ type: "use_book_card", player: p, page: entry.page, slot_uid: uid })),
       });

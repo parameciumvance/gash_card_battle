@@ -41,6 +41,7 @@ class CardDef:
     damage_variable: bool = False   # 卡面「ダメージ?」:傷害依效果決定
     stone_tablet: bool = False      # 石版魔物(game-engine「石版魔物」)
     w_names: tuple = ()             # W 魔物名稱中的兩隻魔物(game-engine「W魔物的放出」);其他卡為空
+    joint_mamodo: tuple = ()        # 多魔物戰術的對應魔物(game-engine「多魔物戰術的使用者與所屬」);其他卡為空
 
     @property
     def is_command_spell(self) -> bool:
@@ -75,6 +76,7 @@ def _to_def(raw: dict) -> CardDef:
         damage_variable=bool(raw.get("damage_variable")),
         stone_tablet=bool(raw.get("stone_tablet")),
         w_names=tuple(raw.get("w_names") or ()),
+        joint_mamodo=tuple(raw.get("joint_mamodo") or ()),
     )
 
 
