@@ -504,12 +504,25 @@ body:lang(ja), [lang="ja"] { font-family: "Noto Sans JP", "Hiragino Sans", "Yu G
 .stage-side .side-total { font-size: 20px; font-weight: bold; color: var(--glow); }
 .stage-side.defense .side-total { color: var(--accent-blue); }
 .stage-hint { font-size: 12px; color: var(--ink-dim); flex-basis: 100%; text-align: center; }
+/* 文字旁的來源卡小圖示(賦予的魔物效果攻擊) */
+.source-icon { display: inline-block; width: 22px; height: 22px; margin-left: 4px; vertical-align: middle;
+  border-radius: 4px; overflow: hidden; cursor: pointer; border: 1px solid #6a3fa0; background: #f5efdc; }
+.source-icon img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; display: block;
+  transform: scale(1.45); transform-origin: 50% 12%; pointer-events: none; }
 /* 舞台的攻防卡面:盤面卡的縮小版(沿用 #board .card 的固定尺寸規則,只換尺寸變數);攻方卡在左、防方卡在右 */
 .stage-cards { display: flex; gap: 4px; align-items: center; position: relative;
   --card-w: 64px; --card-h: 86px; --art-h: 48px; }
 .stage-side.attack .stage-cards { order: -1; }
 .stage-card { cursor: pointer; }
 .stage-card .card .cname { font-size: 9px; }
+/* 戰術格的賦予魔物效果攻擊:與縮小卡同尺寸的文字格,附來源卡小圖示 */
+.stage-granted { width: var(--card-w); height: var(--card-h); box-sizing: border-box; padding: 4px 2px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  border: 1px dashed #6a3fa0; border-radius: 6px; background: rgba(106,63,160,.15);
+  text-align: center; font-size: 9px; line-height: 1.2; color: var(--ink); }
+.stage-granted .granted-title { white-space: nowrap; }
+.stage-granted .granted-name { font-size: 9px; color: var(--ink-dim); }
+.stage-granted .source-icon { margin-left: 0; }
 .stage-negated { position: absolute; inset: auto 0 40% 0; text-align: center; font-weight: bold; color: #fff;
   background: rgba(176, 40, 40, .85); border-radius: 4px; padding: 1px 0; transform: rotate(-8deg); }
 

@@ -11,7 +11,7 @@ from __future__ import annotations
 from ..engine.engine import (
     _spell_any_page_standby, _spell_usable_by, ability_block, attack_target_condition_ok, field_attack_block, field_attack_spec, attack_undefendable, effect_block_sources, end_flip_loses, start_flip_end_loses,
     display_attack, event_cost_breakdown,
-    attack_used_this_turn, event_limit, exhausted_spell_pages, mamodo_attack_spec, mamodo_defense_spec, partner_targets, play_block,
+    attack_used_this_turn, event_limit, exhausted_spell_pages, mamodo_attack_specs, mamodo_defense_spec, partner_targets, play_block,
     power_breakdown, restriction_live,
     reveals_open_pages,
     side_breakdown, spell_block, spell_cost, spell_power_preview, spell_cost_breakdown, uses_this_turn,
@@ -70,13 +70,14 @@ def _slot_view(game: Game, player: int, slot, viewer=None) -> dict:
             {"card": n, "by": by} for n in (slot.top, *slot.partner_cards)
             if reg.has_passive(n) and (by := effect_block_sources(game, player, slot, n))],
         "ability": _ability_view(slot.top),
-        "mamodo_attack": _public_spec(mamodo_attack_spec(game, player, slot)),   # 魔物效果攻擊規格(M-027 / S-113)
+        # 魔物效果攻擊(M-027 / S-113 / 賦予的):每個效果一項,used 為不能用的原因(battle-api「魔物效果攻擊清單」)
+        "mamodo_attacks": [{**_public_spec(spec), "used": _attack_used(game, player, ps, slot, spec)}
+                           for spec in mamodo_attack_specs(game, player, slot)],
         "mamodo_defense": _public_spec(mamodo_defense_spec(game, player, slot)),  # 魔物效果防禦規格(M-039 / S-113)
         # 「1アクションを使って…捨て札にできる」:疊放的上層(M-046)/ 搭檔(P-020)
         "action_discard": len(slot.stack) > 1 and reg.ACTION_DISCARD.get(slot.top) == "top",
         # 效果已使用(每回合 1 次 / 一場限 1 次):前端據此停用按鈕
         "ability_used": _used(ps, "mamodo", slot.top, bool(top_spec and top_spec.per_game)),
-        "mamodo_attack_used": _attack_used(game, player, ps, slot),
         "mamodo_defense_used": _used(ps, "mamodo_defense", slot.top),
     }
     if can_see_player(viewer, player):   # 效果的使用可否(使用條件可能看非公開資訊,只給持有者)
@@ -125,10 +126,9 @@ def _borrowed_block(game: Game, p: int):
     return ability_block(game, p, "borrowed", None, borrow.data["card"]) if borrow else None
 
 
-def _attack_used(game, player, ps, slot):
-    """魔物效果攻擊本回合已用滿次數(M-068 每回合 2 次)時為 "turn"。"""
+def _attack_used(game, player, ps, slot, spec):
+    """這個魔物效果攻擊不能用的原因:本回合已用滿次數(M-068 每回合 2 次)時為 "turn"。"""
     from ..engine.engine import _ability_reuse_standby, book_damage_effects_blocked, mamodo_attack_condition_ok
-    spec = mamodo_attack_spec(game, player, slot)
     if spec and not mamodo_attack_condition_ok(game, player, slot, spec):
         return "condition"                                                  # Ex-052 / Ex-055
     if spec and book_damage_effects_blocked(game, player):
@@ -305,6 +305,7 @@ def snapshot(game: Game, viewer) -> dict:
             "attack_spell": b.attack_spell,
             "attack_slot": b.attack_slot,
             "attack_card": b.data.get("attack_field_card"),   # 場上卡的攻擊(MJ-007):沒有攻擊的魔物
+            "attack_granted_by": b.data.get("attack_granted_by"),   # 效果賦予的魔物效果攻擊的來源卡(S-207 等)
             "attack_negated": b.attack_negated,
             "attack_undefendable": attack_undefendable(game, b),
             "defense_spell": b.defense_spell,

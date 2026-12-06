@@ -585,7 +585,7 @@ def test_m068_snapshot_used_only_after_second_attack():
     danny = st.players[0].slots[0]
 
     def used():
-        return snapshot(g, None)["players"][0]["slots"][0]["mamodo_attack_used"]
+        return snapshot(g, None)["players"][0]["slots"][0]["mamodo_attacks"][0]["used"]
 
     for expected in (False, "turn"):
         mamodo_attack(g, danny)

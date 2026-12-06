@@ -225,9 +225,9 @@ def test_snapshot_marks_used_effects():
 def test_snapshot_marks_mamodo_attack_used():
     g, armor = _armor()
     view = lambda: next(s for s in snapshot(g, 0)["players"][0]["slots"] if s["uid"] == armor.uid)
-    assert view()["mamodo_attack_used"] is False
+    assert view()["mamodo_attacks"][0]["used"] is False
     mamodo_attack(g, armor)
-    assert view()["mamodo_attack_used"] == "turn"
+    assert view()["mamodo_attacks"][0]["used"] == "turn"
 
 
 def test_snapshot_marks_per_game_used():

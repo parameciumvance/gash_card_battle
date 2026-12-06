@@ -51,7 +51,7 @@
 - **防禦戰術的效果於「効果の使用」的最後解決**(規則頁「バトル」②防御「防御の効果はここではまだ解決しません」、「攻撃や防御の無効化」「攻撃や防御のタイミングで使われた効果は無効になります」):戰術掛鉤 `on_effects_end`(與 `on_win`、`on_counter` 同類)。防禦的 `on_declare` 在宣告時擲幣 / 選對象,結果以 `RememberInBattle` 記在 `battle.data`(擲幣正面用 `defense_coin_heads`,與攻擊方的 `coin_heads` 分開,S-069 可能雙方同時使用);`_resolve_showdown` 開頭(雙方 pass 之後、魔力勝負計算前)在防禦戰術沒被無效時執行它的 `on_effects_end`。這些效果不是【スタンバイ】:不放進 `state.standby`,所以不會成為「待命中的效果」(P-034 / E-036 等)的對象,也不出現在作用中效果列表。S-021、S-025、S-027、S-069(防禦)、S-079、S-095、S-106 都用這個寫法;新的防禦戰術比照。
 - **「このバトル中…使えない」從宣告時生效**(S-117 / S-131):`RestrictInBattle` 加上 `DUR_BATTLE` 的限制,`data["lift_side"]` 記下來源戰術是攻擊或防禦。`engine.restriction_live` 在那一方已被無效時視為不生效,`restricted`、`slot_restricted`、`_restrictions` 與快照的作用中效果列表都經過它;不在各個「使無效」的地方移除,避免遺漏。
 - **戰鬥戰術的使用條件**(S-146):`SpellRider.declare_condition`(條件規格,ctx 含 `slot`、`side`)與 `once_per_turn`(依 `PlayerState.spell_names_by_turn` 的同名戰術)在 `_validate_spell_declaration` 檢查,宣告與進入戰鬥確認時都會走到;錯誤碼 `spell.condition` / `spell.used`。`spell_names_by_turn` 與 Ex-043 的屬性記錄同時寫入,只保留本回合與前一回合。
-- **魔物效果攻防規格的查詢**:一律經 `engine.mamodo_attack_spec` / `mamodo_defense_spec`(引擎、快照、NPC 都用),回傳的規格含使用次數的鍵 `key`。卡號登記的(M-027 等)優先;沒有時看效果賦予的(S-113 的 `granted_fighting` modifier,依當下的家族,`key` 為 `fighting:<來源>:<slot>`,攻防共用)。
+- **魔物效果攻防規格的查詢**:攻擊經 `engine.mamodo_attack_specs`(一隻魔物的全部魔物效果攻擊,依序為卡號登記的、S-113 的 `granted_fighting`、各張卡賦予的 `granted_attack`),`mamodo_attack_spec(ability=)` 取指定的或第一個;防禦經 `mamodo_defense_spec`(卡號登記的優先,否則 S-113)。規格含使用次數的鍵 `key`(攻擊的 `ability` 同值,也是指令指定用的識別)與來源 `source`;賦予的 `key` 為 `fighting:<來源>:<slot>` / `granted_attack:<來源>:<slot>`(攻防共用前者)。詳見「一隻魔物的多個魔物效果攻擊」。
 - **不能被對手選擇**(S-121):`primitives.selectable_opponent_slots(game, chooser)` 排除受 `unselectable` modifier(`data["mamodo"]` 為家族)保護的魔物。新的「由效果選對手魔物」的規格或節點都要用它,不要直接讀對手的 `slots`。依家族的不受傷害是 `no_damage` modifier 的 `target_slot` 為 None、`data["mamodo"]` 為家族。
 - **非戰鬥戰術的使用魔物**:handler 收 `user_slot`(效果 ctx 的 `user_slot`,S-136);`reg.spell_no_user` 的戰術在沒有可用的對應魔物時 `user` 為 None(S-140),仍檢查整個玩家的「術を使えない」。
 - **搭檔效果的「使えない」**:一律經 `engine.partner_effect_block_sources(game, player, slot)` / `partner_effects_blocked`:整個玩家的 `NO_PARTNER_EFFECTS`,加上綁在魔物上的 `EFFECTS_LOCKED`(Ex-071,同時擋這隻魔物的魔物效果、不擋戰術)。常駐效果、啟動效果、干擾、擲幣改正面、P-020 的 MP 鎖、P-031 的家族禁止都經過它;新的搭檔效果判斷不要直接讀 `NO_PARTNER_EFFECTS`。
@@ -448,3 +448,9 @@ Python 的呼叫堆疊不能存進 state,所以誘發效果要決策時,不在�
 - **兩用戰術**:`reg.spell_dual_mode` 把非戰鬥用法登記進 `SPELL_NONBATTLE` 並加入 `SPELL_DUAL_MODE`;`engine.nonbattle_usable(card)` 取代 `effect_icon == "nonbattle"` 的判斷(非戰鬥使用、NPC 候選)。非戰鬥使用時記在 `spell_page_uses`(與攻擊共用次數,jammer 還原以 `spell_page` 減回),也照樣加進 `used_nonbattle_pages`(只作紀錄,兩用戰術的可否不看它)。時機沿用 A 的非戰鬥戰術只能在自己回合的檢查。
 - **攻擊每回合 1 次**:`reg.attack_once_per_turn` / `ATTACK_ONCE_PER_TURN`;`PlayerState.attacked_spell_pages` 在攻擊準備(`_prepare_spell_attack`)時記錄、回合結束清空,宣告時 `attack_used_this_turn` 檢查(`spell.attack_used`)。
 - **限頁的下一場戰鬥加成**:待命 `spell_page_boost`(`data.spell_page`、`power`、`damage`、`name`),`BATTLE_START_STANDBYS` 中只在戰術攻擊且 `attack_page` 相同時套用(與 PR-006 共用 `_apply_attack_spell_boost`)。頁碼不用 `page` 鍵,因為 `page` 在快照的公開欄位白名單中,選的頁可能尚未翻開。
+
+## 一隻魔物的多個魔物效果攻擊(season6-granted-abilities)
+
+- **清單**:`mamodo_attack_specs` 回傳全部;賦予的 `granted_attack` 依來源卡號各取第一筆(同一張卡是同一效果、不疊加,不同卡的是不同效果,M-114 FAQ Q2 / Q3)。對象以 `data["mamodo"]`(家族)或 `data["stone_tablet"]`(石版魔物,`is_stone_tablet` 以最上層的卡判斷)比對,都以當下的場面判斷;費用 `data["mp_cost"]`(預設 0)。
+- **指令**:`declare_attack` 的選填 `ability`;省略且有兩個以上時 `attack.ability_required`,不在清單中時 `attack.no_mamodo_attack`。`battle_in`、`interrupted_attack` 記下 `ability`,戰鬥準備再驗證同一個;NPC 的重新宣告帶回它。Ex-061 的再用仍以魔物計,套用在所選的效果上。
+- **快照**:魔物槽的 `mamodo_attacks` 清單取代 `mamodo_attack` / `mamodo_attack_used`(每項的 `used` 為原本的原因代碼),不留舊欄位以免兩處不一致。

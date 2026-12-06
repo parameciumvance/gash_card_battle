@@ -11,7 +11,7 @@ from gash.engine.deck import load_deck
 
 RANGES = {"M": (108, 131), "S": (180, 221), "P": (57, 70), "E": (61, 70), "PR": (19, 27)}
 NEW = [f"{p}-{i:03d}" for p, (lo, hi) in RANGES.items() for i in range(lo, hi + 1)]
-IMPLEMENTED = {"M-131", "PR-026", "PR-027"}   # 實作完成的 change 移出尚未開放清單(金手指可試用)
+IMPLEMENTED = {"M-131", "PR-026", "PR-027", "M-114", "S-207", "S-208"}   # 實作完成的 change 移出尚未開放清單(金手指可試用)
 
 
 def _raw():

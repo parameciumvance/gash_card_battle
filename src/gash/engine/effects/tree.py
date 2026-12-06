@@ -3827,7 +3827,7 @@ class DiscardRememberedOpponentCards(Effect):
 @dataclass(frozen=True)
 class GrantFamilyAttack(Effect):
     """【ステイ】自己的 family 家族魔物擁有只能攻擊的「魔物の効果」:費用 0,以合計魔力 power 攻擊(傷害 damage),
-    每回合 1 次(S-165 / S-171;比照 S-113,期間中上場的也算,由 engine.mamodo_attack_spec 查詢)。
+    每回合 1 次(S-165 / S-171 / S-207 / S-208;比照 S-113,期間中上場的也算,由 engine.mamodo_attack_specs 查詢)。
     modifier 種類與 S-113 的《格闘》分開,使用次數與魔物本身的效果分開計算。"""
     family: str = ""
     power: int = 0
@@ -3839,6 +3839,23 @@ class GrantFamilyAttack(Effect):
         add_modifier(rt.game, rt.batch, kind="granted_attack", source=ctx["source"], owner=player,
                      duration=self.duration, target_player=player,
                      data={"mamodo": self.family, "power": self.power, "damage": self.damage})
+        return True
+
+
+@dataclass(frozen=True)
+class GrantStoneTabletsAttack(Effect):
+    """【ステイ】自己的石版魔物(含之後放出的,比照 Ex-069)擁有只能攻擊的「魔物の効果」:費用 MP mp_cost,
+    以合計魔力 power 攻擊(傷害 damage),每回合 1 次(M-114;由 engine.mamodo_attack_specs 查詢)。"""
+    power: int = 0
+    damage: int = 0
+    mp_cost: int = 0
+    duration: str = ""
+
+    def run(self, rt, ctx, path):
+        player = ctx["player"]
+        add_modifier(rt.game, rt.batch, kind="granted_attack", source=ctx["source"], owner=player,
+                     duration=self.duration, target_player=player,
+                     data={"stone_tablet": True, "power": self.power, "damage": self.damage, "mp_cost": self.mp_cost})
         return True
 
 

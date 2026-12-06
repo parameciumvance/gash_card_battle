@@ -546,3 +546,11 @@ Anim.apply(events, prevState, renderFn, actor)   每批事件排隊,前一批播
 ## 兩用戰術的按鈕(season6-joint-spells)
 
 - `pageButtons`:翻開頁 `dual_mode` 時同時出「非戰鬥使用」(`ui.use_nonbattle`,`nonbattleSpellUsable`)與「攻擊」(`spellUsable`);攻擊也是使用,所以不用一般戰術的「使用」標籤(使用者回饋 2026-12-06)。兩用戰術的非戰鬥使用以 `used_spell_pages` 判斷次數;攻擊另看 `used_attack_pages`,停用原因沿用錯誤碼文字 `error.spell.attack_used`。
+
+## 多個魔物效果攻擊的按鈕(season6-granted-abilities)
+
+- 每個 `mamodo_attacks` 項目一顆按鈕,送出帶 `ability`。魔物本身的沿用 `ui.mamodo_attack`;賦予的用 `ui.mamodo_attack_named`:效果名稱以 `abilityNameIn` 從來源卡在顯示語言的效果文取出(「●《〇〇》」,英文為「• Name:」),附來源卡名;取不到名稱時退回 `ui.mamodo_attack_from`(只有來源卡名)。
+- 名稱不另存資料:各語言的效果文本來就有,且是直譯(效果名依代理版);`test_every_granting_card_has_ability_name` 檢查所有「以下の『魔物の効果』を持つ」的卡在四種語言都取得到。
+- 使用者回饋(2026-12-06):賦予的效果有名稱,應該顯示。
+- 舞台與記錄(使用者回饋 2026-12-06:戰鬥舞台也要顯示效果名稱):引擎在 `battle_in`、`battle_in_check` / `battle_started` 事件與戰鬥資料(`attack_granted_by`)帶賦予的卡號,只在賦予的攻擊時才有(魔物本身的攻擊與既有戰鬥資料不變);固定魔力的明細來源改為賦予的卡。舞台的戰術格改放 `grantedAttackCell`:「魔物效果攻擊」(`ui.stage_granted_attack`)、效果名稱(`ui.stage_granted_name`)與來源卡小圖示(`sourceCardIcon`,卡圖上方裁切,點擊放大),與縮小卡同尺寸;有 `attack_granted_by` 時不以明細的固定魔力來源補卡面,標籤與提示維持一般的魔物效果攻擊文字。使用者回饋(2026-12-06):來源卡放進對決卡面不對、寫在標籤太長,改為戰術格放文字加小圖示。記錄附效果名稱(`log.*_mamodo_named`),名稱以 `grantedAbilityName` 取得。
+
