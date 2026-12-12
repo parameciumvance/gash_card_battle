@@ -6414,7 +6414,7 @@
   "name": "Giga La Seoshi",
   "name_ja": "ギガ・ラ・セウシル",
   "attr": null,
-  "effect": "Whether you win or lose the Power showdown, negate your opponent's attack of 2 or more damage. If you do, deal damage to the MAMODO your opponent used to attack.",
+  "effect": "Whether you win or lose the Power showdown, negate your opponent's attack of 2 or more damage. [COUNTER] If you do, deal damage to the MAMODO your opponent used to attack.",
   "flavor": [
    {
     "text": "The enemy's attack bounces back at the enemy. It disappears after a certain amount of time."

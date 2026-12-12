@@ -574,6 +574,16 @@ def test_s157_damages_attacking_mamodo_on_mamodo_effect_attack():
     assert _book_damage(g) == 0
 
 
+def test_s157_damage_to_mamodo_regardless_of_damage_amount(monkeypatch):
+    # 對魔物的傷害與傷害量無關:傷害欄合計為 0 時,仍對攻擊用的魔物造成傷害
+    from gash.engine import engine
+    monkeypatch.setattr(engine, "counter_damage_amount", lambda game, battle, amount: 0)
+    g, attacker = _s157(True)
+    finish(g)
+    assert attacker.injured
+    assert _book_damage(g) == 0
+
+
 def test_s157_no_counter_on_spell_attack():
     g, attacker = _s157(False)
     finish(g)

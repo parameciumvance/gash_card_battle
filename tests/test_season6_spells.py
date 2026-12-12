@@ -397,13 +397,18 @@ SELFPLAY_BOOKS = (
 @pytest.mark.parametrize("levels", [("normal", "normal"), ("normal", "dummy"), ("dummy", "normal")])
 @pytest.mark.parametrize("seed", [1, 2, 3])
 def test_npc_selfplay_with_batch_cards(levels, seed):
+    run_selfplay(SELFPLAY_BOOKS, levels, seed)
+
+
+def run_selfplay(selfplay_books, levels, seed):
+    """兩本 32 頁的魔書由 NPC 對戰到結束(第 2 批也用)。"""
     import random
 
     from gash import npc
     from gash.engine.awaiting import awaited_player
     from gash.engine.engine import new_game
     from gash.engine.state import GAME_OVER
-    books = [list(b) for b in SELFPLAY_BOOKS]
+    books = [list(b) for b in selfplay_books]
     assert all(len(b) == 32 for b in books)
     g = new_game(books[0], seed=seed, decks=(books[0], books[1]))
     rngs = [random.Random(f"{seed}:{p}") for p in (0, 1)]
