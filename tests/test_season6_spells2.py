@@ -541,12 +541,15 @@ def test_npc_selfplay_with_batch_cards(levels, seed):
 
 @pytest.mark.parametrize("first", ["lose", "counter"])
 def test_on_lose_without_exit_still_finishes_battle(monkeypatch, first):
-    # 保險:on_lose 的效果沒有開始傷害、也沒有走到出口時,由引擎接著處理(反擊照常、戰鬥結束)
+    # 效果樹沒有開始傷害就完成時,由完成回呼接著勝負後的處理(反擊照常、戰鬥結束;effect-tree「效果樹的完成回呼」)
     import dataclasses
 
     from gash.engine.effects import registry as reg
-    monkeypatch.setitem(reg.SPELL_RIDERS, "S-185",
-                        dataclasses.replace(reg.SPELL_RIDERS["S-185"], on_lose=lambda game, batch, player: None))
+    from gash.engine.effects import tree as T
+    monkeypatch.setattr(T, "TREE_HOOKS", set(T.TREE_HOOKS))
+    monkeypatch.setattr(T, "EFFECTS", dict(T.EFFECTS))
+    monkeypatch.setitem(reg.SPELL_RIDERS, "S-185", dataclasses.replace(
+        reg.SPELL_RIDERS["S-185"], on_lose=T.rider_hook("S-TEST-LOSE", "on_lose", T.Nothing())))
     g = _s185_vs_counter()
     choose(g, first)
     finish_damage(g)

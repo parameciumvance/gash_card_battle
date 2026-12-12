@@ -82,6 +82,7 @@ class EffectContext(TypedDict, total=False):
     w_event: dict                   # 放出 W 魔物時要發的事件附加內容(如 from_discard)
     keep_partner: Any               # 放出 W 魔物時選擇保留的搭檔(PLACE_W 的 Choose 綁定)
     shielded: int                   # NegateNextDamageThisBattle:受保護的魔物 UID
+    done: str                       # run_effect 的 done:效果樹完成時要呼叫的回呼(reg.CHOICE_RESOLVERS 的鍵名)
 
 
 EFFECTS: dict[str, "Effect"] = {}
@@ -98,6 +99,8 @@ class Run:
     game: Any
     batch: list
     effect_id: str
+    # 根節點已完成時放入完成時的 ctx(_ascend 越過根節點;run_effect / resume 結束後依此呼叫 done)
+    completed: list = field(default_factory=list)
 
     def cont(self, ctx: EffectContext, path: tuple, floor: int = 0) -> dict:
         return {"effect_id": self.effect_id, "path": list(path), "ctx": dict(ctx), "floor": floor}
@@ -147,6 +150,13 @@ class Effect:
 class Nothing(Effect):
     def run(self, rt, ctx, path):
         return True
+
+
+@dataclass(frozen=True)
+class BattleExit(Effect):
+    """戰鬥出口節點(effect-tree「戰鬥出口節點」):開始戰鬥傷害,把勝負後這一步的完成交給傷害流程。
+    開始傷害時回傳 False(效果樹不再續行、不算完成,done 不觸發);沒有對象或不造成傷害時回傳 True
+    (效果樹照常完成,由 done 推進勝負後的處理)。只能用在 BATTLE_EXIT_HOOKS,而且後面不能再有節點(validate_tree)。"""
 
 
 @dataclass(frozen=True)
@@ -2111,10 +2121,10 @@ class GainMpPerDamage(Effect):
 
 
 @dataclass(frozen=True)
-class DamageOpponentBookAndAllMamodo(Effect):
+class DamageOpponentBookAndAllMamodo(BattleExit):
     """獲勝時接管傷害流程:對防方魔書造成本戰術傷害,並對其場上每隻魔物各造成 1 點傷害(S-036)。
 
-    須搭配 SpellRider 的 on_win_owns_damage=True,引擎才不會再走預設的魔書傷害。
+    on_win 含這個節點時,引擎不再走預設的魔書傷害。
     傷害流程可能進入引擎自己的 pending(保護 / 順序),那是引擎的停點,不是效果樹的停點。
     book_first:效果文指定先魔書、後魔物(S-168「次の効果の両方を、この順で使う」),魔物傷害排在魔書傷害結算之後,
     受方只在魔物傷害之間決定順序。
@@ -2144,13 +2154,11 @@ class DamageOpponentBookAndAllMamodo(Effect):
         items += [{"kind": "slot", "player": opp, "slot_uid": s.uid, "amount": 1, **step}
                   for s in list(game.state.players[opp].slots) if declared is None or s.uid in declared]
         if not items:
-            from ..engine import finish_attack_without_damage
-            finish_attack_without_damage(game, rt.batch)
             return True
         _start_damage(game, rt.batch, items,
                       {"cause": "battle_attack", "source": battle.attack_spell,
                        "source_player": player, "amount": amount})
-        return True
+        return False
 
 
 @dataclass(frozen=True)
@@ -3437,48 +3445,34 @@ class GrantGuardImmune(Effect):
 
 
 @dataclass(frozen=True)
-class AttackBookDamage(Effect):
-    """攻擊方獲勝的結算:以攻擊的傷害對防方魔書造成傷害(須搭配 on_win_owns_damage;S-069 / S-070)。
+class AttackBookDamage(BattleExit):
+    """攻擊方獲勝的結算:以攻擊的傷害對防方魔書造成傷害(S-069 / S-070)。
     S-057 的待命生效時改為傷害宣告時選定的對手魔物(S-069)。"""
 
     def run(self, rt, ctx, path):
         from ..engine import _injure_instead_of_damage, attack_book_damage
         if rt.game.state.battle.data.get("injure_instead"):
-            _injure_instead_of_damage(rt.game, rt.batch)
-        else:
-            attack_book_damage(rt.game, rt.batch)
-        return True
+            return not _injure_instead_of_damage(rt.game, rt.batch)
+        return not attack_book_damage(rt.game, rt.batch)
 
 
 @dataclass(frozen=True)
-class FinishAttackWithoutDamage(Effect):
-    """攻擊方獲勝但沒有造成傷害,結束戰鬥(須搭配 on_win_owns_damage;S-069 擲出反面)。"""
-
-    def run(self, rt, ctx, path):
-        from ..engine import finish_attack_without_damage
-        finish_attack_without_damage(rt.game, rt.batch)
-        return True
-
-
-@dataclass(frozen=True)
-class CounterBookDamage(Effect):
-    """【反擊】的結算:以此戰術的傷害對攻方魔書造成傷害(須搭配 on_counter;S-109 擲出正面)。"""
+class CounterBookDamage(BattleExit):
+    """【反擊】的結算:以此戰術的傷害對攻方魔書造成傷害(on_counter;S-109 擲出正面)。"""
 
     def run(self, rt, ctx, path):
         from ..engine import counter_book_damage
-        counter_book_damage(rt.game, rt.batch)
-        return True
+        return not counter_book_damage(rt.game, rt.batch)
 
 
 @dataclass(frozen=True)
-class CounterDamageAttackingMamodo(Effect):
-    """【反擊】的結算:對攻擊用的魔物造成傷害(須搭配 on_counter;S-157、S-181、S-219)。
+class CounterDamageAttackingMamodo(BattleExit):
+    """【反擊】的結算:對攻擊用的魔物造成傷害(on_counter;S-157、S-181、S-219)。
     魔物受到傷害與傷害量無關,不看傷害欄(S-219 傷害欄為空也造成)。"""
 
     def run(self, rt, ctx, path):
         from ..engine import counter_damage_attacking_mamodo
-        counter_damage_attacking_mamodo(rt.game, rt.batch)
-        return True
+        return not counter_damage_attacking_mamodo(rt.game, rt.batch)
 
 
 @dataclass(frozen=True)
@@ -3492,44 +3486,41 @@ class AttackDamageAtLeast:
         return battle is not None and _attack_damage_amount(game, battle) >= self.amount
 
 
-def _battle_effect_damage(rt, ctx, items) -> None:
-    """戰鬥中的效果傷害(game-engine「戰鬥中的效果傷害」):原因 battle_effect,處理完結束戰鬥;沒有對象時直接結束。"""
-    from ..engine import _start_damage, end_battle
+def _battle_effect_damage(rt, ctx, items) -> bool:
+    """戰鬥中的效果傷害(game-engine「戰鬥中的效果傷害」):原因 battle_effect,處理完接著勝負後的處理。
+    回傳給 BattleExit.run:開始傷害時 False,沒有對象時 True。"""
+    from ..engine import _start_damage
     if not items:
-        end_battle(rt.game, rt.batch)
-        return
+        return True
     _start_damage(rt.game, rt.batch, items,
                   {"cause": "battle_effect", "source": ctx["source"], "source_player": ctx["player"],
                    "amount": items[0]["amount"]})
+    return False
 
 
 @dataclass(frozen=True)
-class DamageOwnSlotInBattle(Effect):
-    """對自己 target 綁定的魔物造成傷害(可保護),處理完結束戰鬥(S-185 on_lose)。"""
+class DamageOwnSlotInBattle(BattleExit):
+    """對自己 target 綁定的魔物造成傷害(可保護),處理完接著勝負後的處理(S-185 on_lose)。"""
     target: Ref = Ref("slot")
 
     def run(self, rt, ctx, path):
         player = ctx["player"]
         slot = rt.game.state.slot_by_uid(player, ctx[self.target.name])
-        _battle_effect_damage(rt, ctx, [{"kind": "slot", "player": player, "slot_uid": slot.uid, "amount": 1}]
-                              if slot is not None else [])
-        return True
+        return _battle_effect_damage(rt, ctx, [{"kind": "slot", "player": player, "slot_uid": slot.uid, "amount": 1}]
+                                     if slot is not None else [])
 
 
 @dataclass(frozen=True)
-class DamageOwnBookWithThisSpell(Effect):
+class DamageOwnBookWithThisSpell(BattleExit):
     """攻擊獲勝時改為對自己的魔書造成這張戰術的傷害(含加成,可保護;S-191 オモテが1回も出なければ)。
-    須搭配 on_win_owns_damage。不是對對手造成的傷害,不觸發 on_damage 等攻擊的效果。"""
+    不是對對手造成的傷害,不觸發 on_damage 等攻擊的效果。"""
 
     def run(self, rt, ctx, path):
-        from ..engine import _attack_damage_amount, finish_attack_without_damage
-        battle = rt.game.state.battle
-        amount = _attack_damage_amount(rt.game, battle)
+        from ..engine import _attack_damage_amount
+        amount = _attack_damage_amount(rt.game, rt.game.state.battle)
         if amount <= 0:
-            finish_attack_without_damage(rt.game, rt.batch)
             return True
-        _battle_effect_damage(rt, ctx, [{"kind": "book", "player": ctx["player"], "amount": amount}])
-        return True
+        return _battle_effect_damage(rt, ctx, [{"kind": "book", "player": ctx["player"], "amount": amount}])
 
 
 @dataclass(frozen=True)
@@ -3603,23 +3594,12 @@ class ScheduleThunderBookFlip(Effect):
 
 
 @dataclass(frozen=True)
-class EndBattleWithoutCounter(Effect):
-    """【反擊】沒有造成傷害,結束戰鬥(須搭配 on_counter;S-109 擲出反面)。"""
-
-    def run(self, rt, ctx, path):
-        from ..engine import end_battle
-        end_battle(rt.game, rt.batch)
-        return True
-
-
-@dataclass(frozen=True)
-class InjureOpponentMamodoInstead(Effect):
-    """攻擊方獲勝的結算:改為對對手 1 隻魔物造成傷害,攻擊方選擇(須搭配 on_win_owns_damage;S-070)。"""
+class InjureOpponentMamodoInstead(BattleExit):
+    """攻擊方獲勝的結算:改為對宣告時選定的對手魔物造成傷害(S-070)。"""
 
     def run(self, rt, ctx, path):
         from ..engine import _injure_instead_of_damage
-        _injure_instead_of_damage(rt.game, rt.batch)
-        return True
+        return not _injure_instead_of_damage(rt.game, rt.batch)
 
 
 @dataclass(frozen=True)
@@ -5270,6 +5250,17 @@ def _ascend(rt: Run, ctx: EffectContext, path: tuple, floor: int) -> None:
                 return
         ctx = parent.leave(ctx)
         path = parent_path
+    if floor == 0:              # 越過根節點:整棵樹完成(Standby 的脫離式子樹 floor > 0,不算)
+        rt.completed.append(ctx)
+
+
+def _finish_run(rt: Run) -> None:
+    """效果樹完成時呼叫 ctx["done"] 指定的回呼(effect-tree「效果樹的完成回呼」);在效果編號還原後呼叫。"""
+    if rt.completed:
+        ctx = rt.completed[-1]
+        resolver = reg.CHOICE_RESOLVERS.get(ctx.get("done") or "")
+        if resolver:
+            resolver(rt.game, rt.batch, None, ctx)
 
 
 def _in_use(game, ctx: EffectContext, fn) -> None:
@@ -5285,11 +5276,20 @@ def _in_use(game, ctx: EffectContext, fn) -> None:
         st.current_use = outer
 
 
-def run_effect(game, batch, effect_id: str, ctx: EffectContext) -> None:
-    """從根節點開始解決一個效果。ctx 至少要有 player 與 source,其他入口鍵見 EffectContext。"""
+def run_effect(game, batch, effect_id: str, ctx: EffectContext, done: str | None = None) -> None:
+    """從根節點開始解決一個效果。ctx 至少要有 player 與 source,其他入口鍵見 EffectContext。
+    done:效果樹完成時要呼叫的回呼(reg.CHOICE_RESOLVERS 的鍵名,value 帶 None、data 帶完成時的 ctx);
+    存進 ctx["done"],停下時隨續體保存。走到戰鬥出口節點(BattleExit)交給傷害流程時不算完成。"""
     rt = Run(game, batch, effect_id)
     ctx = dict(ctx)
-    _in_use(game, ctx, lambda: EFFECTS[effect_id].run(rt, ctx, ()))
+    if done is not None:
+        ctx["done"] = done
+
+    def go():
+        if EFFECTS[effect_id].run(rt, ctx, ()):
+            rt.completed.append(ctx)
+    _in_use(game, ctx, go)
+    _finish_run(rt)
 
 
 def resume(game, batch, value, data: dict) -> None:
@@ -5302,6 +5302,7 @@ def resume(game, batch, value, data: dict) -> None:
     handler = node.resume_choice if via_choice else node.resume
     ctx = dict(cont["ctx"])
     _in_use(game, ctx, lambda: handler(rt, ctx, value, path, cont["floor"]))
+    _finish_run(rt)
 
 
 @reg.choice_resolver("effect_tree_resume")
@@ -5315,17 +5316,38 @@ def _effect_tree_resume(game, batch, value, data):
 
 # ================================================================ 註冊
 
-def validate_tree(root: Effect) -> None:
-    """註冊時檢查:節點的 prompt 不可與引擎 pending kind 相同;Standby.then 不可含會停下的節點。"""
-    def walk(node: Effect):
+# 可以使用戰鬥出口節點(BattleExit)的 rider 掛鉤:勝負後處理的佇列中由效果樹處理傷害的步驟
+BATTLE_EXIT_HOOKS = ("on_win", "on_counter", "on_lose")
+
+
+def contains_battle_exit(root: Effect) -> bool:
+    return isinstance(root, BattleExit) or any(contains_battle_exit(c) for c in root.children())
+
+
+def validate_tree(root: Effect, hook: str | None = None) -> None:
+    """註冊時檢查:節點的 prompt 不可與引擎 pending kind 相同;Standby.then 不可含會停下的節點;
+    戰鬥出口節點只能用在 BATTLE_EXIT_HOOKS(hook 為 rider 掛鉤名稱),而且後面不能再有節點
+    (祖先 Sequence 中位於它之後的步驟、RepeatWhile 的迴圈都算,會被略過)。"""
+    def walk(node: Effect, tail: bool):
         prompt = getattr(node, "prompt", None)
         if prompt is not None and (prompt in RESERVED_KINDS or prompt in reg.CHOICE_RESOLVERS):
             raise ValueError(f"{type(node).__name__}.prompt {prompt!r} 與既有 pending kind 相同")
         if isinstance(node, (Standby, NegateNextDamageThisBattle)) and node.then.may_suspend:
             raise ValueError("Standby.then 只能同步完成,不可包含 Choose / Coin")
-        for c in node.children():
-            walk(c)
-    walk(root)
+        if isinstance(node, BattleExit):
+            if hook not in BATTLE_EXIT_HOOKS:
+                raise ValueError(f"戰鬥出口節點 {type(node).__name__} 只能用在 {', '.join(BATTLE_EXIT_HOOKS)}")
+            if not tail:
+                raise ValueError(f"戰鬥出口節點 {type(node).__name__} 後面不能再有節點")
+        children = node.children()
+        for i, c in enumerate(children):
+            if isinstance(node, Sequence):
+                walk(c, tail and i == len(children) - 1)
+            elif isinstance(node, (RepeatWhile, Standby, NegateNextDamageThisBattle)):
+                walk(c, False)        # 迴圈會再執行;待命的子樹不在勝負後的處理中
+            else:
+                walk(c, tail)
+    walk(root, True)
 
 
 def check_free(number: str, hook: str, legacy_taken: bool = False) -> None:
@@ -5335,7 +5357,7 @@ def check_free(number: str, hook: str, legacy_taken: bool = False) -> None:
 
 def _install(number: str, hook: str, tree: Effect, legacy_taken: bool = False) -> str:
     """先驗證樹與掛鉤未被佔用,通過後才寫入 TREE_HOOKS / EFFECTS(失敗時不留下部分狀態)。"""
-    validate_tree(tree)
+    validate_tree(tree, hook.removeprefix("rider."))
     check_free(number, hook, legacy_taken)
     effect_id = f"{number}:{hook}"
     TREE_HOOKS.add((number, hook))
@@ -5411,13 +5433,15 @@ def rider_hook(number: str, hook: str, tree: Effect):
             run_effect(game, batch, effect_id, {"player": player, "side": side, "source": number})
         return on_declare
     if hook == "on_defense_damaged":
-        def on_defense_damaged(game, batch, defender, amount):
+        def on_defense_damaged(game, batch, defender, amount, done=None):
             run_effect(game, batch, effect_id,
-                       {"player": defender, "amount": amount, "source": number})
+                       {"player": defender, "amount": amount, "source": number}, done=done)
         return on_defense_damaged
 
-    def handler(game, batch, player):     # on_damage / on_win / on_counter / on_protected / on_effects_end
-        run_effect(game, batch, effect_id, {"player": player, "source": number})
+    # on_damage / on_win / on_counter / on_lose / on_protected / on_effects_end;
+    # done:勝負後處理的佇列中,效果樹完成時通知引擎(game-engine「勝負後處理的佇列」)
+    def handler(game, batch, player, done=None):
+        run_effect(game, batch, effect_id, {"player": player, "source": number}, done=done)
     return handler
 
 
