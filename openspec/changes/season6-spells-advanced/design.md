@@ -27,10 +27,10 @@
 
 - `on_lose`(攻擊戰術):防禦方獲勝、攻擊沒被無效時解決。
   - 防禦方的【カウンター】也解決時,兩者同時發生,依規則書第 47 頁由回合玩家選順序:決策 `effect_order`(選項標籤沿用 `end_phase_effect`「先解決「卡名」」)。使用者原本選「固定先處理反擊」(B),後改為 A(2026-12-06):先處理反擊沒有依據。
-  - 先解決 `on_lose`:`battle.data["defense_win_pending"]` 記號後執行;效果傷害處理完(`finish_battle_effect`)取出記號,接著 `_resolve_defense_win`(【カウンター】、結束戰鬥)。
-  - 先解決【カウンター】:`battle.data["pending_lose"]` 記號後 `_resolve_defense_win`;反擊的各種結束路徑都到 `_end_battle`,開頭取出記號執行 `on_lose`,效果處理完再結束戰鬥。
+  - 後解決的一個記在 `battle.data["deferred_effect"]`(`"counter"` 或 `"lose"`),先解決的一個照常執行。`on_lose` 的效果傷害處理完(`_finish_battle_damage`)與【カウンター】的各種結束路徑(傷害為 0、反擊傷害處理完、攻擊用的魔物已離場、`EndBattleWithoutCounter`)最後都到 `_end_battle`,開頭取出記號解決另一個,兩者都解決完才結束戰鬥。記號只在防禦方獲勝後的處理中設定,所以只影響這段。
+  - 經過:原本先 `on_lose` 時在 `finish_battle_effect` 接【カウンター】(`defense_win_pending`)、先【カウンター】時在 `_end_battle` 接 `on_lose`(`pending_lose`),使用者認為不一致,統一到 `_end_battle`(2026-12-09)。之後 `finish_battle_effect` 也併進 `_end_battle`:`_end_battle` 開頭在遊戲已結束或戰鬥已不在時什麼都不做(原本由呼叫端各自判斷),並取走 `lose_open`,戰鬥結束只有這一個入口。
   - 沒有【カウンター】時不詢問,直接先解決 `on_lose`。
-  - 保險 `_run_on_lose`(使用者同意,2026-12-06):效果返回時沒有開始傷害、沒有等待決定、也沒走到出口(`lose_open` 還在)時,由引擎呼叫 `finish_battle_effect`。S-185 的 `otherwise` 因此拿掉。選擇之後才沒走到出口的情況不在保險範圍內。測試 `test_on_lose_without_exit_still_finishes_battle` 修改前兩種順序都卡住。
+  - 保險 `_run_on_lose`(使用者同意,2026-12-06):效果返回時沒有開始傷害、沒有等待決定、也沒走到出口(`lose_open` 還在)時,由引擎呼叫 `_end_battle`。S-185 的 `otherwise` 因此拿掉。選擇之後才沒走到出口的情況不在保險範圍內。測試 `test_on_lose_without_exit_still_finishes_battle` 修改前兩種順序都卡住。
 - S-181 是【カウンター】:效果文以自家規則(`HOUSE_RULE_FIELDS`)在「そうしたなら」之前補【カウンター】,`counter=True`。「効果の使用」最後使攻擊無效時記下 `damage_attacker`,`on_counter` 以 `CounterDamageAttackingMamodo` 對攻擊用的魔物造成反擊傷害;攻擊不是魔物發動的、或沒記下時直接結束。經過:原本另設 `on_defense_win`,接著讓 `on_counter` 不限【カウンター】,使用者認為不該多一個概念、反擊指的是防禦成功後那段,改為補效果文(2026-12-06)。`cards_ja.csv` 維持 atwiki 原文。
 - 解讀:S-181 的傷害在魔力勝負演出之後;攻擊已被無效,魔力勝負只是顯示。
 

@@ -23,7 +23,7 @@ from .state import (
     DUR_UNTIL_END_OWN_NEXT_TURN, GAME_OVER, MAMODO_LOCKED, MAX_FIELD_MAMODO, NO_ATTACK_SPELL, NO_DEFENSE,
     NO_ATTACK, NO_DEFENSE_SPELL_SLOT, NO_EFFECTS_AND_SPELLS, NO_EVENTS, NO_MAMODO_EFFECTS, NO_NAMED_SPELLS,
     ATTACK_ONCE, EFFECTS_LOCKED, FIELD_LOCKED, MAMODO_EFFECTS_LOCKED, NO_PARTNER_ATTACH, PARTNER_LOCKED, NO_DISCARD_COST_EFFECTS, NO_MP_GAIN, PARTNER_NO_DISCARD, NO_STONE_TABLET_EFFECTS, NO_PARTNER_EFFECTS, NO_PROTECT, NO_PROTECT_SLOT, NO_SPELLS, ONLY_MAMODO, PROTECT_ONLY, SETUP, START, STEP_DEFENSE, STEP_EFFECTS,
-    BattleState, FieldCard, Game, GameState, MamodoSlot, Modifier, PartnerCard, PendingChoice, PlayerState, Standby,
+    BattleState, DamageContext, DamageItem, FieldCard, Game, GameState, MamodoSlot, Modifier, PartnerCard, PendingChoice, PlayerState, Standby,
     TapeRng, TriggerSuspended,
     free_column, place_slot, slot_columns,
 )
@@ -510,7 +510,7 @@ def spell_has_untargeted_damage(card) -> bool:
     return damages_opponent_book(card) and not (rider and rider.chooses_damage_target)
 
 
-def _protect_anyway(game: Game, player: int, slot: MamodoSlot, item: dict | None = None) -> bool:
+def _protect_anyway(game: Game, player: int, slot: MamodoSlot, item: DamageItem | None = None) -> bool:
     """M-042 / E-031:「かばうことができない」時仍可以這隻魔物保護。限定範圍的(S-155,data["family"])
     只對自己魔書與自己該家族魔物受到的傷害有效,保護者限該家族以外的魔物。"""
     st = game.state
@@ -650,7 +650,7 @@ def _full_immune(game: Game, player: int) -> str | None:
                  and m.active(game.state.turn_no)), None)
 
 
-def _named_immune(game: Game, item: dict) -> str | None:
+def _named_immune(game: Game, item: DamageItem) -> str | None:
     """PR-009:受傷害的是持有者的魔書(data["book"])或指定家族的魔物時,回傳來源卡號,否則 None。"""
     st = game.state
     player = item["player"]
@@ -3387,21 +3387,21 @@ def _resolve_showdown(game: Game, batch: list[dict]) -> None:
 
 
 def _resolve_lose_first(game: Game, batch: list[dict]) -> None:
-    """先解決攻擊失敗時的效果;效果處理完(finish_battle_effect)再解決防禦方獲勝後的處理。"""
-    game.state.battle.data["defense_win_pending"] = True
+    """先解決攻擊失敗時的效果;【カウンター】延到結束戰鬥前(_end_battle 開頭)解決。"""
+    game.state.battle.data["deferred_effect"] = "counter"
     _run_on_lose(game, batch)
 
 
 def _run_on_lose(game: Game, batch: list[dict]) -> None:
     """執行攻擊失敗時的效果。保險:效果返回時沒有開始傷害、沒有等待決定、也沒有走到出口(記號 lose_open 還在),
-    由引擎替它接著處理(finish_battle_effect),效果樹不必自己寫出口。"""
+    由引擎替它結束戰鬥(_end_battle),效果樹不必自己寫出口。"""
     st = game.state
     battle = st.battle
     battle.data["lose_open"] = True
     reg.SPELL_RIDERS[battle.attack_spell].on_lose(game, batch, battle.attacker)
     if (st.pending is None and st.battle is battle and st.phase != GAME_OVER
             and battle.data.get("lose_open")):
-        finish_battle_effect(game, batch)
+        _end_battle(game, batch)
 
 
 def _effect_order_resolver(game: Game, batch: list[dict], value, data) -> None:
@@ -3411,23 +3411,11 @@ def _effect_order_resolver(game: Game, batch: list[dict], value, data) -> None:
     if value == "lose":
         _resolve_lose_first(game, batch)
         return
-    game.state.battle.data["pending_lose"] = True   # 【カウンター】先:結束戰鬥前(_end_battle 開頭)再解決
+    game.state.battle.data["deferred_effect"] = "lose"   # 攻擊失敗時的效果延到結束戰鬥前(_end_battle 開頭)解決
     _resolve_defense_win(game, batch)
 
 
 reg.CHOICE_RESOLVERS["effect_order"] = _effect_order_resolver
-
-
-def finish_battle_effect(game: Game, batch: list[dict]) -> None:
-    """戰鬥中的效果傷害(battle_effect)處理完:先解決攻擊失敗時的效果時,接著解決防禦方獲勝後的處理;否則結束戰鬥。"""
-    st = game.state
-    if st.phase == GAME_OVER or st.battle is None:
-        return
-    st.battle.data.pop("lose_open", None)
-    if st.battle.data.pop("defense_win_pending", False):
-        _resolve_defense_win(game, batch)
-        return
-    _end_battle(game, batch)
 
 
 def _defense_win_effect(game: Game, battle: BattleState):
@@ -3551,7 +3539,7 @@ def _injure_instead_of_damage(game: Game, batch: list[dict]) -> None:
                     "slot_uid": target.uid, "amount": 1}], ctx)
 
 
-def _damage_order_option(index: int, item: dict) -> dict:
+def _damage_order_option(index: int, item: DamageItem) -> dict:
     """受傷順序的選項:魔物項標示所在的魔物槽;魔書項維持按鈕。"""
     opt = {"index": index, "item": item}
     if item["kind"] == "slot":
@@ -4172,11 +4160,21 @@ def _redo_field_keep(game: Game, batch: list[dict], offer: dict, number: str, sl
 
 
 def _end_battle(game: Game, batch: list[dict]) -> None:
+    """結束戰鬥的唯一入口。遊戲已結束或戰鬥已不在時什麼都不做(不重複結束);
+    取走 lose_open(_run_on_lose 的保險:效果已走到出口)。"""
     st = game.state
     b = st.battle
-    if b is not None and st.phase != GAME_OVER and b.data.pop("pending_lose", False):
-        # 回合玩家選擇先解決【カウンター】時,攻擊失敗時的效果在反擊處理完、結束戰鬥前解決(只執行一次)
-        _run_on_lose(game, batch)
+    if b is None or st.phase == GAME_OVER:
+        return
+    b.data.pop("lose_open", None)
+    deferred = b.data.pop("deferred_effect", None)
+    if deferred is not None:
+        # 同時發生的效果(攻擊失敗時的效果與【カウンター】)由回合玩家選順序;先解決的一個不論從哪條路徑結束,
+        # 都在這裡接著解決另一個(只執行一次),兩者都解決完才結束戰鬥
+        if deferred == "lose":
+            _run_on_lose(game, batch)
+        else:
+            _resolve_defense_win(game, batch)
         return
     # 「このバトルの終了後」「このバトル後」的效果(S-068 / S-062):戰鬥結束時生效,攻擊被無效時不生效
     after = [sb for sb in st.standby if sb.kind == "after_battle"]
@@ -4222,7 +4220,7 @@ def _apply_after_battle(game: Game, batch: list[dict], sb: Standby) -> None:
                      duration=data["duration"], amount=data["amount"], data={"attr": data["attr"]})
 
 
-def _eligible_protectors(game: Game, item: dict, ctx: dict | None = None) -> list[tuple[int, MamodoSlot]]:
+def _eligible_protectors(game: Game, item: DamageItem, ctx: DamageContext | None = None) -> list[tuple[int, MamodoSlot]]:
     """可保護此項傷害的魔物 (持有者, 魔物)。魔書傷害:任何自己魔物;魔物傷害:其他魔物。
     對手攻擊造成的魔書傷害,另可用 P-027 選定的對手魔物保護。"""
     st = game.state
@@ -4266,7 +4264,7 @@ def _forced_protector(game: Game, receiver: int, protectors: list[tuple[int, Mam
     return None
 
 
-def _damage_info(game: Game, item: dict) -> dict:
+def _damage_info(game: Game, item: DamageItem) -> dict:
     """保護決策的公開脈絡:目前這份傷害(對象、受傷害的玩家、傷害值、魔物是否已負傷、魔書是否會耗盡)。"""
     st = game.state
     player = item["player"]
@@ -4313,7 +4311,7 @@ def _protect_outcome(game: Game, receiver: int, uid: int, seed: int) -> str | No
     return None
 
 
-def protect_mp_cost(game: Game, item: dict, ctx: dict) -> int:
+def protect_mp_cost(game: Game, item: DamageItem, ctx: DamageContext) -> int:
     """保護這份傷害要付的 MP:這場戰鬥的攻擊傷害,受方被 S-172(ProtectionCostsMp)要求付 MP 才能保護。"""
     battle = game.state.battle
     cost = battle.data.get("protect_mp_cost") if battle is not None else None
@@ -4322,14 +4320,14 @@ def protect_mp_cost(game: Game, item: dict, ctx: dict) -> int:
     return cost["amount"]
 
 
-def protect_cost_for(game: Game, item: dict, ctx: dict, slot: MamodoSlot) -> int:
+def protect_cost_for(game: Game, item: DamageItem, ctx: DamageContext, slot: MamodoSlot) -> int:
     """以 slot 保護這份傷害要付的 MP。S-172 是可付代價解除的「かばうことができない」限制:「かばうことができない」
     ときにも保護できる魔物(E-031 / M-042 / S-155)不必付(使用者 2026-11-22)。"""
     cost = protect_mp_cost(game, item, ctx)
     return 0 if cost and _protect_anyway(game, item["player"], slot, item) else cost
 
 
-def _protect_choice(game: Game, batch: list[dict], item: dict, ctx: dict) -> bool:
+def _protect_choice(game: Game, batch: list[dict], item: DamageItem, ctx: DamageContext) -> bool:
     """有可保護的魔物時建立保護決策並回傳 True。保護要付 MP 而受方 MP 不足時不能保護(S-172)。"""
     protectors = _eligible_protectors(game, item, ctx)
     if not protectors or item.get("no_protect"):
@@ -4360,13 +4358,18 @@ def _protect_choice(game: Game, batch: list[dict], item: dict, ctx: dict) -> boo
     return True
 
 
-def _start_damage(game: Game, batch: list[dict], items: list[dict], ctx: dict) -> None:
+def _start_damage(game: Game, batch: list[dict], items: list[DamageItem], ctx: DamageContext) -> None:
+    """開始一次傷害流程。ctx 由呼叫端給 cause / source / source_player / amount(cause == "effect" 時可加
+    after / tree_cont),各鍵的意義見 state.DamageContext。可能停下來等保護或受傷順序的決定,
+    全部處理完由 _finish_damage 依 cause 接著處理(戰鬥中的傷害結束戰鬥,其他呼叫 after)。"""
     ctx.setdefault("dealt", False)
     ctx["items"] = items
     _process_damage(game, batch, ctx)
 
 
-def _process_damage(game: Game, batch: list[dict], ctx: dict) -> None:
+def _process_damage(game: Game, batch: list[dict], ctx: DamageContext) -> None:
+    """逐項處理 ctx["items"]:需要受方決定(受傷順序、是否保護)時設 pending 後返回,選完由 _handle_choose
+    取回同一個 ctx 再呼叫這裡繼續;全部處理完呼叫 _finish_damage。"""
     st = game.state
     while ctx["items"]:
         if st.phase == GAME_OVER:
@@ -4404,7 +4407,7 @@ def _process_damage(game: Game, batch: list[dict], ctx: dict) -> None:
     _finish_damage(game, batch, ctx)
 
 
-def _apply_damage_item(game: Game, batch: list[dict], item: dict, ctx: dict) -> None:
+def _apply_damage_item(game: Game, batch: list[dict], item: DamageItem, ctx: DamageContext) -> None:
     st = game.state
     player = item["player"]
     full_immune = _full_immune(game, player)
@@ -4472,7 +4475,7 @@ def _apply_damage_item(game: Game, batch: list[dict], item: dict, ctx: dict) -> 
         game.emit(batch, "mamodo_injured", player=player, slot=slot.uid, card=slot.top)
 
 
-def _thunder_book_flip(game: Game, batch: list[dict], player: int, ctx: dict) -> None:
+def _thunder_book_flip(game: Game, batch: list[dict], player: int, ctx: DamageContext) -> None:
     """PR-023 / PR-024「次に相手の魔本が『雷』属性の術のダメージを受けたとき、相手の魔本をさらに2枚めくる」:
     player 的魔書實際受到雷屬性戰術的傷害(不分使用者)時,擁有者為對手的待命各翻 2 張後失效。"""
     from .effects.primitives import turn_pages
@@ -4488,7 +4491,7 @@ def _thunder_book_flip(game: Game, batch: list[dict], player: int, ctx: dict) ->
         turn_pages(game, batch, player, sb.data.get("leaves", 2), sb.source, by=sb.owner)
 
 
-def _note_damage_dealt(game: Game, ctx: dict, receiver: int) -> None:
+def _note_damage_dealt(game: Game, ctx: DamageContext, receiver: int) -> None:
     """E-041「自分が相手か相手の魔物にダメージをあたえていれば」:傷害的來源玩家對對手(魔書或魔物,
     含保護者)實際造成傷害時記錄;被免疫或無效擋下的不會走到這裡。"""
     source = ctx.get("source_player")
@@ -4536,7 +4539,9 @@ def _detach_top(game: Game, batch: list[dict], player: int, slot: MamodoSlot, re
         reg.KEEP_UNDER_ON_DISCARD[top](game, batch, player, slot)   # M-097:下層留下了,執行「そうしたなら」
 
 
-def _finish_damage(game: Game, batch: list[dict], ctx: dict) -> None:
+def _finish_damage(game: Game, batch: list[dict], ctx: DamageContext) -> None:
+    """一次傷害流程的全部項目處理完:戰鬥中的傷害(battle_*)交給 _finish_battle_damage;
+    cause == "effect" 時呼叫 ctx["after"] 指定的回呼(reg.CHOICE_RESOLVERS),沒有指定就結束。"""
     st = game.state
     if st.phase == GAME_OVER:
         return
@@ -4548,7 +4553,9 @@ def _finish_damage(game: Game, batch: list[dict], ctx: dict) -> None:
         resolver(game, batch, None, ctx)
 
 
-def _finish_battle_damage(game: Game, batch: list[dict], ctx: dict) -> None:
+def _finish_battle_damage(game: Game, batch: list[dict], ctx: DamageContext) -> None:
+    """戰鬥中的傷害處理完:battle_attack 觸發攻擊專屬的效果(on_protected / on_damage / on_defense_damaged),
+    之後一律結束戰鬥(_end_battle;延後的同時效果在那裡接著解決)。"""
     battle = game.state.battle
     if ctx["cause"] == "battle_attack" and ctx.get("protected"):
         rider = reg.SPELL_RIDERS.get(ctx["source"]) if ctx.get("source") else None
@@ -4566,16 +4573,12 @@ def _finish_battle_damage(game: Game, batch: list[dict], ctx: dict) -> None:
             if d_rider and d_rider.on_defense_damaged:
                 d_rider.on_defense_damaged(game, batch, battle.defender,
                                            ctx.get("amount", 0))
-    if ctx["cause"] == "battle_effect":
-        finish_battle_effect(game, batch)
-        return
-    if game.state.phase != GAME_OVER and battle is not None:
-        _end_battle(game, batch)
+    _end_battle(game, batch)
 
 
 # ---------------------------------------------------------------- 決策處理
 
-def _guard_immune(game: Game, player: int, slot: MamodoSlot, ctx: dict) -> str | None:
+def _guard_immune(game: Game, player: int, slot: MamodoSlot, ctx: DamageContext) -> str | None:
     """S-079:本場戰鬥中,player 以指定家族的魔物保護對手攻擊的傷害時,該魔物不受傷害;生效時回傳來源卡號。"""
     st = game.state
     if ctx.get("cause") != "battle_attack" or ctx.get("source_player") != 1 - player:
@@ -4586,7 +4589,7 @@ def _guard_immune(game: Game, player: int, slot: MamodoSlot, ctx: dict) -> str |
 
 
 def _maybe_discard_protector(game: Game, batch: list[dict], player: int,
-                             slot: MamodoSlot, ctx: dict, damaged: bool = True) -> None:
+                             slot: MamodoSlot, ctx: DamageContext, damaged: bool = True) -> None:
     """保護攻擊傷害的魔物入墓:P-012 雪莉「自分の『ブラゴ』によるダメージを『かばって』、ダメージを受けた魔物」
     (protect_discard,依家族,承受傷害後);PR-017「この魔物による攻撃のダメージを『かばった』魔物」
     (protect_discard_self,target_slot 為那隻魔物,沒有受到傷害也入墓;damaged=False 時只看這類)。

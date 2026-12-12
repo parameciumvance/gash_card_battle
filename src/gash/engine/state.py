@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import random
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Literal, TypedDict
 
 from .cards import CardDef
 
@@ -280,6 +280,42 @@ class PendingChoice:
     source: str | None = None
     data: dict[str, Any] = field(default_factory=dict)      # 私有:續體等內部資料,不送出
     info: dict[str, Any] = field(default_factory=dict)      # 公開的決策脈絡(如目前擲幣結果),對所有視角可見
+
+
+class DamageItem(TypedDict, total=False):
+    """一份待處理的傷害(DamageContext.items 的一項)。"""
+    kind: Literal["book", "slot"]   # 對魔書或對魔物
+    player: int                     # 受方(魔書或魔物的持有者)
+    slot_uid: int                   # kind == "slot":受傷害的魔物
+    amount: int                     # 魔書:傷害量(每 1 點翻 1 張);魔物:受傷與傷害量無關,固定 1
+    step: int                       # 效果文指定先後時的分段(S-168「この順で」),只在同一段內由受方決定順序;省略為 0
+    no_protect: bool                # 引擎寫入:受方已選擇不保護,不再詢問
+
+
+class DamageContext(TypedDict, total=False):
+    """一次傷害流程的上下文(engine._start_damage 開始)。
+
+    傷害可能停下來等保護、受傷順序等決定(PendingChoice.data["ctx"] 帶著同一個 dict),
+    所以處理進度與處理完之後要做什麼都記在這裡,跨過多次 submit 傳下去。
+    處理完由 engine._finish_damage 依 cause 分流。
+    """
+    cause: Literal["battle_attack", "battle_counter", "battle_effect", "effect"]
+    # battle_attack:攻擊傷害。只有它會觸發 on_damage / on_protected / on_defense_damaged、保護者棄掉等
+    # battle_counter:【カウンター】的反擊傷害。M-031 等免疫與攻擊一樣看合計魔力
+    # battle_effect:戰鬥中由戰術效果造成的其他傷害(S-185 / S-191),不觸發攻擊專屬的效果
+    #   以上三種處理完都走 _finish_battle_damage,最後 _end_battle 結束戰鬥
+    # effect:戰鬥以外(或與戰鬥流程無關)的效果傷害,處理完呼叫 after 指定的回呼
+    source: str | None              # 造成傷害的卡號(戰術、魔物、事件等)
+    source_player: int              # 造成傷害的玩家(使用 source 的人)
+    amount: int                     # 傷害量(給 on_defense_damaged 等效果參考;每一項實際的量在 DamageItem.amount)
+    after: str                      # 只用於 cause == "effect":處理完要呼叫的回呼,為 reg.CHOICE_RESOLVERS 的鍵名
+    #   (與玩家選擇後的 resolver 同一張表、同一個介面,value 帶 None,data 帶這個 ctx);
+    #   目前只有 "effect_tree_resume":效果樹在傷害後還有節點時,依 tree_cont 續行。省略時處理完就結束
+    tree_cont: dict                 # 搭配 after="effect_tree_resume":效果樹的續行資料(停在哪個節點、綁定的值;tree.CONT_KEY)
+    # 以下由引擎寫入
+    items: list[DamageItem]         # 尚未處理的傷害,_process_damage 逐項取出
+    dealt: bool                     # 至少一項實際造成了傷害(沒被免疫擋下、沒被無效)
+    protected: bool                 # 被保護過(S-112「この術のダメージを『かばわれた』とき」)
 
 
 @dataclass

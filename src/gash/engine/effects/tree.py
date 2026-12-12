@@ -11,7 +11,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, ClassVar
+from typing import Any, ClassVar, Literal, TypedDict
 
 from ..cards import EVENT, PARTNER
 from ..state import (
@@ -44,9 +44,45 @@ RIDER_TREE_HOOKS = ("on_declare", "on_damage", "on_win", "on_defense_damaged", "
                     "on_effects_end", "on_lose")
 
 CHOICE_KEY = "tree_choice"   # Choose 建立的 pending:引擎只依此鍵把回應交給 resume
-CONT_KEY = "tree_cont"       # Coin / Standby 的 callback payload,只由 effect_tree_resume 讀取
+CONT_KEY = "tree_cont"       # Coin / Standby / 傷害(state.DamageContext.tree_cont)的 callback payload,只由 effect_tree_resume 讀取
 TOKEN_KEY = "tree_token"
 USE_KEY = "use_id"            # ctx 中的效果編號(game-engine「效果編號」);持續效果 / 待命記在 use_id 欄位
+
+
+
+class EffectContext(TypedDict, total=False):
+    """效果樹的 ctx:一次效果解決的上下文(run_effect 建立,停下時隨續體存進 PendingChoice / Standby,
+    resume 取回)。與傷害流程的 state.DamageContext 是不同的東西。
+
+    除了下列固定的鍵,節點也會把選擇結果等綁定到自訂名稱(Choose / Remember… 的 bind,
+    之後以 Ref(name) 讀取),那些鍵依卡片而不同,不列在這裡。
+    """
+    # --- 入口(run_effect 的呼叫端)給的 ---
+    player: int                     # 效果擁有者;AsOpponent 子樹內換成對手(「自分」指對手、由對手選)
+    source: str                     # 效果來源的卡號
+    self_slot: int | None           # 這張卡所在的魔物 UID(魔物 / 搭檔的效果、常駐誘發、攻擊時的待命)
+    user_slot: int | None           # 使用這張戰術的魔物 UID(戰鬥以外的戰術,S-136;S-140 可為 None)
+    page: int                       # 使用中的事件卡的頁碼(register_event)
+    side: Literal["attack", "defense"]   # 戰術的 on_declare:以攻擊或防禦使用;場上卡的攻擊為 "attack"
+    amount: int                     # on_defense_damaged:受到的傷害量;MP 增加的替代:原本增加的量
+    recipient: int                  # MP 增加的替代:原本接受 MP 的玩家
+    event: dict                     # 常駐誘發(register_trigger):觸發它的事件(emit 的內容)
+    field_uid: int                  # 場上卡的攻擊:那張場上卡的 UID
+    target: Any                     # 攻擊時的待命(ON_ATTACK):排程時綁定的對象(通常是對手的魔物 UID)
+    target_mamodo: str | None       # 同上:排程時對象魔物的家族名
+    # --- 引擎 / 節點寫入的 ---
+    use_id: int | None              # 效果編號(USE_KEY;game-engine「效果編號」),_in_use 配發
+    as_opponent: bool               # AsOpponent 子樹內為 True(「相手の効果」的判斷,E-027 / M-049)
+    results: list[bool]             # 最近一次擲幣的結果(Coin 等寫入,True 為正面)
+    heads_total: int                # TallyCoin:累計的正面次數(E-058)
+    tails_seen: bool                # TallyCoin:擲出過反面
+    returning: list[str]            # 魔物放回魔書時尚未放回的卡(由上而下)
+    returned_pages: list[int]       # 已放回的頁碼(PR-016)
+    w_number: str                   # 放出中的 W 魔物卡號
+    w_event: dict                   # 放出 W 魔物時要發的事件附加內容(如 from_discard)
+    keep_partner: Any               # 放出 W 魔物時選擇保留的搭檔(PLACE_W 的 Choose 綁定)
+    shielded: int                   # NegateNextDamageThisBattle:受保護的魔物 UID
+
 
 EFFECTS: dict[str, "Effect"] = {}
 TREE_HOOKS: set[tuple[str, str]] = set()   # 已以效果樹註冊的 (卡號, 掛鉤)
@@ -63,7 +99,7 @@ class Run:
     batch: list
     effect_id: str
 
-    def cont(self, ctx: dict, path: tuple, floor: int = 0) -> dict:
+    def cont(self, ctx: EffectContext, path: tuple, floor: int = 0) -> dict:
         return {"effect_id": self.effect_id, "path": list(path), "ctx": dict(ctx), "floor": floor}
 
 
@@ -72,7 +108,7 @@ def _check_who(who: str) -> None:
         raise ValueError(f"對象須為 'self' 或 'opponent',收到 {who!r}")
 
 
-def _who(ctx: dict, who: str) -> int:
+def _who(ctx: EffectContext, who: str) -> int:
     """把 "self" / "opponent" 換成玩家編號(相對於效果擁有者 ctx["player"])。"""
     return ctx["player"] if who == "self" else 1 - ctx["player"]
 
@@ -90,18 +126,18 @@ class Effect:
     def may_suspend(self) -> bool:
         return any(c.may_suspend for c in self.children())
 
-    def run(self, rt: Run, ctx: dict, path: tuple) -> bool:
+    def run(self, rt: Run, ctx: EffectContext, path: tuple) -> bool:
         raise NotImplementedError
 
-    def resume(self, rt: Run, ctx: dict, value: Any, path: tuple, floor: int) -> None:
+    def resume(self, rt: Run, ctx: EffectContext, value: Any, path: tuple, floor: int) -> None:
         raise NotImplementedError(f"{type(self).__name__} 不是停點節點")
 
-    def leave(self, ctx: dict) -> dict:
+    def leave(self, ctx: EffectContext) -> EffectContext:
         """子樹非同步完成、上溯經過本節點時呼叫,回傳繼續往外層使用的 ctx。預設不變;
         AsOpponent 用它把 ctx["player"] 換回原本的效果擁有者。"""
         return ctx
 
-    def resume_choice(self, rt: Run, ctx: dict, value: Any, path: tuple, floor: int) -> None:
+    def resume_choice(self, rt: Run, ctx: EffectContext, value: Any, path: tuple, floor: int) -> None:
         """由 CHOICE_KEY 續體恢復(玩家回應了此節點建立的 pending)。預設與 resume 相同;
         同時會停在「擲硬幣子階段」與「玩家選擇」兩種停點的節點(CoinWithPaidReflip)才需要區分。"""
         self.resume(rt, ctx, value, path, floor)
@@ -1423,7 +1459,7 @@ class Standby(Effect):
         self.then.run(rt, ctx, path + (0,))
 
 
-def _flip(rt: Run, ctx: dict, path: tuple, count: int, flipper: int):
+def _flip(rt: Run, ctx: EffectContext, path: tuple, count: int, flipper: int):
     """擲幣並經過擲硬幣子階段。子階段同步結束時回傳結果;停在子階段的 pending 時回傳 None,
     之後由 effect_tree_resume 以 CONT_KEY 續體呼叫 path 節點的 resume(value=結果)。"""
     global _next_token
@@ -3458,9 +3494,9 @@ class AttackDamageAtLeast:
 
 def _battle_effect_damage(rt, ctx, items) -> None:
     """戰鬥中的效果傷害(game-engine「戰鬥中的效果傷害」):原因 battle_effect,處理完結束戰鬥;沒有對象時直接結束。"""
-    from ..engine import _start_damage, finish_battle_effect
+    from ..engine import _start_damage, end_battle
     if not items:
-        finish_battle_effect(rt.game, rt.batch)
+        end_battle(rt.game, rt.batch)
         return
     _start_damage(rt.game, rt.batch, items,
                   {"cause": "battle_effect", "source": ctx["source"], "source_player": ctx["player"],
@@ -5219,7 +5255,7 @@ def node_at(root: Effect, path) -> Effect:
     return node
 
 
-def _ascend(rt: Run, ctx: dict, path: tuple, floor: int) -> None:
+def _ascend(rt: Run, ctx: EffectContext, path: tuple, floor: int) -> None:
     """path 指向的節點已完成:上溯,解決各層 Sequence 中其後尚未執行的兄弟節點。"""
     root = EFFECTS[rt.effect_id]
     while len(path) > floor:
@@ -5236,7 +5272,7 @@ def _ascend(rt: Run, ctx: dict, path: tuple, floor: int) -> None:
         path = parent_path
 
 
-def _in_use(game, ctx: dict, fn) -> None:
+def _in_use(game, ctx: EffectContext, fn) -> None:
     """在 ctx 的效果編號下執行 fn(沒有時配發新的);結束後還原外層的編號(game-engine「效果編號」)。"""
     st = game.state
     if ctx.get(USE_KEY) is None:
@@ -5249,8 +5285,8 @@ def _in_use(game, ctx: dict, fn) -> None:
         st.current_use = outer
 
 
-def run_effect(game, batch, effect_id: str, ctx: dict) -> None:
-    """從根節點開始解決一個效果。"""
+def run_effect(game, batch, effect_id: str, ctx: EffectContext) -> None:
+    """從根節點開始解決一個效果。ctx 至少要有 player 與 source,其他入口鍵見 EffectContext。"""
     rt = Run(game, batch, effect_id)
     ctx = dict(ctx)
     _in_use(game, ctx, lambda: EFFECTS[effect_id].run(rt, ctx, ()))
