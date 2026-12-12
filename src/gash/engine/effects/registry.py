@@ -60,11 +60,11 @@ EVENT_CONDITION: dict[str, Callable] = {}
 @dataclass
 class SpellRider:
     on_declare: Callable | None = None    # 宣告時(擲硬幣等) fn(game, batch, player, side)
-    on_win: Callable | None = None        # 該側獲勝時(取代或附加於傷害) fn(game, batch, player)
+    # 勝負後處理的佇列中執行的掛鉤(RESOLUTION_HOOKS)一律以效果樹登記,handler 為 fn(game, batch, player, done=None)
+    on_win: Callable | None = None        # 攻擊方獲勝時;效果樹含 BattleExit 時由它處理傷害(on_win_handles_damage)
     on_damage: Callable | None = None     # 造成傷害後 fn(game, batch, player)
     counter: bool = False                 # 【反擊】防方獲勝時仍解決
     no_book_damage: bool = False          # 獲勝時不造成魔書傷害(改由 on_win 處理)
-    on_win_owns_damage: bool = False      # on_win 自行呼叫 _start_damage 處理完整傷害流程,呼叫後不再執行預設分支(S-036)
     damage_cap: int | None = None         # 傷害上限(S-032/S-034)
     injure_instead: bool = False          # 獲勝時負傷對手魔物代替魔書傷害(S-058)
     chooses_damage_target: bool = False   # 傷害對象由使用者選擇效果時決定,S-057 不改變(S-070)
@@ -75,7 +75,7 @@ class SpellRider:
     extra_cost: tuple | None = None       # 宣告時的追加費用 (step, max, power, damage):每 step 魔力 +power、傷害 +damage(S-067 / S-097)
     counter_damage_from_attack: bool = False  # 【反擊】傷害等於對手攻擊的傷害(S-061)
     fixed_total: dict | None = None       # 合計魔力固定值 {"attack": n, "defense": n},不加其他加成(S-087)
-    on_counter: Callable | None = None    # 【反擊】防方獲勝時取代預設的反擊傷害,自行處理到戰鬥結束 fn(game, batch, defender)(S-109)
+    on_counter: Callable | None = None    # 【反擊】防方獲勝時取代預設的反擊傷害 fn(game, batch, defender)(S-109)
     on_protected: Callable | None = None  # 此戰術攻擊的傷害被保護後 fn(game, batch, attacker)(S-112)
     # 以此戰術防禦時,於「効果の使用」的最後(雙方都 pass、魔力勝負前)解決的防禦效果;防禦已被無效時
     # 不執行。宣告時的擲幣結果由 on_declare 以 RememberInBattle 記下 fn(game, batch, defender)(S-025 等)
@@ -83,8 +83,7 @@ class SpellRider:
     power_per_count: tuple | None = None
     declare_condition: Any = None         # 宣告時的使用條件(條件規格,ctx 含 slot / side);不成立 spell.condition(S-146)
     once_per_turn: bool = False           # 「この術は1ターンに1回だけ使える」:同名戰術每回合 1 次(S-146)
-    # 攻擊戰術:魔力勝負攻擊失敗(防禦方獲勝、攻擊沒被無效)時;與防禦方的【カウンター】同時發生時由回合玩家選順序;
-    # 效果沒走到出口時由引擎接著處理(_run_on_lose)
+    # 攻擊戰術:魔力勝負攻擊失敗(防禦方獲勝、攻擊沒被無效)時;與防禦方的【カウンター】同時發生時由回合玩家選順序
     # fn(game, batch, attacker)(S-185;game-engine「攻擊失敗時的效果」)
     on_lose: Callable | None = None
     extra_cost_effect: str | None = None  # 追加費用改變效果時的選項文字種類(Ex-063)  # 戰術的魔力 = (計數規格, 每單位魔力):魔力勝負時依當下計數計算(S-143)
@@ -368,8 +367,11 @@ def spell_rider(number: str, **kwargs):
         raise ValueError(f"{number} 的 {', '.join(misplaced)} 不是效果掛鉤,不能傳效果樹")
     trees = {h: kwargs[h] for h in tree.RIDER_TREE_HOOKS
              if isinstance(kwargs.get(h), tree.Effect)}
+    legacy = [h for h in RESOLUTION_HOOKS if kwargs.get(h) is not None and h not in trees]
+    if legacy:   # 勝負後的處理以效果樹完成通知引擎(game-engine「勝負後處理的佇列」),不接受一般函式
+        raise ValueError(f"{number} 的 {', '.join(legacy)} 須以效果樹登記")
     for hook, root in trees.items():        # 先驗證樹與掛鉤是否被佔用
-        tree.validate_tree(root)
+        tree.validate_tree(root, hook)
         tree.check_free(number, f"rider.{hook}")
     # 用佔位值試建構,確認 kwargs 對 SpellRider 合法(拼錯的關鍵字在此就被拒絕)——
     # 此時尚未寫入 TREE_HOOKS / EFFECTS,失敗不留下任何痕跡。
@@ -377,7 +379,20 @@ def spell_rider(number: str, **kwargs):
     for hook, root in trees.items():        # 通過後才真正安裝樹,換成包裝後的 handler
         kwargs[hook] = tree.rider_hook(number, hook, root)
     SPELL_RIDERS[number] = SpellRider(**kwargs)
+    if "on_win" in trees and tree.contains_battle_exit(trees["on_win"]):
+        ON_WIN_DAMAGE.add(number)
     return SPELL_RIDERS[number]
+
+
+# 勝負後處理的佇列中執行的 rider 掛鉤(效果樹以 done 通知完成)
+RESOLUTION_HOOKS = ("on_win", "on_counter", "on_lose", "on_damage", "on_protected", "on_defense_damaged")
+
+# on_win 的效果樹含戰鬥出口節點(BattleExit)的卡:由效果樹處理攻擊的傷害,引擎不再造成預設的魔書傷害
+ON_WIN_DAMAGE: set[str] = set()
+
+
+def on_win_handles_damage(number: str | None) -> bool:
+    return number in ON_WIN_DAMAGE
 
 
 def spell_nonbattle(number: str, *, effect=None, when: Callable | None = None):

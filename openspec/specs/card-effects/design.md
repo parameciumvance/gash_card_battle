@@ -181,7 +181,7 @@ E-013 / S-057 仍以「擁有者攻擊時消耗」實作:兩張只能在自己�
 - 合計魔力:`reg.static_total_power`(Ex-036,`TotalPowerWhenBattlingWith`),依戰鬥中魔物的名稱判斷,戰術與魔物效果攻擊 / 防禦都加。
 - 本來費用的待命:`ScheduleNextSpellBonus(base_zero= / base_delta=)`,在 `_base_spell_cost_items` 套用(本來費用不低於 0,追加費用另計),`expires="next_battle"` 只作用於下一場戰鬥。PR-010 的 `spell_named` 費用也在這裡。
 - 擲幣次數:`Coin(count=<計數規格>)`,E-046 用 `OwnMamodoAndPartnerCount`;0 枚時不擲,以空結果分支。
-- 戰術附加效果:`SpellRider.on_counter`(【反擊】防方獲勝時取代預設的反擊傷害,S-109 擲幣;預設傷害為 `engine.counter_book_damage`)與 `on_protected`(此戰術攻擊的傷害被保護後,S-112;`_handle_choose` 在保護時標記 `ctx["protected"]`)。`AddSpellSelfBonus` 依 `on_declare` 的攻防方加此戰術的魔力(S-108)。
+- 戰術附加效果:`SpellRider.on_counter`(【反擊】防方獲勝時取代預設的反擊傷害,S-109 擲幣;預設傷害為 `engine.counter_book_damage`;沒有造成傷害的分支省略即可,不必寫結束戰鬥,見 effect-tree design「登記方式」)與 `on_protected`(此戰術攻擊的傷害被保護後,S-112;`_handle_choose` 在保護時標記 `ctx["protected"]`)。`AddSpellSelfBonus` 依 `on_declare` 的攻防方加此戰術的魔力(S-108)。
 - 其他:`AddPower(side="opponent")`(Ex-002)、`ReduceOwnMp`(E-049)、`NamedMamodoPowerBonus`(PR-003,依 `mamodo_name` 含視為ガッシュ・ベル者)、`NextStartPhase(own=True)`(M-067)、`reg.end_phase`(PR-011)。
 - 限制:`spell_block` 多了 `card` / `defense` 參數。`NO_SPELLS` 帶 `target_slot` 時只封鎖選定魔物名稱的戰術(E-047,`data["mamodo"]`);`NO_NAMED_SPELLS`(`data["mamodo"]`,PR-009)、`NO_DEFENSE_SPELL_SLOT`(P-043,`data["mamodo"]`)/ `NO_PROTECT_SLOT`(P-043,`target_slot`)分別屬於 spells / protect 分類;`NO_EVENTS`(P-042)不屬於可移除的分類。P-038 是常駐效果(`reg.opponent_event_lock`),在 `use_event` 檢查持有者的戰鬥階段,並列在作用中效果(`static` / `event_lock`)。
 - 強制保護:modifier `forced_protector`(Ex-047),在 `_protect_choice` 中該魔物在候選內就直接保護(事件 `protect_forced`)。

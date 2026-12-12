@@ -457,15 +457,23 @@ Python 的呼叫堆疊不能存進 state,所以誘發效果要決策時,不在�
 
 ## 戰鬥中的效果傷害與攻擊失敗時的效果(season6-spells-advanced)
 
-- **`battle_effect`**:戰鬥中由效果造成、不是攻擊也不是反擊的傷害(S-185 對自己的フェイン、S-191 對自己的魔書)。`_finish_damage` 與 `battle_counter` 同樣走 `_finish_battle_damage`,但那裡只對 `battle_attack` 觸發 `on_damage`、`on_protected`、`on_defense_damaged`,保護者入墓、P-027、S-079、M-031 的免疫也只看攻擊(與反擊),所以處理完只結束戰鬥。節點以 `tree._battle_effect_damage` 共用,沒有對象時直接結束戰鬥。
-- **`on_lose`**(攻擊戰術):防禦方獲勝、攻擊沒被無效時解決。與【カウンター】同時發生時,依規則書第 47 頁由回合玩家選順序(決策 `effect_order`,`_effect_order_resolver`);沒有反擊時不詢問。使用者先選了固定先處理反擊,後改為照規則書詢問(2026-12-06)。
-  - **後解決的一個延到 `_end_battle` 開頭**:記在 `battle.data["deferred_effect"]`(先 `on_lose` 時記 `"counter"`,先【カウンター】時記 `"lose"`)。`on_lose` 的效果傷害處理完由 `_finish_battle_damage` 結束戰鬥(沒有對象時由 `tree._battle_effect_damage` 呼叫 `end_battle`);【カウンター】的結束路徑很多(魔書傷害、合計 0、攻擊用的魔物已離場、`on_counter` 自訂),也都到 `_end_battle`。所以兩種順序都在 `_end_battle` 開頭取出記號(只執行一次)解決另一個,解決完再結束戰鬥。記號只在防禦方獲勝後的處理中設定。原本兩種順序各在不同地方接(`finish_battle_effect` / `_end_battle`),使用者認為不一致而統一(2026-12-09)。
-  - **`_end_battle` 是結束戰鬥的唯一入口**:開頭在遊戲已結束或戰鬥已不在時什麼都不做(不重複結束、不在敗北後執行「バトル後」的效果),原本由各呼叫端判斷;也在這裡取走 `lose_open`。原本另有 `finish_battle_effect` 做這兩件事,統一後併入(2026-12-09)。
-  - **保險**(`_run_on_lose`,兩種順序共用):執行前記 `lose_open`,`_end_battle` 會取出它。效果返回時若沒有等待中的決定、戰鬥還在、記號也還在(沒有開始傷害、也沒有走到出口),由引擎替它呼叫 `_end_battle`,所以 `on_lose` 的效果樹不必自己寫出口(S-185 沒有フェイン時就靠這個)。限制:效果停下來等選擇、選完後才沒走到出口的情況不在保險範圍內(例如提供「不使用」的選擇);那種卡仍要自己接出口。`on_win_owns_damage`、`on_counter` 仍要求效果樹自己結束戰鬥,尚未加保險。
+- **`battle_effect`**:戰鬥中由效果造成、不是攻擊也不是反擊的傷害(S-185 對自己的フェイン、S-191 對自己的魔書)。`_finish_damage` 與 `battle_counter` 同樣走 `_finish_battle_damage`,但那裡只對 `battle_attack` 排入 `on_damage`、`on_protected`、`on_defense_damaged`,保護者入墓、P-027、S-079、M-031 的免疫也只看攻擊(與反擊),所以處理完只推進勝負後的處理。節點以 `tree._battle_effect_damage` 共用。
+- **`on_lose`**(攻擊戰術):防禦方獲勝、攻擊沒被無效時解決。與【カウンター】同時發生時,依規則書第 47 頁由回合玩家選順序(決策 `effect_order`,`_effect_order_resolver` 依選擇排佇列);沒有反擊時不詢問。使用者先選了固定先處理反擊,後改為照規則書詢問(2026-12-06)。
   - 一般化的「同時誘發的順序」仍是 todo,這裡只處理 S-185 與【カウンター】。
 - **S-181 是【カウンター】**:效果文以自家規則補上【カウンター】(card-data「自家規則的卡片資料覆寫」),`counter=True`。防禦方的 `on_effects_end` 是同步的、不能停下等保護選擇,所以無效在那裡處理並記下 `damage_attacker`,對攻擊魔物的傷害由 `on_counter` 的 `CounterDamageAttackingMamodo`(`battle_counter`,M-031 依防禦方合計魔力判斷免疫)。曾另設 `on_defense_win`,後又讓 `on_counter` 不限【カウンター】;使用者認為不該多一個概念,改為補效果文(2026-12-06)。
 - **整場遊戲的待命**:`data["expires"] == "game"` 的待命不在回合結束時清除(PR-023 / PR-024 的 `thunder_book_flip`)。觸發點在 `_apply_damage_item` 的魔書分支,實際翻頁且沒有因此敗北之後(`_thunder_book_flip`):傷害來源是「雷」屬性的戰術卡時,消耗擁有者為受方對手的全部這種待命,各以 `turn_pages` 翻 `leaves` 張。
 - **`protect_discard_battle`**:S-218 正面時的持續效果(DUR_BATTLE,`data["spell"]`);`_maybe_discard_protector` 在保護這張戰術的傷害時,不論是否受到傷害都棄掉保護者。
 - **第 2 次費用 0**:`reg.second_use_free` / `SECOND_USE_FREE`;`_spell_cost_items` 最後在同頁本回合已用 1 次時加 `cost_zero` 明細(與 S-159 同為最終費用)。
 - **對魔物的反擊傷害不看傷害量**:`counter_damage_attacking_mamodo`(S-157、S-219)只要攻擊用的魔物在場就造成傷害,不經 `counter_damage_amount`。魔物受到傷害與傷害量無關,傷害欄與加值只影響魔書。原本(season5-mamodo-c2a)沿用魔書反擊的「合計為 0 就不造成傷害」,對魔物沒有意義,這次移除(使用者確認,2026-12-06)。
+
+## 勝負後處理的佇列(battle-resolution-queue)
+
+- **佇列**:`battle.data["steps"]`,每一步是純資料的 dict(`{"step": ...}`),快照與重跑照常可用。`_resolve_showdown` 依勝負排入(`_start_battle_steps`),`_next_battle_step` 取出最前面一步執行,佇列空了才 `_end_battle`。
+  - 攻擊方獲勝(含 S-100):`on_win`(有登記時)、`attack_damage`(`no_book_damage` 或 `reg.on_win_handles_damage` 時沒有)。`attack_damage` 是原本的預設分支:負傷代替(`_injure_instead_of_damage`)或 `attack_book_damage`。
+  - 防禦方獲勝:`on_lose`(攻擊沒被無效時)、`counter`(`_has_counter`:【カウンター】且防禦沒被無效);兩者都有時先問回合玩家(`effect_order`)。`counter` 執行 `on_counter`,沒有時為 `counter_book_damage`。
+  - 戰鬥傷害處理完(`_finish_battle_damage`,三種原因都是):`battle_attack` 時把 `on_protected`(被保護過)、`on_damage`(有造成傷害)、`on_defense_damaged`(有造成傷害、防禦戰術帶它且沒被無效)依此順序排到佇列最前面,步驟記下 `source` / `player` / `amount`;之後 `_battle_step_done`。
+- **一步完成的訊號只有兩種**:效果樹完成(rider 掛鉤以 `run_effect(..., done="battle_step_done")` 執行,effect-tree「效果樹的完成回呼」),或交出去的戰鬥傷害處理完(`_finish_battle_damage`)。引擎的傷害函式(`attack_book_damage`、`_injure_instead_of_damage`、`counter_book_damage`、`counter_damage_attacking_mamodo`)回傳是否開始了傷害;沒有開始(傷害 0、沒有對象)時由呼叫端直接 `_battle_step_done`。
+- **`_end_battle`** 只負責收尾,是結束戰鬥的唯一入口:遊戲已結束或戰鬥已不在時不做事(不重複結束、不在敗北後執行「バトル後」的效果)。
+- **`on_damage` 等的結束時機**:原本 `_finish_battle_damage` 執行 `on_damage` 後不看等待中的決定就結束戰鬥,S-039 / S-078 / S-206 的選擇與 S-004 / S-014 / S-037 的擲幣在 `battle_ended` 之後才進行;改為佇列的一步後,效果解決完才結束戰鬥(規則書第 47 頁,使用者同意,2026-12-12)。
+- **經過**:season6-spells-advanced 先以 `deferred_effect`(延到 `_end_battle` 開頭)處理 S-185 與【カウンター】的順序,並以 `_run_on_lose` 的保險(`lose_open`)補「效果樹沒走到出口」的情況;保險只涵蓋同步返回,`on_win` / `on_counter` 也沒有。battle-resolution-queue explore(2026-12-12)時使用者決定改成佇列加效果樹的完成回呼,兩者都移除。
 

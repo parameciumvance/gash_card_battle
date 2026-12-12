@@ -59,7 +59,7 @@
 
 ## 登記方式
 
-- 會執行動作的效果以效果樹登記:`reg.event`、`reg.spell_rider(on_declare / on_damage / on_win / on_defense_damaged)`、`reg.spell_nonbattle`、`reg.activated`、`reg.on_play`、`reg.on_discard`、`reg.start_phase`、`reg.trigger`。後面幾種的 `ctx` 含 `self_slot`,觸發器另含 `event`。
+- 會執行動作的效果以效果樹登記:`reg.event`、`reg.spell_rider(on_declare / on_damage / on_win / on_counter / on_lose / on_protected / on_defense_damaged / on_effects_end)`、`reg.spell_nonbattle`、`reg.activated`、`reg.on_play`、`reg.on_discard`、`reg.start_phase`、`reg.trigger`。後面幾種的 `ctx` 含 `self_slot`,觸發器另含 `event`。
 - `reg.mp_gain_replacement(number, effect=)`(M-089):`gain_mp` 中執行的替代效果樹,ctx 含 `recipient`、`amount`;以 `ReplaceMpGainRecipient` 表示替代成立。會停下時一樣列入 `reg.SUSPENDING_CARDS`。
 - `reg.end_phase_tree(number, effect=)`(M-092):`ScheduleEndPhaseTree` 排定的待命在結束階段解決的效果樹,樹尾接 `ContinueEndPhase` 回到結束階段,可以建立決策。這不是 `Standby.then`,不受「只能同步完成」的限制。
 - `reg.trigger` 的效果樹可以停下(`Choose` / `Coin`,P-041、M-099):登記時列入 `reg.SUSPENDING_CARDS`(與 `mp_gain_replacement` 共用)。誘發發生在 `game.emit` 內,不能只存續體;引擎以快照重跑處理(`game-engine/design.md`「誘發效果的中途決策」)。
@@ -71,6 +71,10 @@
 - 【ステイ】的無視效果以修正表示,不是限制:`ProtectAnyway`(`protect_anyway`,M-042 / E-031 / M-105)、`IgnoreSpellBlock`(`ignore_spell_block`,M-105;M-038 是常駐的 `reg.ignore_spell_block`)。
 - 不能主動宣告、由引擎在特定流程中詢問的魔物效果(`jammer`、`coin_reflip`)不登記為 `activated`:登記了快照就會給 `ability`,前端會顯示一個按了必被拒絕的「使用」按鈕,NPC 也會把它列為候選。
 - 登記是原子操作:先完成全部檢查才寫入;同卡同掛鉤重複登記一律拒絕。
+- **勝負後的掛鉤**(`reg.RESOLUTION_HOOKS`:`on_win`、`on_counter`、`on_lose`、`on_damage`、`on_protected`、`on_defense_damaged`)一律以效果樹登記;handler 多一個 `done` 參數,引擎以 `done="battle_step_done"` 執行,效果樹完成時推進勝負後處理的佇列(`game-engine/design.md`「勝負後處理的佇列」)。效果樹不必自己結束戰鬥,沒有傷害的分支省略或用 `Nothing`。
+- **完成回呼**:`run_effect(..., done=)` 把鍵名存進 `ctx["done"]`(隨續體保存)。根節點同步完成(`run` 回傳 True)或 `_ascend` 越過根節點(`floor == 0`)時,把完成時的 ctx 放進 `Run.completed`;`run_effect` / `resume` 在 `_in_use` 結束(效果編號還原)後由 `_finish_run` 呼叫一次。Standby 的脫離式子樹 `floor > 0`,不觸發。
+- **戰鬥出口節點 `BattleExit`**:開始戰鬥傷害、把這一步的完成交給傷害流程的節點(`AttackBookDamage`、`CounterBookDamage`、`CounterDamageAttackingMamodo`、`DamageOpponentBookAndAllMamodo`、`DamageOwnBookWithThisSpell`、`DamageOwnSlotInBattle`、`InjureOpponentMamodoInstead`)。開始傷害時回傳 False(效果樹不再續行、不算完成),沒有對象時回傳 True。`validate_tree(root, hook)` 檢查它只出現在 `BATTLE_EXIT_HOOKS`(`on_win`、`on_counter`、`on_lose`),且不在祖先 `Sequence` 的非末步、`RepeatWhile` 或待命的子樹中。原因是 `effect` 的傷害節點(`DamageChosenOpponentMamodo` 等)不結束戰鬥,不是出口。
+- `on_win` 含 `BattleExit` 時由效果樹處理攻擊的傷害(`reg.on_win_handles_damage`,登記時算好存在 `reg.ON_WIN_DAMAGE`),取代原本手寫的 `on_win_owns_damage` 旗標(battle-resolution-queue,2026-12-12)。獲勝時沒有魔書傷害、`on_win` 也沒有出口的卡用 `no_book_damage=True`(S-146、S-179、S-189 由原本的 `FinishAttackWithoutDamage` 改來)。
 - `registry.py` 仍接受舊的 `@reg.xxx` 裝飾器,只剩測試使用;新卡一律用效果樹。
 
 ## 已知限制

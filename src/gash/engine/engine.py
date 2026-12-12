@@ -3357,119 +3357,123 @@ def _resolve_showdown(game: Game, batch: list[dict]) -> None:
     rider = reg.SPELL_RIDERS.get(battle.attack_spell) if battle.attack_spell else None
     # S-100「魔力勝負の勝敗にかかわらず」:防方獲勝也照攻擊方獲勝解決(攻擊被無效時除外);勝負事件照實際結果
     if attacker_wins or (rider and rider.damage_regardless and not battle.attack_negated):
-        if rider and rider.on_win:
-            rider.on_win(game, batch, battle.attacker)
-        if st.phase == GAME_OVER:
-            return
-        if rider and rider.on_win_owns_damage:
-            return
-        # 獲勝時負傷代替魔書傷害(S-058 / S-057 待命旗標)
-        if (rider and rider.injure_instead) or battle.data.get("injure_instead"):
-            _injure_instead_of_damage(game, batch)
-            return
-        if rider and rider.no_book_damage:
-            finish_attack_without_damage(game, batch)
-        else:
-            attack_book_damage(game, batch)
+        steps = [{"step": "on_win"}] if rider and rider.on_win else []
+        if not (rider and (rider.no_book_damage or reg.on_win_handles_damage(battle.attack_spell))):
+            steps.append({"step": "attack_damage"})
+        _start_battle_steps(game, batch, steps)
         return
     # 防方獲勝(或攻擊無效):攻方效果無效;僅【カウンター】與攻擊失敗時的效果(S-185)解決
-    if rider and rider.on_lose and not battle.attack_negated:
-        if _defense_win_effect(game, battle) is not None:
-            # 與【カウンター】同時發生:由回合玩家選順序(規則書第 47 頁,game-engine「攻擊失敗時的效果」)
-            options = [{"value": "lose", "label": "end_phase_effect", "card": battle.attack_spell},
-                       {"value": "counter", "label": "end_phase_effect", "card": battle.defense_spell}]
-            st.pending = PendingChoice(kind="effect_order", player=st.turn_player, options=options)
-            game.emit(batch, "choice_required", kind="effect_order", player=st.turn_player, options=options)
-            return
-        _resolve_lose_first(game, batch)
+    lose = bool(rider and rider.on_lose and not battle.attack_negated)
+    counter = _has_counter(game, battle)
+    if lose and counter:
+        # 與【カウンター】同時發生:由回合玩家選順序(規則書第 47 頁,game-engine「攻擊失敗時的效果」)
+        options = [{"value": "lose", "label": "end_phase_effect", "card": battle.attack_spell},
+                   {"value": "counter", "label": "end_phase_effect", "card": battle.defense_spell}]
+        st.pending = PendingChoice(kind="effect_order", player=st.turn_player, options=options)
+        game.emit(batch, "choice_required", kind="effect_order", player=st.turn_player, options=options)
         return
-    _resolve_defense_win(game, batch)
-
-
-def _resolve_lose_first(game: Game, batch: list[dict]) -> None:
-    """先解決攻擊失敗時的效果;【カウンター】延到結束戰鬥前(_end_battle 開頭)解決。"""
-    game.state.battle.data["deferred_effect"] = "counter"
-    _run_on_lose(game, batch)
-
-
-def _run_on_lose(game: Game, batch: list[dict]) -> None:
-    """執行攻擊失敗時的效果。保險:效果返回時沒有開始傷害、沒有等待決定、也沒有走到出口(記號 lose_open 還在),
-    由引擎替它結束戰鬥(_end_battle),效果樹不必自己寫出口。"""
-    st = game.state
-    battle = st.battle
-    battle.data["lose_open"] = True
-    reg.SPELL_RIDERS[battle.attack_spell].on_lose(game, batch, battle.attacker)
-    if (st.pending is None and st.battle is battle and st.phase != GAME_OVER
-            and battle.data.get("lose_open")):
-        _end_battle(game, batch)
+    _start_battle_steps(game, batch, [{"step": "on_lose"}] * lose + [{"step": "counter"}] * counter)
 
 
 def _effect_order_resolver(game: Game, batch: list[dict], value, data) -> None:
     if value not in ("lose", "counter"):
         raise IllegalCommand("choose.invalid", "須選擇要先解決的效果")
     game.state.pending = None
-    if value == "lose":
-        _resolve_lose_first(game, batch)
-        return
-    game.state.battle.data["deferred_effect"] = "lose"   # 攻擊失敗時的效果延到結束戰鬥前(_end_battle 開頭)解決
-    _resolve_defense_win(game, batch)
+    steps = [{"step": "on_lose"}, {"step": "counter"}]
+    _start_battle_steps(game, batch, steps if value == "lose" else steps[::-1])
 
 
 reg.CHOICE_RESOLVERS["effect_order"] = _effect_order_resolver
 
 
-def _defense_win_effect(game: Game, battle: BattleState):
-    """防禦方獲勝(或攻擊被無效)後要解決的【カウンター】:on_counter 或預設的反擊傷害;
-    防禦已被無效、或不是【カウンター】時 None。"""
-    d_rider = reg.SPELL_RIDERS.get(battle.defense_spell) if battle.defense_spell else None
-    if d_rider is None or not d_rider.counter or battle.defense_negated:
-        return None
-    if d_rider.on_counter:                       # S-109:獲勝時才擲幣,由效果決定是否造成傷害
-        return lambda game, batch: d_rider.on_counter(game, batch, battle.defender)
-    return counter_book_damage
+# ---------------------------------------------------------------- 勝負後處理的佇列(game-engine「勝負後處理的佇列」)
+# battle.data["steps"]:魔力勝負之後尚未解決的效果與傷害(純資料),一步完成才進行下一步,空了才結束戰鬥。
+# 一步完成的訊號:效果樹完成(run_effect 的 done="battle_step_done"),或交出去的戰鬥傷害處理完(_finish_battle_damage)。
+
+def _start_battle_steps(game: Game, batch: list[dict], steps: list[dict]) -> None:
+    game.state.battle.data["steps"] = steps
+    _next_battle_step(game, batch)
 
 
-def _resolve_defense_win(game: Game, batch: list[dict]) -> None:
-    """防禦方獲勝(或攻擊被無效)後:解決【カウンター】(_defense_win_effect),沒有時結束戰鬥。"""
-    effect = _defense_win_effect(game, game.state.battle)
-    if effect is None:
+def _battle_step_done(game: Game, batch: list[dict], value=None, data=None) -> None:
+    """一步完成:進行下一步。遊戲已結束或戰鬥已不在時不做事。"""
+    _next_battle_step(game, batch)
+
+
+reg.CHOICE_RESOLVERS["battle_step_done"] = _battle_step_done
+
+
+def _next_battle_step(game: Game, batch: list[dict]) -> None:
+    st = game.state
+    battle = st.battle
+    if battle is None or st.phase == GAME_OVER:
+        return
+    steps = battle.data.get("steps") or []
+    if not steps:
         _end_battle(game, batch)
         return
-    effect(game, batch)
+    step = steps.pop(0)
+    kind = step["step"]
+    a_rider = reg.SPELL_RIDERS.get(battle.attack_spell) if battle.attack_spell else None
+    d_rider = reg.SPELL_RIDERS.get(battle.defense_spell) if battle.defense_spell else None
+    done = "battle_step_done"
+    if kind == "on_win":
+        a_rider.on_win(game, batch, battle.attacker, done=done)
+    elif kind == "on_lose":
+        a_rider.on_lose(game, batch, battle.attacker, done=done)
+    elif kind == "counter" and d_rider.on_counter:          # S-109:獲勝時才擲幣,由效果決定是否造成傷害
+        d_rider.on_counter(game, batch, battle.defender, done=done)
+    elif kind in ("on_protected", "on_damage"):             # 攻擊傷害處理完(_finish_battle_damage 排入)
+        getattr(reg.SPELL_RIDERS[step["source"]], kind)(game, batch, step["player"], done=done)
+    elif kind == "on_defense_damaged":
+        d_rider.on_defense_damaged(game, batch, battle.defender, step["amount"], done=done)
+    else:
+        if kind == "attack_damage":
+            # 獲勝時負傷代替魔書傷害(S-058 / S-057 待命旗標)
+            started = (_injure_instead_of_damage(game, batch)
+                       if (a_rider and a_rider.injure_instead) or battle.data.get("injure_instead")
+                       else attack_book_damage(game, batch))
+        else:                                                # counter:預設的反擊傷害
+            started = counter_book_damage(game, batch)
+        if not started:
+            _battle_step_done(game, batch)
 
 
-def end_battle(game: Game, batch: list[dict]) -> None:
-    _end_battle(game, batch)
+def _has_counter(game: Game, battle: BattleState) -> bool:
+    """防禦方獲勝(或攻擊被無效)後要解決【カウンター】:防禦戰術是【カウンター】且防禦沒被無效。"""
+    d_rider = reg.SPELL_RIDERS.get(battle.defense_spell) if battle.defense_spell else None
+    return bool(d_rider and d_rider.counter and not battle.defense_negated)
 
 
-def counter_book_damage(game: Game, batch: list[dict]) -> None:
-    """【反擊】的結算:防方以魔力勝負獲勝時,以防禦戰術的傷害對攻方魔書造成傷害(0 時直接結束戰鬥)。"""
+def counter_book_damage(game: Game, batch: list[dict]) -> bool:
+    """【反擊】的結算:防方以魔力勝負獲勝時,以防禦戰術的傷害對攻方魔書造成傷害。
+    開始傷害時回傳 True(完成由 _finish_battle_damage 通知);傷害為 0 時不做事、回傳 False。"""
     battle = game.state.battle
     d_rider = reg.SPELL_RIDERS.get(battle.defense_spell)
     amount = game.db[battle.defense_spell].damage or 0
     if d_rider and d_rider.counter_damage_from_attack:   # S-061:等於對手攻擊的傷害
         amount = _attack_damage_amount(game, battle)
     amount = counter_damage_amount(game, battle, amount)
-    if amount > 0:
-        _start_damage(game, batch,
-                      [{"kind": "book", "player": battle.attacker, "amount": amount}],
-                      {"cause": "battle_counter", "source": battle.defense_spell,
-                       "source_player": battle.defender})
-        return
-    _end_battle(game, batch)
+    if amount <= 0:
+        return False
+    _start_damage(game, batch,
+                  [{"kind": "book", "player": battle.attacker, "amount": amount}],
+                  {"cause": "battle_counter", "source": battle.defense_spell,
+                   "source_player": battle.defender})
+    return True
 
 
-def counter_damage_attacking_mamodo(game: Game, batch: list[dict]) -> None:
-    """S-157 / S-181 / S-219:防方以魔力勝負獲勝時,對攻擊用的魔物造成反擊傷害(可保護);那隻魔物已離場時直接結束戰鬥。
-    魔物受到傷害與傷害量無關,不看防禦戰術的傷害欄與加值(與攻擊打魔物時一樣帶 1)。"""
+def counter_damage_attacking_mamodo(game: Game, batch: list[dict]) -> bool:
+    """S-157 / S-181 / S-219:防方以魔力勝負獲勝時,對攻擊用的魔物造成反擊傷害(可保護);開始傷害時回傳 True,
+    那隻魔物已離場時不做事、回傳 False。魔物受到傷害與傷害量無關,不看防禦戰術的傷害欄與加值(與攻擊打魔物時一樣帶 1)。"""
     battle = game.state.battle
     slot = game.state.slot_by_uid(battle.attacker, battle.attack_slot)
     if slot is None:
-        _end_battle(game, batch)
-        return
+        return False
     _start_damage(game, batch,
                   [{"kind": "slot", "player": battle.attacker, "slot_uid": slot.uid, "amount": 1}],
                   {"cause": "battle_counter", "source": battle.defense_spell, "source_player": battle.defender})
+    return True
 
 
 def counter_damage_amount(game: Game, battle: BattleState, amount: int) -> int:
@@ -3501,42 +3505,33 @@ def _counter_damage_delta(game: Game, battle: BattleState) -> int:
                and names_of(m.data.get("mamodo")) & names)
 
 
-def attack_book_damage(game: Game, batch: list[dict]) -> None:
-    """攻擊方獲勝的預設結算:以攻擊的傷害對防方魔書造成傷害(0 時直接結束);S-069 / S-070 的效果也用。"""
+def attack_book_damage(game: Game, batch: list[dict]) -> bool:
+    """攻擊方獲勝的預設結算:以攻擊的傷害對防方魔書造成傷害;S-069 / S-070 的效果也用。
+    開始傷害時回傳 True(完成由 _finish_battle_damage 通知);傷害為 0 時不做事、回傳 False。"""
     battle = game.state.battle
     amount = _attack_damage_amount(game, battle)
-    if amount > 0:
-        _start_damage(game, batch,
-                      [{"kind": "book", "player": battle.defender, "amount": amount}],
-                      {"cause": "battle_attack", "source": battle.attack_spell,
-                       "source_player": battle.attacker, "amount": amount})
-        return
-    finish_attack_without_damage(game, batch)
+    if amount <= 0:
+        return False
+    _start_damage(game, batch,
+                  [{"kind": "book", "player": battle.defender, "amount": amount}],
+                  {"cause": "battle_attack", "source": battle.attack_spell,
+                   "source_player": battle.attacker, "amount": amount})
+    return True
 
 
-def finish_attack_without_damage(game: Game, batch: list[dict]) -> None:
-    """攻擊方獲勝但沒有造成傷害:直接結束戰鬥。"""
-    battle = game.state.battle
-    _finish_battle_damage(game, batch, {"cause": "battle_attack", "dealt": False,
-                                        "source": battle.attack_spell,
-                                        "source_player": battle.attacker})
-
-
-def _injure_instead_of_damage(game: Game, batch: list[dict]) -> None:
-    """獲勝時對宣告時選定的對手魔物(battle.data["injure_target"])造成傷害代替魔書傷害;
-    沒有對象或對象已離場時沒有這份傷害。"""
+def _injure_instead_of_damage(game: Game, batch: list[dict]) -> bool:
+    """獲勝時對宣告時選定的對手魔物(battle.data["injure_target"])造成傷害代替魔書傷害;開始傷害時回傳 True,
+    沒有對象或對象已離場時沒有這份傷害、回傳 False。"""
     st = game.state
     battle = st.battle
-    ctx = {"cause": "battle_attack", "source": battle.attack_spell,
-           "source_player": battle.attacker}
     target = st.slot_by_uid(battle.defender, battle.data.get("injure_target", -1)) \
         if battle.data.get("injure_target") is not None else None
     if target is None:
-        _finish_battle_damage(game, batch, {**ctx, "dealt": False})
-        return
+        return False
     _start_damage(game, batch,
-                  [{"kind": "slot", "player": battle.defender,
-                    "slot_uid": target.uid, "amount": 1}], ctx)
+                  [{"kind": "slot", "player": battle.defender, "slot_uid": target.uid, "amount": 1}],
+                  {"cause": "battle_attack", "source": battle.attack_spell, "source_player": battle.attacker})
+    return True
 
 
 def _damage_order_option(index: int, item: DamageItem) -> dict:
@@ -4160,21 +4155,11 @@ def _redo_field_keep(game: Game, batch: list[dict], offer: dict, number: str, sl
 
 
 def _end_battle(game: Game, batch: list[dict]) -> None:
-    """結束戰鬥的唯一入口。遊戲已結束或戰鬥已不在時什麼都不做(不重複結束);
-    取走 lose_open(_run_on_lose 的保險:效果已走到出口)。"""
+    """結束戰鬥的唯一入口(勝負後處理的佇列空了時由 _next_battle_step 呼叫)。
+    遊戲已結束或戰鬥已不在時什麼都不做(不重複結束)。"""
     st = game.state
     b = st.battle
     if b is None or st.phase == GAME_OVER:
-        return
-    b.data.pop("lose_open", None)
-    deferred = b.data.pop("deferred_effect", None)
-    if deferred is not None:
-        # 同時發生的效果(攻擊失敗時的效果與【カウンター】)由回合玩家選順序;先解決的一個不論從哪條路徑結束,
-        # 都在這裡接著解決另一個(只執行一次),兩者都解決完才結束戰鬥
-        if deferred == "lose":
-            _run_on_lose(game, batch)
-        else:
-            _resolve_defense_win(game, batch)
         return
     # 「このバトルの終了後」「このバトル後」的效果(S-068 / S-062):戰鬥結束時生效,攻擊被無效時不生效
     after = [sb for sb in st.standby if sb.kind == "after_battle"]
@@ -4554,26 +4539,26 @@ def _finish_damage(game: Game, batch: list[dict], ctx: DamageContext) -> None:
 
 
 def _finish_battle_damage(game: Game, batch: list[dict], ctx: DamageContext) -> None:
-    """戰鬥中的傷害處理完:battle_attack 觸發攻擊專屬的效果(on_protected / on_damage / on_defense_damaged),
-    之後一律結束戰鬥(_end_battle;延後的同時效果在那裡接著解決)。"""
+    """戰鬥中的傷害處理完:battle_attack 時把攻擊專屬的效果(on_protected / on_damage / on_defense_damaged,
+    依此順序)排到勝負後處理的佇列最前面;之後這一步完成(_battle_step_done)。"""
     battle = game.state.battle
-    if ctx["cause"] == "battle_attack" and ctx.get("protected"):
-        rider = reg.SPELL_RIDERS.get(ctx["source"]) if ctx.get("source") else None
-        if rider and rider.on_protected:
-            rider.on_protected(game, batch, ctx["source_player"])
-            if game.state.phase == GAME_OVER:
-                return
+    if battle is None or game.state.phase == GAME_OVER:
+        return
+    steps = []
+    rider = reg.SPELL_RIDERS.get(ctx["source"]) if ctx.get("source") else None
+    if ctx["cause"] == "battle_attack" and rider is not None:
+        if ctx.get("protected") and rider.on_protected:
+            steps.append({"step": "on_protected", "source": ctx["source"], "player": ctx["source_player"]})
+        if ctx.get("dealt") and rider.on_damage:
+            steps.append({"step": "on_damage", "source": ctx["source"], "player": ctx["source_player"]})
     if ctx["cause"] == "battle_attack" and ctx.get("dealt"):
-        rider = reg.SPELL_RIDERS.get(ctx["source"]) if ctx.get("source") else None
-        if rider and rider.on_damage:
-            rider.on_damage(game, batch, ctx["source_player"])
         # 防禦方以帶 on_defense_damaged 的戰術防禦卻仍被造成傷害(S-056)
-        if battle is not None and battle.defense_spell and not battle.defense_negated:
+        if battle.defense_spell and not battle.defense_negated:
             d_rider = reg.SPELL_RIDERS.get(battle.defense_spell)
             if d_rider and d_rider.on_defense_damaged:
-                d_rider.on_defense_damaged(game, batch, battle.defender,
-                                           ctx.get("amount", 0))
-    _end_battle(game, batch)
+                steps.append({"step": "on_defense_damaged", "amount": ctx.get("amount", 0)})
+    battle.data["steps"] = steps + (battle.data.get("steps") or [])
+    _battle_step_done(game, batch)
 
 
 # ---------------------------------------------------------------- 決策處理
