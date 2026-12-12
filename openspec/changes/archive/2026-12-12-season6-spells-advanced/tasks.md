@@ -14,4 +14,4 @@
 - [x] 3.1 快速測試組、相關瀏覽器測試、新 slow 測試;`openspec validate season6-spells-advanced --strict`。
 - [x] 3.2 Reconciliation:`card-effects/design.md`、`game-engine/design.md`、capability map。
 - [x] 3.3 todo.md:移除 season6-spells-advanced。
-- [ ] 3.4 使用者確認。
+- [x] 3.4 使用者確認(2026-12-12 歸檔合併;D5 的解讀未另行確認,維持 `Inferred`)。
