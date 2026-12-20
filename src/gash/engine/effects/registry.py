@@ -133,6 +133,9 @@ SCHEDULES_OWN_DISCARD: set[str] = set()
 # 戰術相容的規則: 場上魔物卡號 -> fn(game, player, slot, spell_card) -> bool(M-029「この魔物で『ザケル』を使える」)
 RULE_SPELL_COMPAT: dict[str, Callable] = {}
 
+# 放出的條件「自分の魔物N体がいるとき場に出せる」(M-126): 卡號 -> 自己場上需要的魔物數(石版状態的不算)
+PLAY_REQUIRES_MAMODO: dict[str, int] = {}
+
 # 同名魔物同場上限(未註冊=1;M-024=2)
 MAX_COPIES: dict[str, int] = {}
 MAX_PARTNERS: dict[str, int] = {}   # 魔物可裝的搭檔張數(預設 1;M-131「2枚までパートナーカードをつけられる」)
@@ -207,6 +210,7 @@ NO_OWN_SPELLS: set[str] = set()
 
 # 此卡在場上時,對手使用事件卡的費用增加量(M-040)
 OPPONENT_EVENT_COST: dict[str, int] = {}
+OPPONENT_EVENT_COST_OWN_BATTLE: set[str] = set()   # 上面的增加只在持有者的戰鬥階段(M-111)
 
 # 此卡在場上時,持有者看得到對手翻開的頁(P-024)
 REVEAL_OPPONENT_PAGES: set[str] = set()
@@ -235,6 +239,8 @@ BLOCK_TURN_BACK_EFFECTS: set[str] = set()   # 戰鬥階段中雙方不能使用�
 MP_ZERO_BONUS: dict[str, int] = {}          # 自己的效果使對手 MP 從 1 以上變 0 時,自己 MP 增加(M-094)
 OPPONENT_FREE_EVENT_COST: dict[str, int] = {}  # 對手以費用 0 使用的事件卡費用變成此值(M-098)
 FREE_EVENTS_AT_ZERO_MP: dict[str, int] = {}    # 自己 MP 0 時,費用此值以下的事件卡費用 0(M-101)
+
+BLOCK_FREE_EVENTS: set[str] = set()            # 對手不能使用費用 0 的事件卡(M-110)
 
 # pending choice 的解決器: key -> fn(game, batch, choice_value, data)
 CHOICE_RESOLVERS: dict[str, Callable] = {}
@@ -482,7 +488,7 @@ PASSIVE_TABLES = ("START_PHASE", "END_PHASE", "STATIC_POWER", "STATIC_SPELL_POWE
                   "BLOCK_DISCARDED_NAMES", "BOOK_HIDDEN", "BLOCK_OWN_MAMODO_DISCARD", "BLOCK_TURN_BACK", "BLOCK_EFFECT_PAGE_TURN", "OUTSIDE_PAGE_LOCK", "ATTACK_LOST_MP", "COIN_THROWN_MP", "PARTNER_DISCARD_GUARD", "BATTLE_PHASE_MP_LOCK",
                   "BLOCK_OPPONENT_FAMILY", "OPPONENT_EVENT_LOCK", "FAMILY_ATTR_SPELLS", "ATTACK_SPELL_COST_DOWN", "BLOCK_OPPONENT_BOOK_DAMAGE",
                   "BLOCK_OPPONENT_COIN_CHANGE", "BLOCK_TURN_BACK_EFFECTS", "MP_ZERO_BONUS", "OPPONENT_FREE_EVENT_COST",
-                  "FREE_EVENTS_AT_ZERO_MP", "KEEP_UNDER_ON_DISCARD", "MP_CAP", "MP_GAIN_REPLACEMENT")
+                  "FREE_EVENTS_AT_ZERO_MP", "BLOCK_FREE_EVENTS", "KEEP_UNDER_ON_DISCARD", "MP_CAP", "MP_GAIN_REPLACEMENT")
 
 
 def has_passive(number: str | None) -> bool:
@@ -720,11 +726,13 @@ def cannot_protect(number: str):
     CANNOT_PROTECT.add(number)
 
 
-def opponent_event_cost(number: str, amount: int):
-    """此卡在場上時,對手使用事件卡的費用 +amount(M-040)。"""
+def opponent_event_cost(number: str, amount: int, *, own_battle_phase: bool = False):
+    """此卡在場上時,對手使用事件卡的費用 +amount(M-040);own_battle_phase 時只在持有者的戰鬥階段(M-111)。"""
     if number in OPPONENT_EVENT_COST:
         raise ValueError(f"{number} 的 opponent_event_cost 已登記")
     OPPONENT_EVENT_COST[number] = amount
+    if own_battle_phase:
+        OPPONENT_EVENT_COST_OWN_BATTLE.add(number)
 
 
 def reveal_opponent_pages(number: str):
@@ -817,6 +825,17 @@ def opponent_free_event_cost(number: str, cost: int):
 def free_events_at_zero_mp(number: str, max_cost: int):
     """「このカードが場にある→」自分のMPが0のとき、コスト max_cost までのイベントカードをコスト0で使える(M-101)。"""
     FREE_EVENTS_AT_ZERO_MP[number] = max_cost
+
+
+def block_free_events(number: str):
+    """「このカードが場にある→」相手は、コスト0で使うイベントカードを使えない(M-110);以實際使用的費用判斷。"""
+    BLOCK_FREE_EVENTS.add(number)
+
+
+def play_requires_mamodo(number: str, count: int):
+    """「自分の魔物 count 体がいるとき場に出せる」(M-126):卡片的規則文字,以效果放出時也要符合
+    (判斷見 engine.deploy_requirement_unmet)。"""
+    PLAY_REQUIRES_MAMODO[number] = count
 
 
 def block_turn_back(number: str):

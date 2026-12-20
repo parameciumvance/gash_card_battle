@@ -529,3 +529,10 @@ Python 的呼叫堆疊不能存進 state,所以誘發效果要決策時,不在�
 - **`on_damage` 等的結束時機**:原本 `_finish_battle_damage` 執行 `on_damage` 後不看等待中的決定就結束戰鬥,S-039 / S-078 / S-206 的選擇與 S-004 / S-014 / S-037 的擲幣在 `battle_ended` 之後才進行;改為佇列的一步後,效果解決完才結束戰鬥(規則書第 47 頁,使用者同意,2026-12-12)。
 - **經過**:season6-spells-advanced 先以 `deferred_effect`(延到 `_end_battle` 開頭)處理 S-185 與【カウンター】的順序,並以 `_run_on_lose` 的保險(`lose_open`)補「效果樹沒走到出口」的情況;保險只涵蓋同步返回,`on_win` / `on_counter` 也沒有。battle-resolution-queue explore(2026-12-12)時使用者決定改成佇列加效果樹的完成回呼,兩者都移除。
 
+## 放出條件與費用 0 的事件卡(season6-mamodo-a)
+
+- **放出條件**:`reg.play_requires_mamodo(number, count)`(M-126)由 `deploy_requirement_unmet(game, player, number, extra)` 判斷,以 `active_slots` 計數。所有放出魔物的路徑共用:`play_block`(指令、快照與 E-044)、`DeployableMamodoInOwnBook`(從魔書放出的效果)、棄牌區的兩個選項規格、`_mamodo_gone_processing`(結束階段的強制放出)、`play_mamodo_from_book`(防禦性)。新增放出魔物的路徑時也要接上。
+  - `extra` 只給 Ex-046 判斷「放出第 1 隻後有沒有第 2 隻可放」;W 魔物放出時棄掉底下的魔物,數量不變,所以第 1 隻是 W 魔物時不加。
+- **第 1 頁**:`deck.first_page_blocked(card)` 由登記推導(放出條件、疊放、W 魔物),`validate_deck` 與 `/api/meta` 的 `first_page_blocked` 共用;前端只比對清單。疊放與 W 魔物原本沒有檢查,使用者同意一起修(2026-12-20)。
+- **費用 0 的事件卡**(M-110):`event_use_block` 算出最終費用(`event_cost`,含 M-111 → M-101 → M-098)後判斷,一般使用、任意頁使用與事件卡的干擾(Ex-096)都經過這裡。
+- `reg.opponent_event_cost(..., own_battle_phase=True)`(M-111)只在持有者的戰鬥階段計入。

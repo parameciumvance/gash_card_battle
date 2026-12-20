@@ -419,6 +419,17 @@ class OwnFieldHas:
 
 
 @dataclass(frozen=True)
+class OwnFieldHasNames:
+    """自己場上有每一個名稱的魔物(M-127「自分の『キャンチョメ』と『ティオ』がいれば」):W 魔物一隻可以符合
+    兩個名稱;石版状態的也算在場(不是數數量)。"""
+    names: tuple
+
+    def test(self, game, ctx) -> bool:
+        present = set().union(*(families(game, s) for s in game.state.players[ctx["player"]].slots))
+        return set(self.names) <= present
+
+
+@dataclass(frozen=True)
 class HeadsCount:
     """恰好 count 次正面(E-005 的三分支需精確計數,而非門檻)。"""
     count: int = 0
@@ -878,6 +889,63 @@ class OwnPartneredMamodo:
 
 
 @dataclass(frozen=True)
+class OwnPartnersToDiscard:
+    """選自己場上任意張搭檔來棄掉時的下一個選項(M-118「好きなだけ選び」):排除已選的(ctx[picked]),
+    並提供結束選擇;還沒選任何一張時標為 pick_none(前端先確認)。沒有可選的、已結束選擇(ctx[bind] 為 None)
+    或搭檔不能被棄掉(M-107)時沒有選項。選項值見 primitives.partner_option。"""
+    bind: str = "partner"
+    picked: str = "picked_partners"
+
+    def options(self, game, ctx) -> list[dict]:
+        from ..engine import partner_discard_blocked
+        if ctx.get(self.bind, "") is None or partner_discard_blocked(game, ctx["player"]):
+            return []
+        picked = ctx.get(self.picked, ())
+        out = [o for o in OwnPartneredMamodo().options(game, ctx) if o["value"] not in picked]
+        if not out:
+            return []
+        return out + [{"value": None, "label": "pick_done", "count": len(picked)} if picked
+                      else {"value": None, "label": "pick_none"}]
+
+    def validate(self, game, ctx, value) -> None:
+        from ..engine import IllegalCommand
+        if value not in [o["value"] for o in self.options(game, ctx)]:
+            raise IllegalCommand("choose.invalid", "須選擇自己場上還沒選的搭檔卡,或結束選擇")
+
+
+@dataclass(frozen=True)
+class RememberPickedPartner(Effect):
+    """把 OwnPartnersToDiscard 選中的搭檔記入 ctx[picked];選擇結束時不記。"""
+    bind: str = "partner"
+    picked: str = "picked_partners"
+
+    def run(self, rt, ctx, path):
+        if ctx[self.bind] is not None:
+            ctx[self.picked] = [*ctx.get(self.picked, ()), ctx[self.bind]]
+        return True
+
+
+@dataclass(frozen=True)
+class DiscardPickedPartnersForMp(Effect):
+    """依序棄掉 ctx[picked] 的自己的搭檔,之後自己 MP 增加實際棄掉的張數 × per(M-118)。"""
+    per: int = 1
+    picked: str = "picked_partners"
+
+    def run(self, rt, ctx, path):
+        from ..engine import gain_mp
+        game, player = rt.game, ctx["player"]
+        # 先全部對應到 (slot, 卡):一隻魔物裝 2 張時,棄掉 1 張後選項值的格式會變(primitives.partner_value)
+        chosen = [chosen_partner(game, player, value) for value in ctx.get(self.picked, ())]
+        count = 0
+        for slot, card in chosen:
+            if slot is not None and slot.partner_of(card) is not None:
+                discard_partner(game, rt.batch, player, slot, card, ctx["source"])
+                count += slot.partner_of(card) is None
+        gain_mp(game, rt.batch, player, count * self.per, ctx["source"], by=player)
+        return True
+
+
+@dataclass(frozen=True)
 class OpponentMamodoExcept:
     """對手場上的魔物,名稱為 name 的除外(P-027「ゾボロン」以外)。選項值為 slot UID。"""
     name: str
@@ -1070,10 +1138,11 @@ class OpponentDiscardedPartner:
 
 @dataclass(frozen=True)
 class PartnerDiscardedThisTurn:
-    """棄牌堆中本回合入墓的搭檔卡,且其家族魔物在場上尚有空位(尚未裝備搭檔)。"""
+    """棄牌堆中本回合入墓的搭檔卡,且其家族魔物在場上尚有空位(尚未裝備搭檔)。
+    name:指定時只列名稱完全相符的搭檔(M-113「ナゾナゾ博士」)。"""
+    name: str = ""
 
-    @staticmethod
-    def _targets(game, player) -> list[dict]:
+    def _targets(self, game, player) -> list[dict]:
         from ..engine import discard_return_blocked, name_deploy_blocked
         if discard_return_blocked(game, player):   # M-085
             return []
@@ -1082,6 +1151,8 @@ class PartnerDiscardedThisTurn:
         for i, number in enumerate(ps.discard):
             card = game.db[number]
             if card.type != PARTNER or number not in ps.discarded_this_turn:
+                continue
+            if self.name and card.name_ja != self.name:
                 continue
             if name_deploy_blocked(game, player, card):   # Ex-053:本回合入墓的搭檔本身就同名
                 continue
@@ -1132,11 +1203,13 @@ class OpponentPartneredMamodo:
 @dataclass(frozen=True)
 class DeployableMamodoInOwnBook:
     """自己魔書中可放出的魔物頁(E-012):場上未滿;變身後的魔物需場上有其變身前魔物,
-    其餘不得與場上魔物同名。選項值為頁碼。"""
+    其餘不得與場上魔物同名;M-126 還要有足夠的魔物。選項值為頁碼。"""
 
     @staticmethod
-    def _targets(game, player) -> list[dict]:
-        from ..engine import MAX_FIELD_MAMODO, name_deploy_blocked, own_book_pages, same_name_in_play
+    def _targets(game, player, extra: int = 0) -> list[dict]:
+        """extra:放出條件的魔物數要多算的數量(Ex-046 判斷第 2 張時算進第 1 隻)。"""
+        from ..engine import (MAX_FIELD_MAMODO, deploy_requirement_unmet, name_deploy_blocked, own_book_pages,
+                              same_name_in_play)
         from ..cards import MAMODO
         from ..engine import w_place_block
         ps = game.state.players[player]
@@ -1151,7 +1224,7 @@ class DeployableMamodoInOwnBook:
                 if w_place_block(game, player, card) is None:
                     out.append(page_option(player, p, number))
                 continue
-            if full:
+            if full or deploy_requirement_unmet(game, player, number, extra):   # M-126
                 continue
             if number in reg.STACK_ON:
                 if stack_base(game, player, number) is None:
@@ -1169,7 +1242,22 @@ class DeployableMamodoInOwnBook:
 
     def options(self, game, ctx) -> list[dict]:
         from ..engine import MAX_FIELD_MAMODO
-        targets = self._targets(game, ctx["player"])
+        targets = self._filtered(game, ctx)
+        if self.pair:
+            if len(game.state.players[ctx["player"]].slots) + 2 > MAX_FIELD_MAMODO:
+                return []
+
+            def name(t):
+                return game.db[t["card"]].related_mamodo   # ( ) 內不同也算同名
+            after_one_more = self._filtered(game, ctx, extra=1)
+            # W 魔物放出時棄掉底下的魔物,場上的數量不變
+            targets = [t for t in targets
+                       if any(o["value"] != t["value"] and name(o) != name(t)
+                              for o in (targets if game.db[t["card"]].w_names else after_one_more))]
+        return targets
+
+    def _filtered(self, game, ctx, extra: int = 0) -> list[dict]:
+        targets = self._targets(game, ctx["player"], extra)
         if self.exclude:
             targets = [t for t in targets if t["value"] not in ctx.get(self.exclude, ())]
         if self.name:
@@ -1178,12 +1266,6 @@ class DeployableMamodoInOwnBook:
             targets = [t for t in targets if t["card"] not in reg.STACK_ON]
         if self.stone_tablet:
             targets = [t for t in targets if game.db[t["card"]].stone_tablet]
-        if self.pair:
-            if len(game.state.players[ctx["player"]].slots) + 2 > MAX_FIELD_MAMODO:
-                return []
-            names = {t["value"]: game.db[t["card"]].related_mamodo for t in targets}   # ( ) 內不同也算同名
-            targets = [t for t in targets
-                       if any(o["value"] != t["value"] and names[o["value"]] != names[t["value"]] for o in targets)]
         return targets
 
     def validate(self, game, ctx, value) -> None:
@@ -5854,8 +5936,8 @@ class MamodoDiscardedThisTurn:
     @staticmethod
     def _targets(game, player) -> list[dict]:
         from ..cards import MAMODO
-        from ..engine import (MAX_FIELD_MAMODO, discard_return_blocked, name_deploy_blocked, same_name_in_play,
-                              w_place_block)
+        from ..engine import (MAX_FIELD_MAMODO, deploy_requirement_unmet, discard_return_blocked,
+                              name_deploy_blocked, same_name_in_play, w_place_block)
         ps = game.state.players[player]
         if discard_return_blocked(game, player):
             return []
@@ -5876,7 +5958,7 @@ class MamodoDiscardedThisTurn:
                 if w_place_block(game, player, card) is None:
                     out.append(discard_option(player, i, number))
                 continue
-            if full:
+            if full or deploy_requirement_unmet(game, player, number):   # M-126
                 continue
             if number in reg.STACK_ON:
                 if stack_base(game, player, number) is None:
@@ -5906,7 +5988,8 @@ class OwnDiscardMamodoNamed:
 
     def options(self, game, ctx) -> list[dict]:
         from ..cards import MAMODO
-        from ..engine import MAX_FIELD_MAMODO, discard_return_blocked, name_deploy_blocked, same_name_in_play
+        from ..engine import (MAX_FIELD_MAMODO, deploy_requirement_unmet, discard_return_blocked,
+                              name_deploy_blocked, same_name_in_play)
         player = ctx["player"]
         ps = game.state.players[player]
         if discard_return_blocked(game, player) or len(ps.slots) >= MAX_FIELD_MAMODO:
@@ -5915,6 +5998,8 @@ class OwnDiscardMamodoNamed:
         for i, number in enumerate(ps.discard):
             card = game.db[number]
             if card.type != MAMODO or card.name_ja != self.name or name_deploy_blocked(game, player, card):
+                continue
+            if deploy_requirement_unmet(game, player, number):   # M-126
                 continue
             if number in reg.STACK_ON:
                 if stack_base(game, player, number) is None:

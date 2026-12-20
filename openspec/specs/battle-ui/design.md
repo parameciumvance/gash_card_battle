@@ -564,3 +564,8 @@ Anim.apply(events, prevState, renderFn, actor)   每批事件排隊,前一批播
 - `choiceLabel` 的 `extra_cost`:魔力與傷害都有時沿用 `choice.extra_cost`;只有一項時用 `choice.extra_cost_power` / `choice.extra_cost_damage`。原因是 S-183 每 1 費用只加傷害,原寫法會出現「魔力 +0」;S-097 原本的「傷害 +0」一併消失。
 - 非反擊的防禦由引擎把追加的傷害設為 0(card-effects「非反擊防禦不提供增加傷害的選項」),前端照選項的數值顯示,不另外判斷攻防。
 - S-204 的效果選項沿用 `damage_plus_one`,新增 `power_plus_2000`(「魔力 +2000」)。
+
+## 選任意張卡的決策(season6-mamodo-a)
+
+- M-118 逐張選:已選的卡從選項移除,結束選擇的按鈕寫出已選張數(`pick_done`)。還沒選任何一張時引擎把結束選項標為 `pick_none`,`choosePick` 看到它就先以 `showDialog` 確認(使用者要求的防呆,2026-12-20)。確認只在前端:引擎照常接受,NPC 與逾時代打不受影響。
+- M-110 的停用原因由快照的作用中效果(`free_event_lock`)與該頁的費用推得,不另加快照欄位。

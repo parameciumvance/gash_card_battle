@@ -110,6 +110,10 @@ function validateDeckPages(pages) {
   if (pages[0] && CARDS[pages[0]].type !== "mamodo") {
     errors.push({ key: "deck.err.first_page", params: {} });
   }
+  // 準備階段放不出的魔物(需要場上已有魔物);清單由伺服器提供(deck.first_page_blocked),規則不在前端重複
+  if (pages[0] && (META.first_page_blocked || []).includes(pages[0])) {
+    errors.push({ key: "deck.err.first_page_condition", params: { card: pages[0] } });
+  }
   if (pages[31] && CARDS[pages[31]].type !== "spell") {
     errors.push({ key: "deck.err.last_page", params: {} });
   }

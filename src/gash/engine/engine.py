@@ -609,11 +609,14 @@ def event_limit(game: Game, player: int) -> int:
 
 def event_cost_breakdown(game: Game, player: int, card: CardDef, any_page_delta: int = 0,
                          any_page_source: str | None = None) -> tuple[int, list[dict]]:
-    """事件卡的費用與逐項明細:卡面費用 + 對手場上 M-040 等的加成(效果被禁的不算)+ 從其他頁使用的增減(Ex-037);
+    """事件卡的費用與逐項明細:卡面費用 + 對手場上 M-040 / M-111 等的加成(效果被禁的不算)+ 從其他頁使用的增減(Ex-037);
     之後自己 MP 0 時 M-101 使費用 1 以下的變 0,最後對手的 M-098 使費用 0 的變 2(card-effects「事件卡的費用調整」)。"""
     items = [_item("card", card.number, card.cost or 0)]
     for s in game.state.players[1 - player].slots:
         amount = reg.OPPONENT_EVENT_COST.get(s.top, 0)
+        if s.top in reg.OPPONENT_EVENT_COST_OWN_BATTLE and not (
+                in_battle_phase(game) and game.state.turn_player == 1 - player):   # M-111:持有者的戰鬥階段
+            continue
         if amount and not card_effect_blocked(game, 1 - player, s, s.top):
             items.append(_item("opponent_event", s.top, amount))
     if any_page_delta:
@@ -1293,6 +1296,7 @@ PLAY_BLOCK_MESSAGES = {
     "not_field_card": "只能放出魔物、搭檔或 MJ12 卡",
     "discarded_name": "對手的效果使你不能放出與本回合棄掉的卡同名的卡",
     "own_discard_blocked": "對手的效果使你不能棄掉自己場上的魔物,不能放出 W 魔物",
+    "needs_mamodo": "自己場上的魔物數量不足,不能放出這張卡",
 }
 
 
@@ -1413,6 +1417,13 @@ def partner_attach_blocked(game: Game, player: int, slot: MamodoSlot) -> bool:
     return any(m.flag == NO_PARTNER_ATTACH and m.target_slot == slot.uid for m in _restrictions(game, player))
 
 
+def deploy_requirement_unmet(game: Game, player: int, number: str, extra: int = 0) -> bool:
+    """「自分の魔物N体がいるとき場に出せる」的條件不成立(M-126)。所有放出魔物的路徑共用;石版状態的不算
+    (game-engine「石版状態與魔物數量」)。extra 為判斷時要多算的魔物數(Ex-046 先放出的第 1 隻)。"""
+    need = reg.PLAY_REQUIRES_MAMODO.get(number, 0)
+    return len(active_slots(game.state.players[player].slots)) + extra < need
+
+
 def play_block(game: Game, player: int, number: str) -> str | None:
     """放出 number 被擋時回傳錯誤碼(不含 "play." 前綴),否則 None。只看卡片與場面,不含時機;
     play_card 指令與快照共用(battle-api「魔書中卡片的放出可否」)。"""
@@ -1429,6 +1440,8 @@ def play_block(game: Game, player: int, number: str) -> str | None:
             if schedule_own_discard_blocked(game, player, number):
                 return "own_discard_blocked"        # P-048(M-047)
             return None if stack_base(game, player, number) is not None else "no_base"
+        if deploy_requirement_unmet(game, player, number):
+            return "needs_mamodo"                   # M-126
         if len(ps.slots) >= MAX_FIELD_MAMODO:
             return "field_full"
         if same_name_copies(game, player, card) >= reg.MAX_COPIES.get(number, 1):
@@ -1719,6 +1732,8 @@ def event_use_block(game: Game, player: int, number: str, any_page: Standby | No
     if condition and not condition(game, player):
         return "event.condition", "不符合此事件卡的使用條件"
     cost = event_cost(game, player, card, any_page.data.get("cost_delta", 0) if any_page else 0)
+    if cost == 0 and _field_cards(game, 1 - player, reg.BLOCK_FREE_EVENTS):
+        return "event.free_cost_blocked", "對手的效果使你不能使用費用 0 的事件卡"   # M-110
     if st.players[player].mp < cost:
         return "event.mp", "MP 不足"
     return None
@@ -5036,6 +5051,7 @@ def _mamodo_gone_processing(game: Game, batch: list[dict], player: int, next_sta
         candidates = [p for p in ps.open_pages()
                       if game.db[ps.card_at(p)].type == MAMODO
                       and ps.card_at(p) not in reg.STACK_ON
+                      and not deploy_requirement_unmet(game, player, ps.card_at(p))        # M-126
                       and not name_deploy_blocked(game, player, game.db[ps.card_at(p)])]   # Ex-053(使用者決定)
         if len(candidates) == 1:
             _deploy_mamodo_from_page(game, batch, player, candidates[0])

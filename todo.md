@@ -1,8 +1,10 @@
 - released level 5/16
-  - season6-mamodo(M-108〜M-130、PR-025)
+  - season6-mamodo-b 石版三體(M-115、M-116、M-117、M-119、M-120):先決定「効果を使えない」的範圍
+  - season6-mamodo-c(M-108、M-121、M-123、M-124、M-128、M-129、PR-025)
+  - season6-mamodo-d(M-125)
   - season6-partners-events(P-057〜P-070、E-061〜E-070、PR-019〜PR-022)
   - season6-victoream(S-211〜S-214)
-  - season6-retarget-jammer(M-109)、season6-discard-abilities(E-069)、season6-open
+  - season6-retarget-jammer(M-109;先決定能否在戰鬥中用、不符原條件時能否改選)、season6-discard-abilities(E-069)、season6-open
 - history
 - 遊戲內回報(意見回報方案 B):對局中直接送出,自動附上快照與事件記錄,由 VPS 轉成 GitHub issue 或 Discord;防濫用(限流、Turnstile)
 - NPC 行程池(npc-decide-off-loop 之後,2026-12-02):NPC 已改在別的執行緒思考,一個 NPC 長時間思考時不再卡住所有房間;但受 GIL 限制,多個 NPC 同時思考時事件迴圈延遲改善有限(本機真實停頓 8 間最大 237 → 258ms)。上線後以 `tools/vps.py status` 看 `runtime` 的事件迴圈延遲與 NPC 思考時間,p95 明顯變高或常出現 WARNING 時,再評估行程池(正式站 2 顆 vCPU)

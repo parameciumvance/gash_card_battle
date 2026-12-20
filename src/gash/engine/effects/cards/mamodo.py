@@ -7,6 +7,8 @@ from ...state import (
 )
 from .. import registry as reg
 from ..tree import (
+    DiscardPickedPartnersForMp, OwnFieldHasNames, OwnPartnersToDiscard, PartnerDiscardedThisTurn,
+    PetrifyChosenOpponentMamodo, RememberPickedPartner, RepeatWhile,
     GrantStoneTabletsAttack,
     AdjustAttrSpellDamageThisBattle, ProtectorsOfSelfDiscardedThisTurn, ScheduleNoProtectOwnSpellNextBattle,
     SelfAttackedInPreviousOwnTurn, UsedNonCommandSpellThisTurn,
@@ -491,10 +493,57 @@ reg.activated("M-106", mode="mp", mp_cost=1, timing="nonbattle", own_turn=True, 
 reg.activated("M-107", mode="mp", mp_cost=1, timing="nonbattle",
               effect=RestrictBothPlayers(flag=PARTNER_NO_DISCARD, duration=DUR_TURN))
 
+# M-110:以實際使用的費用判斷(增減後為 0 才不能用,官方 FAQ);帶干擾圖示的事件卡也算(使用者 2026-12-20)
+reg.block_free_events("M-110")
+reg.opponent_event_cost("M-111", 2, own_battle_phase=True)
+# 使用時就選好魔物,下一回合「このカードが場にある→」也不能用(比照 S-074)
+reg.activated("M-112", mode="mp", mp_cost=1, timing="nonbattle", condition=HasOptions(OpponentMamodo()),
+              effect=Choose(
+    OpponentMamodo(), bind="choice", prompt="pick_opponent_mamodo",
+    then=Standby(
+        NextStartPhase(), expires="next_start", restricts=("mamodo_effects",),
+        then=LockChosenOpponentMamodo(flag=MAMODO_EFFECTS_LOCKED),
+    ),
+))
+# 同 E-022,只限「ナゾナゾ博士」(名稱完全相符);沒有可放出的時不能使用
+M113_PARTNER = PartnerDiscardedThisTurn(name="ナゾナゾ博士")
+reg.activated("M-113", mode="mp", mp_cost=1, timing="nonbattle", condition=HasOptions(M113_PARTNER), effect=Coin(
+    count=1, on=HeadsAtLeast(1),
+    then=Choose(
+        M113_PARTNER, bind="choice", prompt="pick_partner_in_discard",
+        then=Choose(
+            SlotsForDiscardPartner(), bind="slot", prompt="pick_mamodo_for_partner",
+            then=AttachPartnerFromDiscard(spec=M113_PARTNER, slot=Ref("slot")),
+        ),
+    ),
+))
+
 # 「自分の石版魔物すべてを選ぶ。このターン中、その魔物は…を持つ」:之後放出的也有、沒有使用條件(比照 Ex-069);
 # パティ本身不是石版魔物(FAQ Q1);兩次使用不疊加(Q2);與魔物本身的《格闘》是不同效果(Q3)
 reg.activated("M-114", mode="declare", timing="nonbattle",
               effect=GrantStoneTabletsAttack(power=6000, damage=2, mp_cost=1, duration=DUR_TURN))
+
+# M-118「好きなだけ選び、捨て札にする」:逐張選完才一起棄掉,可以一張都不選;MP 依實際棄掉的張數
+reg.activated("M-118", mode="declare", timing="nonbattle", condition=HasOptions(OwnPartnersToDiscard()),
+              effect=Sequence(steps=(
+    RepeatWhile(cond=HasOptions(OwnPartnersToDiscard()), body=Choose(
+        OwnPartnersToDiscard(), bind="partner", prompt="pick_partners_to_discard", auto_single=False,
+        then=RememberPickedPartner(),
+    )),
+    DiscardPickedPartnersForMp(per=3),
+)))
+reg.activated("M-122", mode="discard", timing="nonbattle", own_turn=True, condition=HasOptions(OpponentMamodo()),
+              effect=Choose(
+    OpponentMamodo(), bind="choice", prompt="pick_opponent_mamodo", then=PetrifyChosenOpponentMamodo(),
+))
+# M-126:「自分の魔物2体がいるとき場に出せる」是規則文字,以效果放出時也適用;石版状態的不算
+reg.play_requires_mamodo("M-126", 2)
+reg.mamodo_attack("M-126", mp_cost=1, power=7000, damage=2)
+reg.mamodo_defense("M-126", mp_cost=1, power=7000)
+# 「キャンチョメ＆ティオ」一隻就符合(官方 FAQ)
+reg.start_phase("M-127", effect=When(OwnFieldHasNames(("キャンチョメ", "ティオ")), then=GainMp(amount=2)))
+reg.activated("M-130", mode="mp", mp_cost=5, timing="nonbattle", own_turn=True,
+              effect=TurnPagesForward(leaves=1, target="opponent"))
 
 # W魔物(放出規則見 engine);「2枚までパートナーカードをつけられる」是規則文字;
 # 《スター&アイドル》同 M-049,保護這隻魔物的全部搭檔(card-effects「指魔物身上搭檔的效果文」)

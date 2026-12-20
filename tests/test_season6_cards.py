@@ -18,7 +18,9 @@ IMPLEMENTED = {"M-131", "PR-026", "PR-027", "M-114", "S-207", "S-208",
                "S-220", "S-221",
                # season6-spells-advanced
                "S-181", "S-185", "S-187", "S-188", "S-189", "S-191", "S-195", "S-197", "S-198", "S-210", "S-218",
-               "S-219", "PR-023", "PR-024"}   # 實作完成的 change 移出尚未開放清單(金手指可試用)
+               "S-219", "PR-023", "PR-024",
+               # season6-mamodo-a
+               "M-110", "M-111", "M-112", "M-113", "M-118", "M-122", "M-126", "M-127", "M-130"}   # 實作完成的 change 移出尚未開放清單(金手指可試用)
 
 
 def _raw():
@@ -39,7 +41,7 @@ def test_new_cards_pending():
     assert not IMPLEMENTED & pending_cards()
 
 
-@pytest.mark.parametrize("number", ["M-108", "M-126", "M-125", "PR-025"])
+@pytest.mark.parametrize("number", ["M-108", "M-129", "M-125", "PR-025"])
 def test_room_with_new_card_rejected(number):
     pages = list(load_deck(DATA_DIR / "decks/level1.json", card_db()).pages)
     pages[20] = number

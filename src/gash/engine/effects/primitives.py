@@ -310,12 +310,12 @@ def return_to_book(game, batch, player, number, page):
 
 def play_mamodo_from_book(game, batch, player, page):
     """效果指示:自魔書任意頁放出魔物(受場上上限/同名上限約束,不合法時無效果)。"""
-    from ..engine import MAX_FIELD_MAMODO, same_name_copies
+    from ..engine import MAX_FIELD_MAMODO, deploy_requirement_unmet, same_name_copies
     from ..state import MamodoSlot, place_slot
     ps = game.state.players[player]
     number = ps.card_at(page)
     card = game.db[number]
-    if len(ps.slots) >= MAX_FIELD_MAMODO:
+    if len(ps.slots) >= MAX_FIELD_MAMODO or deploy_requirement_unmet(game, player, number):
         return None
     if same_name_copies(game, player, card) >= reg.MAX_COPIES.get(number, 1):
         return None

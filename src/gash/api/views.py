@@ -9,6 +9,7 @@ viewer 取值:0 / 1 / "spectator" / "all"(本機模式全視角)。
 from __future__ import annotations
 
 from ..engine.engine import (
+    _field_cards,
     _spell_any_page_standby, _spell_usable_by, ability_block, attack_target_condition_ok, field_attack_block, field_attack_spec, attack_undefendable, effect_block_sources, end_flip_loses, start_flip_end_loses,
     display_attack, event_cost_breakdown,
     attack_used_this_turn, event_limit, exhausted_spell_pages, mamodo_attack_specs, mamodo_defense_spec, partner_targets, play_block,
@@ -383,6 +384,10 @@ def _effects_view(game: Game) -> list[dict]:
             if card in reg.OPPONENT_EVENT_LOCK:
                 out.append({"type": "static", "kind": "event_lock", "source": card, "owner": p,
                             "target_player": 1 - p, "target_slot": None})
+    for p in range(len(st.players)):      # M-110:對手不能使用費用 0 的事件卡
+        for card, _slot in _field_cards(game, p, reg.BLOCK_FREE_EVENTS):
+            out.append({"type": "static", "kind": "free_event_lock", "source": card, "owner": p,
+                        "target_player": 1 - p, "target_slot": None})
     return out
 
 
