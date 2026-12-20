@@ -201,7 +201,7 @@ negated                                                                ← 無�
 - 干擾的使用 key 由 `jammer_key(number, zone)` 產生:同一張卡也有啟動效果時加 `:jammer`(M-080 兩個效果分開計次)。一般干擾依 `spec["zone"]` 棄掉魔物或搭檔;只有魔物的干擾提供 M-026 的連鎖。`reg.jammer(opponent_turn=True)` 只在持有者的對手是回合玩家時提供。
 - 魔物效果攻擊的條件 `reg.mamodo_attack(condition=)`(`attack.condition`);快照的 `mamodo_attack` 不送 `condition`。
 - Ex-061 的待命 `reuse_ability`(`data["mamodo"]` 為家族):魔物效果攻擊 / 防禦已用滿次數時才消耗,費用 0。
-- M-071 在魔力勝負判定後(`showdown` 事件之後、傷害之前)依 `reg.ATTACK_LOST_MP` 增加 MP。M-072 在 `flip_coins` 與 `_reflip_one` 擲出時依 `reg.COIN_THROWN_MP` 增加 MP。
+- M-071(`reg.ATTACK_LOST_MP`)在魔力勝負判定當下決定是否發生,排入勝負後處理的佇列解決(步驟 `attack_lost_mp`,見「勝負後處理的佇列」)。M-072 在 `flip_coins` 與 `_reflip_one` 擲出時依 `reg.COIN_THROWN_MP` 增加 MP。
 - P-045(`reg.coin_set_heads(spell_user=)`):擲硬幣子階段由 `_coin_spell_user_family` 從效果的續體 ctx(非戰鬥戰術的 `user_slot`;攻防戰術依 `side` 取戰鬥的使用魔物)判斷使用戰術的家族。
 
 ## 雙方都不能選擇、不能棄掉自己的魔物、翻頁與魔書的限制(season4-mamodo-b)
@@ -314,7 +314,7 @@ Python 的呼叫堆疊不能存進 state,所以誘發效果要決策時,不在�
   - 有 `reg.SUSPENDING_CARDS` 的卡;
   - 有 2 種以上 `reg.orderable_cards()` 的卡(可能要問順序)。
   快照先以 `pickle` 存成位元組,真的中止時才由 `_load_snapshot` 還原成物件:NPC 試算時每個指令都存,幾乎都用不到,`deepcopy` 會使思考時間變成約 2 倍。
-- **順序決策**:`_ask_trigger_order` 直接從 `replay_answers` 取答案並驗證,不經 `_handle_choose`;既有的 `_effect_order_resolver` 只處理勝負後的 `lose` / `counter`。
+- **順序決策**:`_ask_trigger_order` 直接從 `replay_answers` 取答案並驗證,不經 `_handle_choose`;既有的 `_effect_order_resolver` 只處理攻擊失敗時的效果(選項值 `attack_lost_mp`、`lose`、`counter`)。
 - **中止點**:`Game._settle_nested_choices`。觸發器的 handler 執行後,`st.pending` 換成了新的物件時:
   - 重跑中有錄下的答案(`game.replay_answers`)→ 以 `_handle_choose` 套用,再檢查;
   - 沒有答案 → 拋出 `TriggerSuspended`。
@@ -372,8 +372,36 @@ Python 的呼叫堆疊不能存進 state,所以誘發效果要決策時,不在�
 **依據:**
 - 官方規則書第 38 頁
 - 2026-12-19 explore(simultaneous-trigger-order)
+- 使用者 2026-12-20 確認
 
-**確認狀態:** `Inferred`
+**確認狀態:** `Confirmed`
+
+### 攻擊失敗時的效果的順序
+
+**相關規格:** `game-engine` › 需求「攻擊失敗時的效果」
+
+**決定:** M-071、攻擊戰術「魔力勝負に負けたとき」的效果(S-185)與【カウンター】同時發生,由回合玩家逐一選順序。是否發生在魔力勝負判定當下判斷一次,之後來源離場仍解決。「魔力勝負の勝敗にかかわらず」的傷害(S-100)不參與排序。
+
+**理由:** 三者都以同一次魔力勝負的結果為條件。S-100 的傷害是戰鬥中攻擊本身的解決,時機不同。
+
+**依據:**
+- 官方規則書第 47 頁 Q&A
+- 使用者 2026-12-20 確認
+
+**確認狀態:** `Confirmed`
+
+### 「ダメージをあたえたとき」與入墓誘發不算同時
+
+**相關規格:** `game-engine` › 需求「勝負後處理的佇列」「常駐效果的當下解決」
+
+**決定:** 戰鬥傷害使魔物入墓時,入墓誘發的效果(如 P-013)在入墓當下先解決,之後才解決攻擊戰術「ダメージをあたえたとき」的效果(如 S-133),不詢問順序。
+
+**理由:** 使用者認為兩者不算同時發生。沒有查到裁定。
+
+**依據:**
+- 使用者 2026-12-20 決定
+
+**確認狀態:** `Project Decision`
 
 ### 常駐效果的誘發當下解決
 
@@ -480,8 +508,7 @@ Python 的呼叫堆疊不能存進 state,所以誘發效果要決策時,不在�
 ## 戰鬥中的效果傷害與攻擊失敗時的效果(season6-spells-advanced)
 
 - **`battle_effect`**:戰鬥中由效果造成、不是攻擊也不是反擊的傷害(S-185 對自己的フェイン、S-191 對自己的魔書)。`_finish_damage` 與 `battle_counter` 同樣走 `_finish_battle_damage`,但那裡只對 `battle_attack` 排入 `on_damage`、`on_protected`、`on_defense_damaged`,保護者入墓、P-027、S-079、M-031 的免疫也只看攻擊(與反擊),所以處理完只推進勝負後的處理。節點以 `tree._battle_effect_damage` 共用。
-- **`on_lose`**(攻擊戰術):防禦方獲勝、攻擊沒被無效時解決。與【カウンター】同時發生時,依規則書第 47 頁由回合玩家選順序(決策 `effect_order`,`_effect_order_resolver` 依選擇排佇列);沒有反擊時不詢問。使用者先選了固定先處理反擊,後改為照規則書詢問(2026-12-06)。
-  - 一般化的「同時誘發的順序」仍是 todo,這裡只處理 S-185 與【カウンター】。
+- **`on_lose`**(攻擊戰術):防禦方獲勝、攻擊沒被無效時解決。與 M-071、【カウンター】同時發生時,依規則書第 47 頁由回合玩家選順序(見「勝負後處理的佇列」)。使用者先選了固定先處理反擊,後改為照規則書詢問(2026-12-06);M-071 於 attack-lost-effect-order 納入。
 - **S-181 是【カウンター】**:效果文以自家規則補上【カウンター】(card-data「自家規則的卡片資料覆寫」),`counter=True`。防禦方的 `on_effects_end` 是同步的、不能停下等保護選擇,所以無效在那裡處理並記下 `damage_attacker`,對攻擊魔物的傷害由 `on_counter` 的 `CounterDamageAttackingMamodo`(`battle_counter`,M-031 依防禦方合計魔力判斷免疫)。曾另設 `on_defense_win`,後又讓 `on_counter` 不限【カウンター】;使用者認為不該多一個概念,改為補效果文(2026-12-06)。
 - **整場遊戲的待命**:`data["expires"] == "game"` 的待命不在回合結束時清除(PR-023 / PR-024 的 `thunder_book_flip`)。觸發點在 `_apply_damage_item` 的魔書分支,實際翻頁且沒有因此敗北之後(`_thunder_book_flip`):傷害來源是「雷」屬性的戰術卡時,消耗擁有者為受方對手的全部這種待命,各以 `turn_pages` 翻 `leaves` 張。
 - **`protect_discard_battle`**:S-218 正面時的持續效果(DUR_BATTLE,`data["spell"]`);`_maybe_discard_protector` 在保護這張戰術的傷害時,不論是否受到傷害都棄掉保護者。
@@ -492,7 +519,10 @@ Python 的呼叫堆疊不能存進 state,所以誘發效果要決策時,不在�
 
 - **佇列**:`battle.data["steps"]`,每一步是純資料的 dict(`{"step": ...}`),快照與重跑照常可用。`_resolve_showdown` 依勝負排入(`_start_battle_steps`),`_next_battle_step` 取出最前面一步執行,佇列空了才 `_end_battle`。
   - 攻擊方獲勝(含 S-100):`on_win`(有登記時)、`attack_damage`(`no_book_damage` 或 `reg.on_win_handles_damage` 時沒有)。`attack_damage` 是原本的預設分支:負傷代替(`_injure_instead_of_damage`)或 `attack_book_damage`。
-  - 防禦方獲勝:`on_lose`(攻擊沒被無效時)、`counter`(`_has_counter`:【カウンター】且防禦沒被無效);兩者都有時先問回合玩家(`effect_order`)。`counter` 執行 `on_counter`,沒有時為 `counter_book_damage`。
+  - 攻擊失敗時的 M-071 為步驟 `attack_lost_mp`,記下卡號、MP 數與持有者,來源離場後仍可執行。S-100 輸了勝負時它排在 `on_win` / `attack_damage` 之前,不詢問。
+  - 防禦方獲勝:一個步驟 `attack_lost`,內含同時發生的效果(固定順序為 `attack_lost_mp`、`on_lose`(攻擊沒被無效時)、`counter`(`_has_counter`:【カウンター】且防禦沒被無效))與 `showdown` 事件(`cause`)。`_next_attack_lost_effect` 在剩 2 個以上時建立 `effect_order`(選項值 `attack_lost_mp`、`lose`、`counter`,`info.cause` 為 `showdown`),`_effect_order_resolver` 把選中的排到最前面、其餘留在 `attack_lost`;剩 1 個時直接執行。`counter` 執行 `on_counter`,沒有時為 `counter_book_damage`。
+  - 步驟帶 `announce` 時解決前先發 `trigger_resolving`:M-071 一律帶,`on_lose` 與 `counter` 只在詢問過順序時帶(只有一個時是戰術平常的解決,不多停一格)。
+  - M-071 不以 `reg.trigger` 登記:【カウンター】與 `on_lose` 含傷害與保護,要在多次指令之間接續,不能放進 `emit` 的同步解決;三者要排順序就得在同一個佇列。
   - 戰鬥傷害處理完(`_finish_battle_damage`,三種原因都是):`battle_attack` 時把 `on_protected`(被保護過)、`on_damage`(有造成傷害)、`on_defense_damaged`(有造成傷害、防禦戰術帶它且沒被無效)依此順序排到佇列最前面,步驟記下 `source` / `player` / `amount`;之後 `_battle_step_done`。
 - **一步完成的訊號只有兩種**:效果樹完成(rider 掛鉤以 `run_effect(..., done="battle_step_done")` 執行,effect-tree「效果樹的完成回呼」),或交出去的戰鬥傷害處理完(`_finish_battle_damage`)。引擎的傷害函式(`attack_book_damage`、`_injure_instead_of_damage`、`counter_book_damage`、`counter_damage_attacking_mamodo`)回傳是否開始了傷害;沒有開始(傷害 0、沒有對象)時由呼叫端直接 `_battle_step_done`。
 - **`_end_battle`** 只負責收尾,是結束戰鬥的唯一入口:遊戲已結束或戰鬥已不在時不做事(不重複結束、不在敗北後執行「バトル後」的效果)。

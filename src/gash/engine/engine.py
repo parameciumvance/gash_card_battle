@@ -3347,45 +3347,70 @@ def _resolve_showdown(game: Game, batch: list[dict]) -> None:
     attacker_wins = (not battle.attack_negated) and att > deff
     a_slot = st.slot_by_uid(battle.attacker, battle.attack_slot)
     d_slot = st.slot_by_uid(battle.defender, battle.defense_slot) if _defended(battle) else None
-    game.emit(batch, "showdown", attacker=battle.attacker, attacker_total=att, defender_total=deff,
-              winner="attacker" if attacker_wins else "defender",
-              attack_negated=battle.attack_negated,
-              attacker_breakdown=att_items, defender_breakdown=def_items,
-              # 對峙的卡(宣告時已公開):魔物取最上面的卡;不防禦時防禦方為空
-              attack_mamodo=a_slot.top if a_slot else None, attack_spell=battle.attack_spell,
-              defense_mamodo=d_slot.top if d_slot else None,
-              defense_spell=battle.defense_spell or None)
-    # M-071:這隻魔物攻擊的戰鬥,魔力勝負攻擊失敗(防禦方較大或相同、攻擊被無效)時 MP 增加
+    showdown = game.emit(
+        batch, "showdown", attacker=battle.attacker, attacker_total=att, defender_total=deff,
+        winner="attacker" if attacker_wins else "defender",
+        attack_negated=battle.attack_negated,
+        attacker_breakdown=att_items, defender_breakdown=def_items,
+        # 對峙的卡(宣告時已公開):魔物取最上面的卡;不防禦時防禦方為空
+        attack_mamodo=a_slot.top if a_slot else None, attack_spell=battle.attack_spell,
+        defense_mamodo=d_slot.top if d_slot else None,
+        defense_spell=battle.defense_spell or None)
+    # M-071:這隻魔物攻擊的戰鬥,魔力勝負攻擊失敗(防禦方較大或相同、攻擊被無效)時 MP 增加。只在這時判斷一次
+    lost_mp = []
     if not attacker_wins and a_slot is not None and a_slot.top in reg.ATTACK_LOST_MP \
             and not card_effect_blocked(game, battle.attacker, a_slot, a_slot.top):
-        gain_mp(game, batch, battle.attacker, reg.ATTACK_LOST_MP[a_slot.top], a_slot.top, by=battle.attacker)
+        lost_mp = [{"step": "attack_lost_mp", "player": battle.attacker, "card": a_slot.top,
+                    "amount": reg.ATTACK_LOST_MP[a_slot.top], "announce": True}]
     rider = reg.SPELL_RIDERS.get(battle.attack_spell) if battle.attack_spell else None
     # S-100「魔力勝負の勝敗にかかわらず」:防方獲勝也照攻擊方獲勝解決(攻擊被無效時除外);勝負事件照實際結果
     if attacker_wins or (rider and rider.damage_regardless and not battle.attack_negated):
         steps = [{"step": "on_win"}] if rider and rider.on_win else []
         if not (rider and (rider.no_book_damage or reg.on_win_handles_damage(battle.attack_spell))):
             steps.append({"step": "attack_damage"})
-        _start_battle_steps(game, batch, steps)
+        _start_battle_steps(game, batch, lost_mp + steps)   # 這裡的傷害是攻擊本身的解決,不和 M-071 排順序
         return
-    # 防方獲勝(或攻擊無效):攻方效果無效;僅【カウンター】與攻擊失敗時的效果(S-185)解決
-    lose = bool(rider and rider.on_lose and not battle.attack_negated)
-    counter = _has_counter(game, battle)
-    if lose and counter:
-        # 與【カウンター】同時發生:由回合玩家選順序(規則書第 47 頁,game-engine「攻擊失敗時的效果」)
-        options = [{"value": "lose", "label": "end_phase_effect", "card": battle.attack_spell},
-                   {"value": "counter", "label": "end_phase_effect", "card": battle.defense_spell}]
-        st.pending = PendingChoice(kind="effect_order", player=st.turn_player, options=options)
-        game.emit(batch, "choice_required", kind="effect_order", player=st.turn_player, options=options)
+    # 防方獲勝(或攻擊無效):攻方效果無效;僅攻擊失敗時的效果(M-071、S-185)與【カウンター】解決,三者同時發生
+    effects = list(lost_mp)
+    if rider and rider.on_lose and not battle.attack_negated:
+        effects.append({"step": "on_lose", "player": battle.attacker, "card": battle.attack_spell})
+    if _has_counter(game, battle):
+        effects.append({"step": "counter", "player": battle.defender, "card": battle.defense_spell})
+    _start_battle_steps(game, batch, [{"step": "attack_lost", "effects": effects, "cause": dict(showdown)}])
+
+
+# 攻擊失敗時的效果:步驟 → 順序決策的選項值
+ATTACK_LOST_VALUES = {"attack_lost_mp": "attack_lost_mp", "on_lose": "lose", "counter": "counter"}
+
+
+def _next_attack_lost_effect(game: Game, batch: list[dict], step: dict) -> None:
+    """攻擊失敗時同時發生的效果(game-engine「攻擊失敗時的效果」):剩 2 個以上時由回合玩家選下一個(規則書第 47 頁),
+    否則直接進行。詢問時把 step 留在佇列最前面,由 _effect_order_resolver 取出選中的效果。"""
+    st = game.state
+    steps = st.battle.data["steps"]
+    if len(step["effects"]) < 2:
+        steps[:0] = step["effects"]
+        _next_battle_step(game, batch)
         return
-    _start_battle_steps(game, batch, [{"step": "on_lose"}] * lose + [{"step": "counter"}] * counter)
+    steps.insert(0, step)
+    options = [{"value": ATTACK_LOST_VALUES[e["step"]], "label": "end_phase_effect", "card": e["card"]}
+               for e in step["effects"]]
+    st.pending = PendingChoice(kind="effect_order", player=st.turn_player, options=options,
+                               info={"cause": step["cause"]})
+    game.emit(batch, "choice_required", kind="effect_order", player=st.turn_player, options=options)
 
 
 def _effect_order_resolver(game: Game, batch: list[dict], value, data) -> None:
-    if value not in ("lose", "counter"):
+    """選中的效果排到最前面,其餘留在同一步等它處理完;問過順序的效果解決前都先聚焦來源卡(announce)。"""
+    steps = game.state.battle.data["steps"]
+    effects = steps[0]["effects"]
+    chosen = next((e for e in effects if ATTACK_LOST_VALUES[e["step"]] == value), None)
+    if chosen is None:
         raise IllegalCommand("choose.invalid", "須選擇要先解決的效果")
     game.state.pending = None
-    steps = [{"step": "on_lose"}, {"step": "counter"}]
-    _start_battle_steps(game, batch, steps if value == "lose" else steps[::-1])
+    rest = [{**e, "announce": True} for e in effects if e is not chosen]
+    steps[:1] = [{**chosen, "announce": True}, {**steps[0], "effects": rest}]
+    _next_battle_step(game, batch)
 
 
 reg.CHOICE_RESOLVERS["effect_order"] = _effect_order_resolver
@@ -3422,7 +3447,14 @@ def _next_battle_step(game: Game, batch: list[dict]) -> None:
     a_rider = reg.SPELL_RIDERS.get(battle.attack_spell) if battle.attack_spell else None
     d_rider = reg.SPELL_RIDERS.get(battle.defense_spell) if battle.defense_spell else None
     done = "battle_step_done"
-    if kind == "on_win":
+    if step.get("announce"):
+        game.emit(batch, "trigger_resolving", player=step["player"], card=step["card"])
+    if kind == "attack_lost":
+        _next_attack_lost_effect(game, batch, step)
+    elif kind == "attack_lost_mp":
+        gain_mp(game, batch, step["player"], step["amount"], step["card"], by=step["player"])
+        _battle_step_done(game, batch)
+    elif kind == "on_win":
         a_rider.on_win(game, batch, battle.attacker, done=done)
     elif kind == "on_lose":
         a_rider.on_lose(game, batch, battle.attacker, done=done)
