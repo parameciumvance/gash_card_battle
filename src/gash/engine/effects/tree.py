@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import functools
 from dataclasses import dataclass, field
 from typing import Any, ClassVar, Literal, TypedDict
 
@@ -25,6 +26,7 @@ from .primitives import (
     empties_own_field,
     add_modifier, add_power, add_restriction, add_spell_power, attach_partner_from_book, coin_info,
     discard_from_book, discard_option, discard_partner, flip_coins, partner_discard_prevented,
+    effect_locked,
     family, families, acting_names, heal_slot, mamodo_name, mark_opp_mp_reduced, mp_guarded, partner_discard_guarded, own_book_turn_effect, page_option, play_mamodo_from_book, reduce_mp,
     mp_counter_after_reduction, mp_zero_bonus, reduce_opponent_mp, return_to_book, run_on_play, selectable_opponent_slots,
     selectable_own_slots, shares_name, spell_names,
@@ -73,6 +75,7 @@ class EffectContext(TypedDict, total=False):
     # --- 引擎 / 節點寫入的 ---
     use_id: int | None              # 效果編號(USE_KEY;game-engine「效果編號」),_in_use 配發
     as_opponent: bool               # AsOpponent 子樹內為 True(「相手の効果」的判斷,E-027 / M-049)
+    standby_turn_lock: str          # 待命的解決(S-153):排定時擋下翻對手魔書的卡號(M-116),"" 為沒有被擋
     results: list[bool]             # 最近一次擲幣的結果(Coin 等寫入,True 為正面)
     heads_total: int                # TallyCoin:累計的正面次數(E-058)
     tails_seen: bool                # TallyCoin:擲出過反面
@@ -664,7 +667,9 @@ class OwnBookPartnerNamed:
     name: str
 
     def options(self, game, ctx) -> list[dict]:
-        from ..engine import name_deploy_blocked, own_book_pages
+        from ..engine import deploy_from_book_blocked, name_deploy_blocked, own_book_pages
+        if deploy_from_book_blocked(game, ctx):   # M-120
+            return []
         ps = game.state.players[ctx["player"]]
         return [page_option(ctx["player"], p, ps.card_at(p))
                 for p in own_book_pages(game, ctx["player"])
@@ -984,7 +989,9 @@ class AttachablePartnerPagesInOwnBook:
     excluding_self: str = ""
 
     def options(self, game, ctx) -> list[dict]:
-        from ..engine import name_deploy_blocked, own_book_pages, same_name_in_play
+        from ..engine import deploy_from_book_blocked, name_deploy_blocked, own_book_pages, same_name_in_play
+        if deploy_from_book_blocked(game, ctx):   # M-120
+            return []
         player = ctx["player"]
         ps = game.state.players[player]
         # 借用(E-010)時不棄掉搭檔,self_slot 不是使用者的魔物:照一般場面判斷
@@ -1208,8 +1215,10 @@ class DeployableMamodoInOwnBook:
     @staticmethod
     def _targets(game, player, extra: int = 0) -> list[dict]:
         """extra:放出條件的魔物數要多算的數量(Ex-046 判斷第 2 張時算進第 1 隻)。"""
-        from ..engine import (MAX_FIELD_MAMODO, deploy_requirement_unmet, name_deploy_blocked, own_book_pages,
-                              same_name_in_play)
+        from ..engine import (MAX_FIELD_MAMODO, deploy_from_book_blocked, deploy_requirement_unmet,
+                              name_deploy_blocked, own_book_pages, same_name_in_play)
+        if deploy_from_book_blocked(game, {"player": player}):   # M-120
+            return []
         from ..cards import MAMODO
         from ..engine import w_place_block
         ps = game.state.players[player]
@@ -1366,9 +1375,10 @@ class OwnBookCopiesOf:
     number: str
 
     def options(self, game, ctx) -> list[dict]:
-        from ..engine import name_deploy_blocked, own_book_pages
+        from ..engine import deploy_from_book_blocked, name_deploy_blocked, own_book_pages
         ps = game.state.players[ctx["player"]]
-        if name_deploy_blocked(game, ctx["player"], game.db[self.number]):   # Ex-053
+        if name_deploy_blocked(game, ctx["player"], game.db[self.number]) \
+                or deploy_from_book_blocked(game, ctx):   # Ex-053、M-120
             return []
         return [page_option(ctx["player"], p, ps.card_at(p))
                 for p in own_book_pages(game, ctx["player"]) if ps.card_at(p) == self.number]
@@ -1445,6 +1455,16 @@ class NextStartPhase:
     kind: ClassVar[str] = "start_phase"
     own: bool = False
 
+
+
+@dataclass(frozen=True)
+class EffectUsable:
+    """自己現在能使用 category 類的效果(M-115 / M-116 / M-117 沒有擋下):EffectOptions 的選項條件(E-049 / Ex-033)。"""
+    category: str
+
+    def test(self, game, ctx) -> bool:
+        from ..engine import effect_lock
+        return effect_lock(game, ctx["player"], self.category) is None
 
 
 # ================================================================ 停點節點
@@ -1919,8 +1939,14 @@ class TurnPagesForward(Effect):
     def run(self, rt, ctx, path):
         if self.target == "self":
             own_book_turn_effect(rt.game, rt.batch, ctx["player"], self.leaves, ctx["source"])
-        else:
-            turn_pages(rt.game, rt.batch, _who(ctx, self.target), self.leaves, ctx["source"], by=ctx["player"])
+            return True
+        lock = ctx.get("standby_turn_lock")      # 待命的解決(S-153):M-116 在排定時判斷,卡號為擋下的卡,"" 為沒有
+        if lock:
+            rt.game.emit(rt.batch, "effect_blocked", player=ctx["player"], card=ctx["source"], slot=None, by=[lock],
+                         when="turn_book")
+            return True
+        turn_pages(rt.game, rt.batch, _who(ctx, self.target), self.leaves, ctx["source"], by=ctx["player"],
+                   standby=lock is not None)
         return True
 
 
@@ -2271,11 +2297,15 @@ class ZeroBothPlayersMp(Effect):
     """雙方 MP 歸 0;MP 本來就是 0 的一方不發事件(E-004)。對手 MP≥1 時記錄為「減少對手 MP」的效果。"""
 
     def run(self, rt, ctx, path):
-        if rt.game.state.players[1 - ctx["player"]].mp >= 1:   # 效果文註記:MP≥1 時視為「減少 MP」
+        has_mp = rt.game.state.players[1 - ctx["player"]].mp >= 1
+        locked = has_mp and effect_locked(rt.game, rt.batch, ctx["player"], "reduce_mp", ctx["source"])   # M-115
+        if has_mp and not locked:   # 效果文註記:MP≥1 時視為「減少 MP」
             mark_opp_mp_reduced(rt.game, ctx["player"])
         zeroed = 0
         for p in (0, 1):
             ps = rt.game.state.players[p]
+            if ps.mp and p != ctx["player"] and locked:
+                continue
             if ps.mp and p != ctx["player"] and mp_guarded(rt.game, p):   # P-021:對手的效果不能使 MP 減少
                 rt.game.emit(rt.batch, "mp_reduction_prevented", player=p, source=ctx["source"])
                 continue
@@ -2935,9 +2965,10 @@ class CanStackFromBook:
     number: str
 
     def __call__(self, game, player, slot=None) -> bool:
-        from ..engine import name_deploy_blocked, own_book_pages
+        from ..engine import deploy_from_book_blocked, name_deploy_blocked, own_book_pages
         ps = game.state.players[player]
         return (not name_deploy_blocked(game, player, game.db[self.number])   # Ex-053
+                and not deploy_from_book_blocked(game, {"player": player})    # M-120
                 and any(ps.card_at(p) == self.number for p in own_book_pages(game, player))
                 and stack_base(game, player, self.number) is not None)
 
@@ -2949,7 +2980,9 @@ class OwnBookCopiesNamed:
     name: str
 
     def options(self, game, ctx) -> list[dict]:
-        from ..engine import name_deploy_blocked, own_book_pages
+        from ..engine import deploy_from_book_blocked, name_deploy_blocked, own_book_pages
+        if deploy_from_book_blocked(game, ctx):   # M-120
+            return []
         player = ctx["player"]
         ps = game.state.players[player]
         out = []
@@ -3670,6 +3703,8 @@ class ScheduleThunderBookFlip(Effect):
     leaves: int = 2
 
     def run(self, rt, ctx, path):
+        if effect_locked(rt.game, rt.batch, ctx["player"], "turn_book", ctx["source"]):   # M-116 在排定時判斷
+            return True
         schedule_standby(rt.game, rt.batch, kind="thunder_book_flip", source=ctx["source"], owner=ctx["player"],
                          data={"leaves": self.leaves, "expires": "game"})
         return True
@@ -4956,8 +4991,10 @@ class ScheduleOnOpponentAttack(Effect):
     「次のターン中に、相手が攻撃するとき」)。持續到下一個回合結束,每場攻擊各解決一次(使用者 2026-11-28)。"""
 
     def run(self, rt, ctx, path):
+        from ..engine import effect_lock
         schedule_standby(rt.game, rt.batch, kind="on_attack", source=ctx["source"], owner=ctx["player"],
-                         data={"expires": "next_turn", "opponent_attack": True})
+                         data={"expires": "next_turn", "opponent_attack": True,
+                               "turn_lock": effect_lock(rt.game, ctx["player"], "turn_book") or ""})   # M-116
         return True
 
 
@@ -5127,7 +5164,9 @@ class PlayableOnOwnOpenPages:
     """自己目前翻開的頁中可放出的魔物卡或搭檔卡(依一般放出的規則 `play_block`)(E-044)。選項值為頁碼。"""
 
     def options(self, game, ctx) -> list[dict]:
-        from ..engine import play_block
+        from ..engine import deploy_from_book_blocked, play_block
+        if deploy_from_book_blocked(game, ctx):   # M-120
+            return []
         player = ctx["player"]
         ps = game.state.players[player]
         return [page_option(player, p, ps.card_at(p)) for p in ps.open_pages()
@@ -5752,7 +5791,9 @@ class Mj12PagesInOwnBook:
 
     def options(self, game, ctx) -> list[dict]:
         from ..cards import MJ12
-        from ..engine import own_book_pages
+        from ..engine import deploy_from_book_blocked, own_book_pages
+        if deploy_from_book_blocked(game, ctx):   # M-120
+            return []
         player = ctx["player"]
         ps = game.state.players[player]
         on_field = {game.db[f.card].name_ja for f in ps.field_cards if f.card != self.discarded}
@@ -6253,3 +6294,50 @@ class DamageOpponentMamodoWithPowerZero(Effect):
             _start_damage(game, rt.batch, items, {"cause": "effect", "source": ctx["source"], "source_player": player,
                                                   "amount": 1})
         return True
+
+
+# ================================================================ 「相手は〇〇効果を使えない」的效果類別(season6-mamodo-b)
+
+def _always(game, player) -> bool:
+    return True
+
+
+def _restricted_part(node) -> tuple | None:
+    """節點屬於哪一類效果(reg.EFFECT_CATEGORIES):(類別, 目前算不算 fn(game, player));不屬於時 None。
+    新增會減對手 MP、翻對手魔書或回翻自己魔書的節點時要列在這裡(tests/test_season6_mamodo_b.py 會檢查)。
+    E-059(GiveMpThenScheduleReturn)不算:效果文自己寫了 MP 不能減少時的處理,可以使用。"""
+    if isinstance(node, ZeroBothPlayersMp):      # ※MPが1以上のとき
+        return "reduce_mp", lambda game, player: game.state.players[1 - player].mp >= 1
+    if isinstance(node, SetBothMp):              # ※MPが5以上のとき
+        return "reduce_mp", lambda game, player: game.state.players[1 - player].mp > node.value
+    if isinstance(node, (ReduceOpponentMp, ReduceOpponentMpUnlessReducedLastTurn, StealOpponentMp, ReduceOwnThenOpponentMp,
+                         ReduceOpponentMpPerPageTurnedBack, ReduceOpponentMpByStartGain)):
+        return "reduce_mp", _always
+    if isinstance(node, (TurnOpponentPagesTurnedByOpponent, TurnOpponentPagesPerMamodoCardDiscarded,
+                         ScheduleEndPhaseTurnOpponent, ScheduleMj12Assault, ScheduleThunderBookFlip)) \
+            or (isinstance(node, TurnPagesForward) and node.target == "opponent"):
+        return "turn_book", _always
+    if isinstance(node, (TurnPagesBack, TurnOwnPagesBackOncePerTurn)):
+        return "turn_back", _always
+    return None
+
+
+@functools.cache
+def restricted_parts(effect_id: str) -> tuple:
+    """效果樹含有的效果類別:((類別, 目前算不算 fn(game, player)), …)。「次の効果の1つを使う」的各項不算在內,
+    由 EffectOptions 的條件(EffectUsable)逐項排除。"""
+    out = []
+
+    def walk(node):
+        part = _restricted_part(node)
+        if part is not None:
+            out.append(part)
+        if isinstance(node, Choose) and isinstance(node.target, EffectOptions):
+            return
+        for child in node.children():
+            walk(child)
+
+    root = EFFECTS.get(effect_id)
+    if root is not None:
+        walk(root)
+    return tuple(out)

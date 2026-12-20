@@ -1699,6 +1699,7 @@ function nonbattleSpellUsable(p, entry) {
   // 以頁計,同名的另一頁仍可用;兩用戰術(PR-026)與攻擊共用次數,看已達次數的頁
   const used = entry.dual_mode ? ps.used_spell_pages : ps.used_nonbattle_pages;
   if ((used || []).includes(entry.page)) return { ok: false, reason: t("ui.used") };
+  if (entry.effect_lock) return { ok: false, reason: t(`error.spell.${entry.effect_lock}_locked`) };   // M-115〜M-117
   if (entry.condition_ok === false) return { ok: false, reason: t("ui.condition") };   // 例如選不到對象
   return spellUsersCheck(p, entry);
 }
@@ -2702,6 +2703,7 @@ function eventButton(p, entry, def, timingBlock) {
     && (S.effects || []).some((e) => e.kind === "free_event_lock" && e.target_player === p);
   const blocked = timingBlock ? timingBlock
     : ps.events_exhausted ? t("ui.used")
+    : entry.effect_lock ? t(`error.event.${entry.effect_lock}_locked`)   // M-115〜M-117
     : entry.condition_ok === false ? t("ui.condition")
     : freeLocked ? t("error.event.free_cost_blocked")
     : cost > ps.mp ? mpReason(p, cost)

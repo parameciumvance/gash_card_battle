@@ -450,7 +450,7 @@ class Game:
         回傳的順序是固定順序:事件、登記順序、玩家 0 再玩家 1、魔物槽。"""
         from .effects import registry as reg
         from .effects.tree import trigger_context
-        from .engine import card_effect_blocked
+        from .engine import card_effect_blocked, locked_effect_category
         found: list[Triggered] = []
         if self.state.phase == GAME_OVER:
             return found
@@ -460,7 +460,8 @@ class Game:
                     for slot in self.state.players[owner].slots:
                         cards = [slot.top] + ([slot.partner] if slot.partner else [])
                         if number in cards and when.test(self, trigger_context(number, owner, slot, ev)) \
-                                and not card_effect_blocked(self, owner, slot, number):
+                                and not card_effect_blocked(self, owner, slot, number) \
+                                and not locked_effect_category(self, owner, f"{number}:trigger.{ev['type']}"):
                             found.append(Triggered(
                                 number, owner, lambda batch, h=handler, o=owner, s=slot, e=ev: h(self, batch, o, s, e)))
         return found

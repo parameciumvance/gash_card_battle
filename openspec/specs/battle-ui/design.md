@@ -569,3 +569,7 @@ Anim.apply(events, prevState, renderFn, actor)   每批事件排隊,前一批播
 
 - M-118 逐張選:已選的卡從選項移除,結束選擇的按鈕寫出已選張數(`pick_done`)。還沒選任何一張時引擎把結束選項標為 `pick_none`,`choosePick` 看到它就先以 `showDialog` 確認(使用者要求的防呆,2026-12-20)。確認只在前端:引擎照常接受,NPC 與逾時代打不受影響。
 - M-110 的停用原因由快照的作用中效果(`free_event_lock`)與該頁的費用推得,不另加快照欄位。
+
+## 某類效果不能使用的停用原因(season6-mamodo-b)
+
+- 事件卡與非戰鬥戰術頁用快照的 `effect_lock`:一張卡含哪類效果只有引擎知道(由效果樹推導),前端無法像 M-110 那樣從作用中效果推得。文字沿用引擎的錯誤字串(`error.event.*_locked` 等);啟動效果走既有的 `ability_block`。

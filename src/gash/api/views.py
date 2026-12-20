@@ -9,7 +9,7 @@ viewer 取值:0 / 1 / "spectator" / "all"(本機模式全視角)。
 from __future__ import annotations
 
 from ..engine.engine import (
-    _field_cards,
+    _field_cards, locked_effect_category,
     _spell_any_page_standby, _spell_usable_by, ability_block, attack_target_condition_ok, field_attack_block, field_attack_spec, attack_undefendable, effect_block_sources, end_flip_loses, start_flip_end_loses,
     display_attack, event_cost_breakdown,
     attack_used_this_turn, event_limit, exhausted_spell_pages, mamodo_attack_specs, mamodo_defense_spec, partner_targets, play_block,
@@ -195,6 +195,12 @@ def _condition_ok(game: Game, p: int, card) -> bool:
     return bool(condition(game, p)) if condition else True
 
 
+def _effect_lock(game: Game, p: int, card) -> dict:
+    """事件卡 / 非戰鬥戰術含不能使用的效果類別(M-115 / M-116 / M-117)時附 effect_lock,供前端寫出原因。"""
+    category = locked_effect_category(game, p, f"{card.number}:{'event' if card.type == 'event' else 'spell_nonbattle'}")
+    return {"effect_lock": category} if category else {}
+
+
 def _any_page_spells(game: Game, p: int) -> list[dict]:
     """待命允許從魔書翻開的頁以外使用的戰術與事件卡(P-015 / P-037 / Ex-037 / PR-006):翻開的頁與已離開魔書的頁除外。
     事件卡的費用含待命的增減(Ex-037 +1)。"""
@@ -208,13 +214,14 @@ def _any_page_spells(game: Game, p: int) -> list[dict]:
         entry = {"page": page, "card": card.number}
         if card.type == "event":
             cost, items = event_cost_breakdown(game, p, card, sb.data.get("cost_delta", 0), sb.source)
-            entry.update(cost=cost, cost_breakdown=items, condition_ok=_condition_ok(game, p, card))
+            entry.update(cost=cost, cost_breakdown=items, condition_ok=_condition_ok(game, p, card),
+                         **_effect_lock(game, p, card))
         else:
             entry["cost"], entry["cost_breakdown"] = spell_cost_breakdown(
                 game, p, page, card, attack=display_attack(game, p, card))
             entry["users"] = _spell_users(game, p, page, card)
             if card.effect_icon == "nonbattle":
-                entry["condition_ok"] = _condition_ok(game, p, card)
+                entry.update(condition_ok=_condition_ok(game, p, card), **_effect_lock(game, p, card))
             elif card.can_attack():
                 entry["condition_ok"] = attack_target_condition_ok(game, p, card)
         out.append(entry)
@@ -246,7 +253,7 @@ def _player_view(game: Game, p: int, viewer) -> dict:
                 if card.type == "partner":
                     entry["targets"] = [s.uid for s in partner_targets(game, p, card)]
             if can_see_player(viewer, p) and (card.type == "event" or card.effect_icon == "nonbattle"):
-                entry["condition_ok"] = _condition_ok(game, p, card)
+                entry.update(condition_ok=_condition_ok(game, p, card), **_effect_lock(game, p, card))
             elif can_see_player(viewer, p) and card.type == "spell" and card.can_attack():
                 entry["condition_ok"] = attack_target_condition_ok(game, p, card)   # 攻擊時選得到對手魔物
             if page in in_use:
@@ -384,10 +391,14 @@ def _effects_view(game: Game) -> list[dict]:
             if card in reg.OPPONENT_EVENT_LOCK:
                 out.append({"type": "static", "kind": "event_lock", "source": card, "owner": p,
                             "target_player": 1 - p, "target_slot": None})
-    for p in range(len(st.players)):      # M-110:對手不能使用費用 0 的事件卡
-        for card, _slot in _field_cards(game, p, reg.BLOCK_FREE_EVENTS):
-            out.append({"type": "static", "kind": "free_event_lock", "source": card, "owner": p,
-                        "target_player": 1 - p, "target_slot": None})
+    for p in range(len(st.players)):      # 生效中的常駐限制:(登記表, 種類, 作用的玩家)
+        for table, kind, target in ((reg.BLOCK_FREE_EVENTS, "free_event_lock", 1 - p),            # M-110
+                                    (reg.EFFECT_LOCK, None, 1 - p),                               # M-115〜M-117
+                                    (reg.BLOCK_DEPLOY_FROM_BOOK, "deploy_from_book_lock", 1 - p),  # M-120
+                                    (reg.PROTECT_ANYWAY, "protect_anyway", p)):                   # M-119
+            for card, _slot in _field_cards(game, p, table):
+                out.append({"type": "static", "kind": kind or f"{reg.EFFECT_LOCK[card]}_lock", "source": card,
+                            "owner": p, "target_player": target, "target_slot": None})
     return out
 
 

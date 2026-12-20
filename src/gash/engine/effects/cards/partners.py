@@ -7,6 +7,7 @@ from ...state import (
 )
 from .. import registry as reg
 from ..tree import (
+    EffectUsable,
     ScheduleMj12Assault, ScheduleOpponentSpellCostUp, OpponentBookDamageAllowed, TurnPagesForward,
     opponent_mp_not_reduced_by_self, turned_by_opponent_this_turn,
     AttachablePartnerPagesInOwnBook, AttachPartnerFromBookPage, SlotsForBookPartner,
@@ -239,7 +240,7 @@ reg.activated("Ex-012", mode="discard", timing="nonbattle",
               effect=ScheduleNextSpellBonus(mamodo="フェイン", base_zero=True))
 
 reg.activated("Ex-033", mode="discard", timing="nonbattle", effect=Choose(
-    EffectOptions((("gain", "gain_mp_3", None), ("reduce", "reduce_opponent_mp_3", None))),
+    EffectOptions((("gain", "gain_mp_3", None), ("reduce", "reduce_opponent_mp_3", EffectUsable("reduce_mp")))),
     bind="mode", prompt="pick_effect",
     then=When(
         Bound("mode", "gain"),

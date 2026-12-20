@@ -7,7 +7,7 @@ from ...state import (
 )
 from .. import registry as reg
 from ..tree import (
-    DiscardPickedPartnersForMp, OwnFieldHasNames, OwnPartnersToDiscard, PartnerDiscardedThisTurn,
+    own_three_stone_tablets, DiscardPickedPartnersForMp, OwnFieldHasNames, OwnPartnersToDiscard, PartnerDiscardedThisTurn,
     PetrifyChosenOpponentMamodo, RememberPickedPartner, RepeatWhile,
     GrantStoneTabletsAttack,
     AdjustAttrSpellDamageThisBattle, ProtectorsOfSelfDiscardedThisTurn, ScheduleNoProtectOwnSpellNextBattle,
@@ -523,6 +523,13 @@ reg.activated("M-113", mode="mp", mp_cost=1, timing="nonbattle", condition=HasOp
 reg.activated("M-114", mode="declare", timing="nonbattle",
               effect=GrantStoneTabletsAttack(power=6000, damage=2, mp_cost=1, duration=DUR_TURN))
 
+# M-115〜M-117、M-119、M-120:「自分の場の魔物が石版魔物3体のとき使える」(同 Ex-095,石版状態的不算)
+for _number in ("M-115", "M-116", "M-117", "M-119", "M-120"):
+    reg.in_play_when(_number, own_three_stone_tablets)
+# 「〇〇効果を使えない」:含該類內容的效果整個不能使用,攻防戰術只有該部分不發生(使用者 2026-12-20)
+reg.effect_lock("M-115", "reduce_mp")
+reg.effect_lock("M-116", "turn_book")
+reg.effect_lock("M-117", "turn_back")
 # M-118「好きなだけ選び、捨て札にする」:逐張選完才一起棄掉,可以一張都不選;MP 依實際棄掉的張數
 reg.activated("M-118", mode="declare", timing="nonbattle", condition=HasOptions(OwnPartnersToDiscard()),
               effect=Sequence(steps=(
@@ -532,6 +539,8 @@ reg.activated("M-118", mode="declare", timing="nonbattle", condition=HasOptions(
     )),
     DiscardPickedPartnersForMp(per=3),
 )))
+reg.protect_anyway("M-119")
+reg.block_deploy_from_book("M-120")
 reg.activated("M-122", mode="discard", timing="nonbattle", own_turn=True, condition=HasOptions(OpponentMamodo()),
               effect=Choose(
     OpponentMamodo(), bind="choice", prompt="pick_opponent_mamodo", then=PetrifyChosenOpponentMamodo(),

@@ -240,6 +240,13 @@ MP_ZERO_BONUS: dict[str, int] = {}          # 自己的效果使對手 MP 從 1 
 OPPONENT_FREE_EVENT_COST: dict[str, int] = {}  # 對手以費用 0 使用的事件卡費用變成此值(M-098)
 FREE_EVENTS_AT_ZERO_MP: dict[str, int] = {}    # 自己 MP 0 時,費用此值以下的事件卡費用 0(M-101)
 
+# 常駐效果自身的使用條件「この効果は…のとき使える」(M-115 等): 卡號 -> fn(game, player, slot);engine._field_cards 檢查
+IN_PLAY_WHEN: dict[str, Callable] = {}
+# 「相手は〇〇効果を使えない」(M-115 / M-116 / M-117): 卡號 -> 效果類別(EFFECT_CATEGORIES;判斷見 engine.effect_lock)
+EFFECT_LOCK: dict[str, str] = {}
+EFFECT_CATEGORIES = ("reduce_mp", "turn_book", "turn_back")   # 減對手 MP / 翻對手的魔書 / 回翻自己的魔書
+BLOCK_DEPLOY_FROM_BOOK: set[str] = set()       # 對手不能以自己卡的效果從魔書放出卡(M-120)
+PROTECT_ANYWAY: set[str] = set()               # 「かばうことができない」時自己的魔物仍可保護(M-119)
 BLOCK_FREE_EVENTS: set[str] = set()            # 對手不能使用費用 0 的事件卡(M-110)
 
 # pending choice 的解決器: key -> fn(game, batch, choice_value, data)
@@ -488,7 +495,8 @@ PASSIVE_TABLES = ("START_PHASE", "END_PHASE", "STATIC_POWER", "STATIC_SPELL_POWE
                   "BLOCK_DISCARDED_NAMES", "BOOK_HIDDEN", "BLOCK_OWN_MAMODO_DISCARD", "BLOCK_TURN_BACK", "BLOCK_EFFECT_PAGE_TURN", "OUTSIDE_PAGE_LOCK", "ATTACK_LOST_MP", "COIN_THROWN_MP", "PARTNER_DISCARD_GUARD", "BATTLE_PHASE_MP_LOCK",
                   "BLOCK_OPPONENT_FAMILY", "OPPONENT_EVENT_LOCK", "FAMILY_ATTR_SPELLS", "ATTACK_SPELL_COST_DOWN", "BLOCK_OPPONENT_BOOK_DAMAGE",
                   "BLOCK_OPPONENT_COIN_CHANGE", "BLOCK_TURN_BACK_EFFECTS", "MP_ZERO_BONUS", "OPPONENT_FREE_EVENT_COST",
-                  "FREE_EVENTS_AT_ZERO_MP", "BLOCK_FREE_EVENTS", "KEEP_UNDER_ON_DISCARD", "MP_CAP", "MP_GAIN_REPLACEMENT")
+                  "FREE_EVENTS_AT_ZERO_MP", "BLOCK_FREE_EVENTS", "EFFECT_LOCK", "BLOCK_DEPLOY_FROM_BOOK",
+                  "PROTECT_ANYWAY", "KEEP_UNDER_ON_DISCARD", "MP_CAP", "MP_GAIN_REPLACEMENT")
 
 
 def has_passive(number: str | None) -> bool:
@@ -830,6 +838,28 @@ def free_events_at_zero_mp(number: str, max_cost: int):
 def block_free_events(number: str):
     """「このカードが場にある→」相手は、コスト0で使うイベントカードを使えない(M-110);以實際使用的費用判斷。"""
     BLOCK_FREE_EVENTS.add(number)
+
+
+def in_play_when(number: str, condition: Callable):
+    """常駐效果的使用條件「この効果は…のとき使える」:不成立時效果不生效(由 engine._field_cards 查詢的登記表適用)。"""
+    IN_PLAY_WHEN[number] = condition
+
+
+def effect_lock(number: str, category: str):
+    """「このカードが場にある→」相手は category 類的効果を使えない(M-115 / M-116 / M-117)。"""
+    if category not in EFFECT_CATEGORIES:
+        raise ValueError(f"{number} 的 effect_lock 須為 {EFFECT_CATEGORIES}")
+    EFFECT_LOCK[number] = category
+
+
+def block_deploy_from_book(number: str):
+    """「このカードが場にある→」相手は相手のカードの効果で、魔本からカードを場に出すことはできない(M-120)。"""
+    BLOCK_DEPLOY_FROM_BOOK.add(number)
+
+
+def protect_anyway(number: str):
+    """「このカードが場にある→」「かばうことができない」ときでも、自分の魔物で「かばう」ことができる(M-119)。"""
+    PROTECT_ANYWAY.add(number)
 
 
 def play_requires_mamodo(number: str, count: int):
