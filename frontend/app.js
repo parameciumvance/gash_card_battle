@@ -3483,7 +3483,7 @@ function choiceLabel(opt, results) {
     }
     case "set_heads": return opt.card ? t("choice.set_heads.card", { card: cname(opt.card), n: opt.coin + 1 })
       : t("choice.set_heads", { n: opt.coin + 1 });
-    case "end_phase_effect": return t("choice.end_phase_effect", { card: cname(opt.card) });
+    case "end_phase_effect": return t("choice.end_phase_effect", { card: cname(opt.card), number: opt.card });
     case "spell_discount_use": return t("choice.spell_discount_use", { cost: opt.cost, power: signed(opt.power) });
     case "spell_free_use": return t("choice.spell_free_use");
     case "s043_fuse": return t("choice.s043_fuse");
@@ -3634,6 +3634,14 @@ function localPromptEl() {
   return box;
 }
 
+// 誘發原因:同行動記錄的說明;回翻另外寫明方向(這些效果只因回翻而誘發)
+function triggerCauseText(ev) {
+  if (ev.type === "pages_turned" && ev.count < 0) {
+    return t("ui.trigger_cause.turned_back", { player: pname(ev.player), count: -ev.count, source: cname(ev.source) });
+  }
+  return logLine(ev);
+}
+
 // 行動欄的決策區塊:標題、來源卡、公開脈絡、提示、按鈕;對應不到位置的卡直接列出
 function choicePromptEl() {
   const pd = S.pending;
@@ -3656,6 +3664,13 @@ function choicePromptEl() {
     effect.textContent = z.effect || "";
     source.append(name, effect);
     box.appendChild(source);
+  }
+  const cause = pd.info && pd.info.cause;     // 同時誘發的順序:使這些效果誘發的事件
+  if (cause) {
+    const note = document.createElement("div");
+    note.className = "choice-notes choice-cause";
+    note.textContent = t("ui.trigger_cause", { event: triggerCauseText(cause) });
+    box.appendChild(note);
   }
   const damage = pd.info && pd.info.damage;   // 保護決策:目前這份傷害
   if (damage) {
@@ -4543,6 +4558,7 @@ function logLine(ev) {
         : ev.card ? t("log.battle_started_field", { player: pname(ev.attacker), card: cname(ev.card) })
         : logMamodoAttack("log.battle_started_mamodo", ev);
     case "card_returned_to_book": return t("log.card_returned_to_book", { ...P, card: cname(ev.card) });
+    case "trigger_resolving": return t("log.trigger_resolving", { ...P, card: cname(ev.card) });
     case "stack_detached": return t("log.stack_detached", { ...P, card: cname(ev.detached) });
     case "coin_set": return t("log.coin_set", { ...P, card: cname(ev.card), n: ev.index + 1 });
     case "action_effect_used": return t("log.action_effect_used", { ...P, card: cname(ev.card) });

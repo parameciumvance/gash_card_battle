@@ -1248,16 +1248,29 @@ def test_slot_hooks_accept_trees(hook, table):
         getattr(reg, hook)("T-934", effect=Nothing())
 
 
+class Always:
+    def test(self, game, ctx):
+        return True
+
+
 def test_trigger_tree_gets_event_in_ctx():
-    reg.trigger("T-935", "t_event", effect=Record("TRIG", "event"))
-    number, handler = reg.TRIGGERS["t_event"][-1]
+    reg.trigger("T-935", "t_event", when=Always(), effect=Record("TRIG", "event"))
+    number, _, handler = reg.TRIGGERS["t_event"][-1]
     g = game()
     handler(g, [], 0, slot0(g, 0), {"type": "t_event", "x": 1})
     assert number == "T-935" and LOG == [("TRIG", {"type": "t_event", "x": 1})]
     with pytest.raises(ValueError):
-        @reg.trigger("T-935", "t_event")
+        @reg.trigger("T-935", "t_event", when=Always())
         def legacy(game, batch, owner, slot, ev):
             pass
+
+
+@pytest.mark.parametrize("kwargs", [{}, {"when": None}, {"when": lambda game, ctx: True}])
+def test_trigger_requires_condition_and_leaves_no_trace(kwargs):
+    with pytest.raises((TypeError, ValueError)):
+        reg.trigger("T-937", "t_event2", effect=Nothing(), **kwargs)
+    assert "t_event2" not in reg.TRIGGERS
+    assert ("T-937", "trigger.t_event2") not in tree.TREE_HOOKS and "T-937:trigger.t_event2" not in tree.EFFECTS
 
 
 def test_value_hooks_register_specs_and_reject_duplicates():
@@ -1533,10 +1546,13 @@ def test_turn_opponent_pages_counts_opponent_mamodo_cards_only():
     node = tree.TurnOpponentPagesPerMamodoCardDiscarded()
     opp = g.state.players[1]
     pos = opp.pos
-    run(g, node, event={"type": "mamodo_discarded", "player": 0, "cards": ["M-001"]})     # 自己的
-    run(g, node, event={"type": "card_discarded", "player": 1, "card": "P-006"})          # 搭檔卡
-    run(g, node, event={"type": "card_discarded", "player": 1, "card": "S-001"})          # 戰術卡
-    assert opp.pos == pos
+    def triggered(**event):
+        return tree.OpponentMamodoCardDiscarded().test(g, {"player": 0, "event": event})
+    assert not triggered(type="mamodo_discarded", player=0, cards=["M-001"])              # 自己的
+    assert not triggered(type="card_discarded", player=1, card="P-006")                   # 搭檔卡
+    assert not triggered(type="card_discarded", player=1, card="S-001")                   # 戰術卡
+    assert triggered(type="card_discarded", player=1, card="M-002")
+    assert triggered(type="mamodo_discarded", player=1, cards=["M-009", "M-010"])
     run(g, node, event={"type": "mamodo_discarded", "player": 1, "cards": ["M-009", "M-010"]})
     assert opp.pos == pos + 2 * 2
     run(g, node, event={"type": "card_discarded", "player": 1, "card": "M-002"})
@@ -1547,9 +1563,11 @@ def test_reduce_opponent_mp_per_page_turned_back():
     g = game()
     node = tree.ReduceOpponentMpPerPageTurnedBack(per_page=2)
     g.state.players[1].mp = 10
-    run(g, node, event={"type": "pages_turned", "player": 1, "count": 2})    # 往前翻
-    run(g, node, event={"type": "pages_turned", "player": 0, "count": -1})   # 自己回翻
-    assert g.state.players[1].mp == 10 and not g.state.players[0].opp_mp_reduced_turns
+    def triggered(**event):
+        return tree.OpponentTurnedOwnBookBack().test(g, {"player": 0, "event": event})
+    assert not triggered(type="pages_turned", player=1, count=2)             # 往前翻
+    assert not triggered(type="pages_turned", player=0, count=-1)            # 自己回翻
+    assert triggered(type="pages_turned", player=1, count=-2)
     run(g, node, event={"type": "pages_turned", "player": 1, "count": -2})
     assert g.state.players[1].mp == 6
     assert g.state.turn_no in g.state.players[0].opp_mp_reduced_turns       # 算「減少對手 MP」的效果

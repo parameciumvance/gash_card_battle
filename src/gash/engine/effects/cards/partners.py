@@ -13,7 +13,7 @@ from ..tree import (
     AttackByFamily, BoundOpponentSlotOnField, RestrictOpponentSlotThisBattle, ScheduleBattleLock, ScheduleOnAttack,
     All, AllowAttrSpellsThisTurn, Bound, EffectOptions, ReduceOpponentMp, TotalPowerWhenBattlingWith, AllowProtectWithOpponentMamodo, CanNegateOpponentSpell, Choose,
     DiscardChosenPartner, DiscardTopMamodoCard, DoubleAttackDamage, GainMp,
-    GainMpWhenOpponentUsesEvent, GuardOwnMpThisTurn, HasOptions, IncreaseAttackDamage,
+    GuardOwnMpThisTurn, HasOptions, IncreaseAttackDamage,
     LockChosenOpponentMamodo, MakeNextAttackUndefendable, NegateNextDamageThisBattle,
     NegateOpponentSpell, NoBattleDamageModifierFrom, OpponentMamodo, OpponentMamodoExcept,
     OpponentPartneredMamodo, OwnAttackBy, OwnPageTurnBackEffectAvailable,
@@ -22,7 +22,7 @@ from ..tree import (
     ScheduleRedirectDamage, ScheduleSpellFromAnyPage, Sequence, SetPowerZeroThisTurn,
     SpellsCostZeroThisTurn, StealOpponentMp, TurnOpponentPagesPerMamodoCardDiscarded,
     TurnOwnPagesBackOncePerTurn, TurnOwnPagesOncePerTurn, When,
-    DamageChosenOpponentMamodo, DamageOpponentBook, OpponentTurnedOwnBookBack, OwnBookAtLastPage, OwnBookEvents,
+    DamageChosenOpponentMamodo, DamageOpponentBook, OpponentMamodoCardDiscarded, OpponentTurnedOwnBookBack, OpponentUsedEvent, OwnBookAtLastPage, OwnBookEvents,
     ScheduleAnyPageUse, ScheduleEventFromChosenPage, ScheduleReuseAbility,
     DiscardChosenFieldCard, FieldPassiveNonMamodoCards, Ref,
 )
@@ -72,8 +72,10 @@ reg.activated("P-011", mode="discard", timing="nonbattle",
 ))
 
 reg.activated("P-012", mode="discard", timing="nonbattle", effect=ProtectorsDiscardedThisTurn(mamodo="ブラゴ"))
-reg.trigger("P-013", "mamodo_discarded", effect=TurnOpponentPagesPerMamodoCardDiscarded())
-reg.trigger("P-013", "card_discarded", effect=TurnOpponentPagesPerMamodoCardDiscarded())
+reg.trigger("P-013", "mamodo_discarded", when=OpponentMamodoCardDiscarded(),
+            effect=TurnOpponentPagesPerMamodoCardDiscarded())
+reg.trigger("P-013", "card_discarded", when=OpponentMamodoCardDiscarded(),
+            effect=TurnOpponentPagesPerMamodoCardDiscarded())
 reg.activated("P-014", mode="discard", timing="nonbattle",
               effect=RestrictOpponent(flag=NO_ATTACK_SPELL, duration=DUR_TURN))
 reg.activated("P-015", mode="discard", timing="nonbattle", effect=ScheduleSpellFromAnyPage(spell="ビライツ"))
@@ -83,7 +85,8 @@ reg.activated("P-017", mode="discard", timing="battle", condition=CanNegateOppon
               effect=NegateOpponentSpell("defense"))
 reg.activated("P-018", mode="discard", timing="nonbattle", condition=OwnPageTurnBackEffectAvailable(),
               effect=TurnOwnPagesBackOncePerTurn(leaves=1))
-reg.trigger("P-019", "pages_turned", effect=ReduceOpponentMpPerPageTurnedBack(per_page=2))
+reg.trigger("P-019", "pages_turned", when=OpponentTurnedOwnBookBack(),
+            effect=ReduceOpponentMpPerPageTurnedBack(per_page=2))
 
 # ---------------------------------------------------------------- 第三彈
 
@@ -117,7 +120,7 @@ reg.activated("P-027", mode="discard", timing="battle",
 reg.activated("P-028", mode="discard", timing="battle", effect=NegateNextDamageThisBattle(number="M-042"))
 reg.activated("P-029", mode="discard", timing="nonbattle",
               effect=AllowAttrSpellsThisTurn(mamodo="ザバス", attr="風"))
-reg.trigger("P-030", "book_card_used", effect=GainMpWhenOpponentUsesEvent(amount=2))
+reg.trigger("P-030", "book_card_used", when=OpponentUsedEvent(), effect=GainMp(amount=2))
 reg.block_opponent_family("P-031", family="ウマゴン", event_name="ウマゴン")
 # 「次のターンのスタートフェイズまでスタンバイし、次のターン中ステイ」:下一回合中生效的限制
 reg.activated("P-032", mode="discard", timing="nonbattle",
@@ -153,7 +156,7 @@ reg.activated("P-040", mode="discard", timing="battle", condition=CanNegateOppon
 
 # P-041:對手實際回翻時當下由持有者選擇(對手的效果在它解決後才繼續);兩者都是傷害,可以保護。
 # 對手的 P-053 在場時「魔書 1 傷害」不能選
-reg.trigger("P-041", "pages_turned", effect=When(OpponentTurnedOwnBookBack(), then=Choose(
+reg.trigger("P-041", "pages_turned", when=OpponentTurnedOwnBookBack(), effect=Choose(
     EffectOptions((("book", "damage_book", OpponentBookDamageAllowed()), ("mamodo", "damage_mamodo", OpponentMamodo()))),
     bind="mode", prompt="pick_effect",
     then=When(
@@ -164,7 +167,7 @@ reg.trigger("P-041", "pages_turned", effect=When(OpponentTurnedOwnBookBack(), th
             then=DamageChosenOpponentMamodo(),
         ),
     ),
-)))
+))
 reg.action_discard("P-041", "partner")
 
 # P-042 / P-043「『ダニー』の術や『魔物の効果』で攻撃」:「ダニー」の術(同 P-001)或 ダニー 的魔物效果攻擊;

@@ -7,9 +7,11 @@ from __future__ import annotations
 
 import copy
 import functools
+import pickle
 import re
 from dataclasses import dataclass
 import random
+from typing import Callable
 
 from .cards import EVENT, MAMODO, MJ12, PARTNER, SPELL, CardDef, card_db
 from .effects import registry as reg
@@ -24,7 +26,7 @@ from .state import (
     NO_ATTACK, NO_DEFENSE_SPELL_SLOT, NO_EFFECTS_AND_SPELLS, NO_EVENTS, NO_MAMODO_EFFECTS, NO_NAMED_SPELLS,
     ATTACK_ONCE, EFFECTS_LOCKED, FIELD_LOCKED, MAMODO_EFFECTS_LOCKED, NO_PARTNER_ATTACH, PARTNER_LOCKED, NO_DISCARD_COST_EFFECTS, NO_MP_GAIN, PARTNER_NO_DISCARD, NO_STONE_TABLET_EFFECTS, NO_PARTNER_EFFECTS, NO_PROTECT, NO_PROTECT_SLOT, NO_SPELLS, ONLY_MAMODO, PROTECT_ONLY, SETUP, START, STEP_DEFENSE, STEP_EFFECTS,
     BattleState, DamageContext, DamageItem, FieldCard, Game, GameState, MamodoSlot, Modifier, PartnerCard, PendingChoice, PlayerState, Standby,
-    TapeRng, TriggerSuspended,
+    TapeRng, Triggered, TriggerSuspended,
     free_column, place_slot, slot_columns,
 )
 
@@ -1021,22 +1023,25 @@ def submit(game: Game, command: dict) -> list[dict]:
 
 # ---------------------------------------------------------------- 誘發效果的中途決策(快照重跑)
 
-def _suspend_snapshot(game: Game) -> dict | None:
-    """雙方的魔書、場上或棄牌區有可停下的誘發卡時,存指令開始前的快照;否則 None(不錄亂數)。"""
-    suspending = reg.SUSPENDING_CARDS
-    if not suspending:
-        return None
+def _suspend_snapshot(game: Game) -> bytes | None:
+    """這個指令可能因誘發的效果停下時,存指令開始前的快照;否則 None(不錄亂數)。雙方的魔書、場上與棄牌區
+    有可停下的誘發卡,或有 2 種以上要排順序的卡(同時誘發時要詢問)時存。
+    大部分的快照用不到(NPC 試算時每個指令都存),所以先以 pickle 存成位元組(比 deepcopy 快很多),
+    停下時才由 _load_snapshot 還原成物件。"""
+    cards: set[str] = set()
     for ps in game.state.players:
-        cards = set(ps.book) | set(ps.discard)
+        cards.update(ps.book, ps.discard)
         for s in ps.slots:
-            cards.update(s.stack)
-            cards.update(s.partner_cards)
-        if cards & suspending:
-            break
-    else:
+            cards.update(s.stack, s.partner_cards)
+    if not cards & reg.SUSPENDING_CARDS and len(cards & reg.orderable_cards()) < 2:
         return None
-    return {"state": copy.deepcopy(game.state), "jammer": copy.deepcopy(game.jammer),
-            "jammer_coin": copy.deepcopy(game.jammer_coin), "events_len": len(game.events)}
+    return pickle.dumps({"state": game.state, "jammer": game.jammer, "jammer_coin": game.jammer_coin,
+                         "events_len": len(game.events)}, pickle.HIGHEST_PROTOCOL)
+
+
+def _load_snapshot(snapshot: bytes | dict) -> dict:
+    """_suspend_snapshot 的位元組還原成 game.suspended["snapshot"] 的內容;重跑時已經是物件,原樣回傳。"""
+    return pickle.loads(snapshot) if isinstance(snapshot, bytes) else snapshot
 
 
 def _restore_snapshot(game: Game, snapshot: dict) -> None:
@@ -1047,7 +1052,7 @@ def _restore_snapshot(game: Game, snapshot: dict) -> None:
     del game.events[snapshot["events_len"]:]
 
 
-def _run_replayable(game: Game, command: dict, snapshot: dict, *, answers: list, tape: list,
+def _run_replayable(game: Game, command: dict, snapshot: bytes | dict, *, answers: list, tape: list,
                     published: int) -> list[dict]:
     """在快照之上執行(或重跑)command:亂數先回放 tape,誘發效果的決策依序套用 answers。
     中止時保留執行到一半的盤面並記錄 game.suspended;回傳 published 之後的事件。"""
@@ -1068,8 +1073,8 @@ def _run_replayable(game: Game, command: dict, snapshot: dict, *, answers: list,
     if rng.replay:
         raise RuntimeError("重跑不一致:錄下的亂數沒有用完")
     if suspended:
-        game.suspended = {"snapshot": snapshot, "command": command, "answers": answers, "tape": rng.tape,
-                          "published": len(batch)}
+        game.suspended = {"snapshot": _load_snapshot(snapshot), "command": command, "answers": answers,
+                          "tape": rng.tape, "published": len(batch)}
     else:
         game.suspended = None
         if command.get("type") != "choose":
@@ -4288,8 +4293,10 @@ def _protect_outcome(game: Game, receiver: int, uid: int, seed: int) -> str | No
     batch: list[dict] = []   # 副本的 pending 就是這個保護決策(連同 ctx 一起複製)
     try:
         _handle_choose(copy_game, batch, {"value": uid})
-    except (IllegalCommand, TriggerSuspended):   # 副本中途需要誘發效果的決策:無法判定
+    except IllegalCommand:
         return None
+    except TriggerSuspended:   # 中途需要誘發效果的決策:停下之前已經離場就算數,之後的無法判定
+        pass
     for ev in batch:
         if ev["type"] == "mamodo_discarded" and ev.get("slot") == uid:
             return ev.get("source") or ("injured" if ev.get("reason") == "damage" else ev.get("reason"))
@@ -4501,11 +4508,20 @@ def _discard_slot(game: Game, batch: list[dict], player: int, slot: MamodoSlot, 
         to_discard(ps, number)
     for card in slot.partner_cards:
         discard_attached_partner(game, batch, player, slot, card, reason="attached")
-    game.emit(batch, "mamodo_discarded", player=player, slot=slot.uid,
-              cards=list(slot.stack), reason=reason, **({"source": source} if source else {}))
-    for number in slot.stack:
-        if number in reg.ON_DISCARD and not note_effect_blocked(game, batch, player, slot, number, "discard"):
-            reg.ON_DISCARD[number](game, batch, player, slot)
+    game.emit_together(
+        batch,
+        [("mamodo_discarded", {"player": player, "slot": slot.uid, "cards": list(slot.stack), "reason": reason,
+                               **({"source": source} if source else {})})],
+        lambda: _own_discard_effects(game, batch, player, slot, slot.stack, reg.ON_DISCARD))
+
+
+def _own_discard_effects(game: Game, batch: list[dict], player: int, slot: MamodoSlot, cards: list[str],
+                         *tables: dict[str, Callable]) -> list[Triggered]:
+    """入墓的 cards 自己的「捨て札になったとき」效果(tables 依序為 ON_DISCARD 等),依「使えない」過濾;
+    和場上誘發的效果一起排順序。"""
+    return [Triggered(number, player, lambda b, fn=table[number]: fn(game, b, player, slot))
+            for table in tables for number in cards
+            if number in table and not note_effect_blocked(game, batch, player, slot, number, "discard")]
 
 
 def _detach_top(game: Game, batch: list[dict], player: int, slot: MamodoSlot, reason: str) -> None:
@@ -4514,14 +4530,12 @@ def _detach_top(game: Game, batch: list[dict], player: int, slot: MamodoSlot, re
     ps = game.state.players[player]
     top = slot.stack.pop()
     to_discard(ps, top)
-    game.emit(batch, "card_discarded", player=player, card=top, zone="mamodo", reason=reason,
-              slot=slot.uid)
-    game.emit(batch, "stack_detached", player=player, slot=slot.uid,
-              detached=top, remaining=slot.top)
-    if top in reg.ON_DISCARD and not note_effect_blocked(game, batch, player, slot, top, "discard"):
-        reg.ON_DISCARD[top](game, batch, player, slot)
-    if top in reg.KEEP_UNDER_ON_DISCARD and not note_effect_blocked(game, batch, player, slot, top, "discard"):
-        reg.KEEP_UNDER_ON_DISCARD[top](game, batch, player, slot)   # M-097:下層留下了,執行「そうしたなら」
+    game.emit_together(
+        batch,
+        [("card_discarded", {"player": player, "card": top, "zone": "mamodo", "reason": reason, "slot": slot.uid}),
+         ("stack_detached", {"player": player, "slot": slot.uid, "detached": top, "remaining": slot.top})],
+        # M-097(KEEP_UNDER_ON_DISCARD):下層留下了,執行「そうしたなら」
+        lambda: _own_discard_effects(game, batch, player, slot, [top], reg.ON_DISCARD, reg.KEEP_UNDER_ON_DISCARD))
 
 
 def _finish_damage(game: Game, batch: list[dict], ctx: DamageContext) -> None:

@@ -85,15 +85,24 @@ const Anim = (() => {
     return BLOCKING.has(ev.type) && !(ev.type === "coin_flipped" && ev.source === "setup");
   }
 
+  // 聚焦之後就接著播的疊加特效:效果造成的翻頁與 MP 增減
+  function flowing(ev) {
+    return (ev.type === "pages_turned" && !!ev.count) || (ev.type === "mp_changed" && mpByEffect(ev));
+  }
+
   // 依事件順序組成時間軸:卡片格 / 文字格 / 回合開始橫幅 / 阻塞演出;阻塞演出與橫幅之後的文字另起一格。
+  // 誘發的效果(trigger_resolving)解決前以來源卡聚焦一次,同一張卡之後的結果不再另起卡片格。
+  // 含誘發效果的批次,翻頁與 MP 增減的特效排進時間軸(step.fx,沒有格子可附時自成 fx 格),不留到重繪後一起播。
   // skip:排隊過多時跳過這批的聚焦(含橫幅)
   function timeline(events, actor, motion, skip) {
     const me = selfPlayer();                      // 0 / 1;本機與觀戰為 null(雙方都聚焦)
     const enabled = !skip && spotlightMode() !== "off" && !document.hidden;
     const spot = enabled && actor !== null && actor !== undefined;
     const others = me === null || actor !== me;
+    const inline = spot && motion && events.some((ev) => ev.type === "trigger_resolving");
     const steps = [];
     let cur = null;
+    let announced = null;                         // 最近一張宣告過的誘發卡
     for (const ev of events) {
       if (blocking(ev)) {
         if (motion) steps.push({ kind: "anim", ev, events: [ev] });
@@ -115,13 +124,19 @@ const Anim = (() => {
         continue;
       }
       if (!spot) continue;
+      if (ev.type === "trigger_resolving") {      // 不論行動者都展示(同效果來源卡)
+        cur = { kind: "card", card: ev.card, caption: logLine(ev), lines: [], pass: false, events: [ev], fx: [] };
+        announced = ev.card;
+        steps.push(cur);
+        continue;
+      }
       const card = CARD_EVENTS[ev.type] && others ? CARD_EVENTS[ev.type](ev) : null;
       // 效果來源卡:與目前卡片格的卡不同時另起卡片格,不論行動者都展示;相同時併入
       const source = !card && TEXT_EVENTS.has(ev.type) ? effectSource(ev) : null;
       if (card) {
         cur = { kind: "card", card, caption: logLine(ev), lines: [], pass: false, events: [ev] };
         steps.push(cur);
-      } else if (source && !(cur && cur.kind === "card" && cur.card === source)) {
+      } else if (source && source !== announced && !(cur && cur.kind === "card" && cur.card === source)) {
         const line = logLine(ev);
         cur = { kind: "card", card: source, lines: line ? [line] : [], pass: false, events: [ev],
                 caption: t(ev.type === "effect_blocked" ? "ui.spot.effect_blocked" : "ui.spot.effect_source") };
@@ -136,6 +151,10 @@ const Anim = (() => {
         cur.lines.push(line);
         if (!hit) cur.events.push(ev);            // 傷害的音效已在能量命中時播放
         cur.pass = cur.pass && ev.type === "passed";
+      }
+      if (inline && flowing(ev)) {
+        if (cur) (cur.fx = cur.fx || []).push(ev);
+        else steps.push({ kind: "fx", lines: [], events: [ev], fx: [ev] });
       }
     }
     return steps;
@@ -181,17 +200,23 @@ const Anim = (() => {
     // 音效:開局、金手指、重連(actor 為 null)不播
     const me = selfPlayer();
     const sound = actor !== null && actor !== undefined;
+    const flowed = new Set();                     // 已在時間軸中播過的疊加特效
     for (const step of steps) {
       if (sound) Sfx.play(Sfx.pick(step.events, me));
       if (step.kind === "anim") {
         await withTimeout(playBlocking(step.ev, prevState), blockingLimit(step.ev));
       }
-      else await spotlight(step, motion);
+      else if (step.kind !== "fx") await spotlight(step, motion);
+      if (step.fx && step.fx.length) {
+        step.fx.forEach((ev) => flowed.add(ev));
+        playOverlays(step.fx, marks, events);
+        await wait(Math.max(...step.fx.map(flowMs)));
+      }
     }
     await guardReturn();                          // 保護者沒有承受能量(傷害被防止等)時回到原位
     renderFn();
     clearGuardLeftovers();
-    if (motion) playOverlays(events, marks);
+    if (motion) playOverlays(events.filter((ev) => !flowed.has(ev)), marks, events);
     if (!sound) return;
     const used = new Set(steps.flatMap((step) => step.events));
     const rest = Sfx.play(Sfx.pick(events.filter((ev) => !used.has(ev)), me));
@@ -304,9 +329,16 @@ const Anim = (() => {
 
   // ---------------------------------------------------------------- 疊加式(重繪後)
 
-  function playOverlays(events, marks) {
+  // 聚焦後接著播的特效要多久播完,才進到下一格(翻頁見 pageFlip,MP 見 mpTokens)
+  function flowMs(ev) {
+    return ev.type === "pages_turned" ? (Math.min(Math.abs(ev.count), 4) - 1) * 170 + 600
+      : (Math.min(Math.abs(ev.delta), 6) - 1) * 60 + 700;
+  }
+
+  // batch:整批事件(判斷翻頁是否來自傷害)
+  function playOverlays(events, marks, batch) {
     const damagedPlayers = new Set(
-      events.filter((e) => e.type === "damage_dealt").map((e) => e.player));
+      batch.filter((e) => e.type === "damage_dealt").map((e) => e.player));
     for (const ev of events) {
       try { playOverlay(ev, marks, damagedPlayers); } catch (_) { /* 單一特效失敗不影響盤面 */ }
     }

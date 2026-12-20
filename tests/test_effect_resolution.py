@@ -42,7 +42,8 @@ def test_p019_resolves_right_after_turn_back():
     st.players[1].book[5] = "E-005"
     events = submit(g, {"type": "use_book_card", "player": 1, "page": 6})
     turned = types(events).index("pages_turned")
-    after = events[turned + 1]
+    assert (events[turned + 1]["type"], events[turned + 1]["card"]) == ("trigger_resolving", "P-019")
+    after = events[turned + 2]
     assert after["type"] == "mp_changed" and after["player"] == 1 and after["delta"] == -4
     assert st.players[1].mp == 10 - g.db["E-005"].cost - 4
 
@@ -61,7 +62,8 @@ def test_p041_asked_right_after_turn_back():
     events = submit(g, ability(1, holder, zone="partner"))
     assert st.players[1].pos == 4
     kinds = types(events)
-    assert kinds.index("choice_required") == kinds.index("pages_turned") + 1
+    turned = kinds.index("pages_turned")
+    assert kinds[turned + 1:turned + 3] == ["trigger_resolving", "choice_required"]
     assert "standby_set" not in kinds
     assert st.pending.kind == "pick_effect" and st.pending.player == 0
 
@@ -79,7 +81,8 @@ def test_two_p013_resolve_in_slot_order_without_asking():
     _discard_slot(g, batch, 1, st.players[1].slots[0], reason="test")
     turns = [e for e in batch if e["type"] == "pages_turned" and e["source"] == "P-013"]
     assert [e["count"] for e in turns] == [1, 1]                         # 兩張各翻 1 頁
-    assert types(batch).index("pages_turned") == types(batch).index("mamodo_discarded") + 1
+    at = types(batch).index("mamodo_discarded")
+    assert types(batch)[at + 1:at + 5] == ["trigger_resolving", "pages_turned"] * 2   # 兩張各宣告一次
     assert st.players[1].pos == pos + 2 * 2                               # 1 枚 = pos 前進 2
     assert st.pending is None                                             # 不詢問順序
 
