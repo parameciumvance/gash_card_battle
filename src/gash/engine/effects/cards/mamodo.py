@@ -160,10 +160,8 @@ reg.jammer("M-026", mp_cost=2)
 reg.stack_on("M-027", base=("M-028",), spell_only=True, detach_keep_under=True)
 reg.mamodo_attack("M-027", mp_cost=1, power=5000, damage=2)
 
-reg.trigger("M-028", "stack_detached", effect=When(
-    DetachedFromSelf("M-027"),
-    then=TurnPagesForward(leaves=2, target="opponent"),
-))
+reg.trigger("M-028", "stack_detached", when=DetachedFromSelf("M-027"),
+            effect=TurnPagesForward(leaves=2, target="opponent"))
 
 reg.rule_spell_compat("M-029", check=CanUseSpellNamed(mamodo="ガッシュ・ベル", name="ザケル"))
 reg.activated("M-029", mode="mp", mp_cost=7, timing="nonbattle",
@@ -455,8 +453,8 @@ reg.keep_under_on_discard("M-097", effect=TurnPagesBack(leaves=1))
 
 reg.opponent_free_event_cost("M-098", 2)
 # 「相手が相手の魔本をもどしたとき」:對手實際回翻對手自己的魔書時當下擲幣(同 P-041)
-reg.trigger("M-099", "pages_turned", effect=When(OpponentTurnedOwnBookBack(),
-                                                  then=Coin(count=1, then=TurnPagesForward(leaves=3, target="opponent"))))
+reg.trigger("M-099", "pages_turned", when=OpponentTurnedOwnBookBack(),
+            effect=Coin(count=1, then=TurnPagesForward(leaves=3, target="opponent")))
 # 同 P-051:要實際減少過;擲幣正面後才選對手魔物
 reg.activated("M-100", mode="declare", timing="nonbattle", condition=own_mp_reduced_by_opponent, effect=Coin(
     count=1,

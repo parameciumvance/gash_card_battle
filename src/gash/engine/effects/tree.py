@@ -3225,7 +3225,7 @@ class ReplaceMpGainRecipient(Effect):
 
 @dataclass(frozen=True)
 class OpponentTurnedOwnBookBack:
-    """觸發器的條件:觸發事件是對手實際回翻對手自己的魔書(回翻 0 張不發事件;P-041、M-099)。"""
+    """觸發器的條件:觸發事件是對手實際回翻對手自己的魔書(回翻 0 張不發事件;P-019、P-041、M-099)。"""
 
     def test(self, game, ctx) -> bool:
         ev = ctx["event"]
@@ -3256,37 +3256,51 @@ class DamageOpponentBook(Effect):
         return True
 
 
+def _mamodo_cards_discarded(game, ev) -> int:
+    """入墓事件中的魔物卡張數:mamodo_discarded(整隻魔物入墓)依其中的魔物卡張數計;
+    card_discarded(疊放頂層單獨入墓、自魔書棄卡等)只在該卡為魔物卡時計 1 張。"""
+    from ..cards import MAMODO
+    cards = ev.get("cards", []) if ev["type"] == "mamodo_discarded" else [ev["card"]]
+    return sum(1 for n in cards if game.db[n].type == MAMODO)
+
+
+@dataclass(frozen=True)
+class OpponentMamodoCardDiscarded:
+    """觸發器的條件:觸發事件是對手的魔物卡入墓(P-013)。"""
+
+    def test(self, game, ctx) -> bool:
+        ev = ctx["event"]
+        return ev.get("player") == 1 - ctx["player"] and _mamodo_cards_discarded(game, ev) > 0
+
+
+@dataclass(frozen=True)
+class OpponentUsedEvent:
+    """觸發器的條件(book_card_used):觸發事件是對手使用事件卡(P-030)。"""
+
+    def test(self, game, ctx) -> bool:
+        from ..cards import EVENT
+        ev = ctx["event"]
+        return ev.get("player") == 1 - ctx["player"] and game.db[ev["card"]].type == EVENT
+
+
 @dataclass(frozen=True)
 class TurnOpponentPagesPerMamodoCardDiscarded(Effect):
-    """觸發器:對手每有 1 張魔物卡入墓,翻對手魔書 1 張(P-013)。
-    事件 mamodo_discarded(整隻魔物入墓)依其中的魔物卡張數計;card_discarded(疊放頂層單獨入墓、
-    自魔書棄卡等)只在該卡為魔物卡時計 1 張。"""
+    """觸發器:觸發事件中每有 1 張魔物卡入墓,翻對手魔書 1 張(P-013;條件見 OpponentMamodoCardDiscarded)。"""
 
     def run(self, rt, ctx, path):
-        from ..cards import MAMODO
-        ev = ctx["event"]
-        opp = 1 - ctx["player"]
-        if ev.get("player") != opp:
-            return True
-        if ev["type"] == "mamodo_discarded":
-            count = sum(1 for n in ev.get("cards", []) if rt.game.db[n].type == MAMODO)
-        else:
-            count = 1 if rt.game.db[ev["card"]].type == MAMODO else 0
-        if count:
-            turn_pages(rt.game, rt.batch, opp, count, ctx["source"], by=ctx["player"])
+        turn_pages(rt.game, rt.batch, 1 - ctx["player"], _mamodo_cards_discarded(rt.game, ctx["event"]),
+                   ctx["source"], by=ctx["player"])
         return True
 
 
 @dataclass(frozen=True)
 class ReduceOpponentMpPerPageTurnedBack(Effect):
-    """觸發器:對手每回翻自己的魔書 1 張,對手 MP 減少 per_page(P-019)。"""
+    """觸發器:觸發事件中每回翻魔書 1 張,對手 MP 減少 per_page(P-019;條件見 OpponentTurnedOwnBookBack)。"""
     per_page: int = 0
 
     def run(self, rt, ctx, path):
-        ev = ctx["event"]
-        pages = -ev.get("count", 0)
-        if ev.get("player") == 1 - ctx["player"] and pages > 0:
-            reduce_opponent_mp(rt.game, rt.batch, ctx["player"], self.per_page * pages, ctx["source"])
+        pages = -ctx["event"]["count"]
+        reduce_opponent_mp(rt.game, rt.batch, ctx["player"], self.per_page * pages, ctx["source"])
         return True
 
 
@@ -3349,20 +3363,6 @@ class AllowProtectWithOpponentMamodo(Effect):
         player = ctx["player"]
         add_modifier(rt.game, rt.batch, kind="protect_with_opponent", source=ctx["source"], owner=player,
                      duration=DUR_BATTLE, target_player=1 - player, target_slot=ctx[self.target.name])
-        return True
-
-
-@dataclass(frozen=True)
-class GainMpWhenOpponentUsesEvent(Effect):
-    """觸發器(book_card_used):對手使用事件卡時自己 MP +amount(P-030)。"""
-    amount: int = 0
-
-    def run(self, rt, ctx, path):
-        from ..cards import EVENT
-        from ..engine import gain_mp
-        ev = ctx["event"]
-        if ev.get("player") == 1 - ctx["player"] and rt.game.db[ev["card"]].type == EVENT:
-            gain_mp(rt.game, rt.batch, ctx["player"], self.amount, ctx["source"], by=ctx["player"])
         return True
 
 
@@ -5408,14 +5408,18 @@ def register_slot_hook(number: str, hook: str, tree: Effect, legacy_taken: bool 
     return handler
 
 
+def trigger_context(number: str, owner: int, slot, ev: dict) -> EffectContext:
+    """事件型觸發器的 ctx:player 為該卡的持有者、self_slot 為該卡所在的魔物、event 為觸發事件。
+    誘發條件(Trigger.when)與效果樹用同一份。"""
+    return {"player": owner, "source": number, "self_slot": slot.uid, "event": dict(ev)}
+
+
 def register_trigger(number: str, event_type: str, tree: Effect, legacy_taken: bool = False):
-    """[IN PLAY] 事件型觸發器。handler 簽名 fn(game, batch, owner, slot, ev);
-    ctx["player"] 為該卡的持有者、ctx["event"] 為觸發事件。"""
+    """[IN PLAY] 事件型觸發器。handler 簽名 fn(game, batch, owner, slot, ev);ctx 見 trigger_context。"""
     effect_id = _install(number, f"trigger.{event_type}", tree, legacy_taken)
 
     def handler(game, batch, owner, slot, ev):
-        run_effect(game, batch, effect_id,
-                   {"player": owner, "source": number, "self_slot": slot.uid, "event": dict(ev)})
+        run_effect(game, batch, effect_id, trigger_context(number, owner, slot, ev))
     return handler
 
 

@@ -39,7 +39,8 @@ def test_p041_asked_during_e005_before_jammer():
     st = g.state
     assert st.pending.kind == "pick_effect" and st.pending.player == 0
     kinds = types(events)
-    assert kinds.index("choice_required") == kinds.index("pages_turned") + 1
+    turned = kinds.index("pages_turned")
+    assert kinds[turned + 1:turned + 3] == ["trigger_resolving", "choice_required"]
     assert "standby_set" not in kinds
     choose(g, "book")                                                   # 對手魔書 1 傷害
     while st.pending is not None and st.pending.kind == "protect":
@@ -78,7 +79,8 @@ def test_m099_coin_right_after_turn_back():
     events = submit(g, {"type": "use_field_ability", "player": 1, "zone": "partner", "slot_uid": holder.uid})
     kinds = types(events)
     turned = kinds.index("pages_turned")
-    assert events[turned + 1]["type"] == "coin_flipped" and events[turned + 1]["source"] == "M-099"
+    assert (events[turned + 1]["type"], events[turned + 1]["card"]) == ("trigger_resolving", "M-099")
+    assert events[turned + 2]["type"] == "coin_flipped" and events[turned + 2]["source"] == "M-099"
     assert st.players[1].pos == 4 + 3 * 2
 
 

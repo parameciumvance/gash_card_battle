@@ -41,6 +41,6 @@ def test_effect_order_buttons(page):
     set_pending(page, {"kind": "effect_order", "player": p, "source": None, "options": opts})
     assert page.locator("#action-bar .choice-title").inner_text().endswith("選擇先解決哪一個效果")
     names = page.evaluate("[cname('S-185'), cname('Ex-014')]")
-    assert page.locator(BUTTONS).all_text_contents() == [f"先解決「{names[0]}」", f"先解決「{names[1]}」"]
+    assert page.locator(BUTTONS).all_text_contents() == [f"先解決「{names[0]}」(S-185)", f"先解決「{names[1]}」(Ex-014)"]
     page.locator(BUTTONS).nth(1).click()
     assert sent(page) == [{"type": "choose", "player": p, "value": "counter"}]

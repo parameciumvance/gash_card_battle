@@ -99,7 +99,7 @@ negated                                                                ← 無�
 - 重新解決的ジャマー(Ex-034,`redo_cost`):還原到事件卡解決前、棄掉 Ex-034,對手 MP ≥ 3 時支付並重新執行事件卡的 handler(不再存快照、不再詢問ジャマー,發 `effect_redone`);不足時事件卡無效、對手 MP 設為 0。
 - 使用ジャマー是使用者自己的行動(官方規則書第 39 頁,印刷頁碼):非戰鬥中用完後 `_jammer_action_taken` 把行動權換給對手、連續 pass 歸零;不使用時不變。原本 M-026 / M-032 用完後行動權留在使用者身上,season3-effects-5 抽查時使用者指出(Ex-034),確認規則書後一併修正。
 - 「直後」(Ex-025):`GameState.action_seq` 在每個非 `choose` 的指令後 +1;行動者在這個行動中以效果使自己增加的 MP(`mp_changed` 正值,翻頁不算)記在 `PlayerState.last_effect_mp_gain`。紀錄放在 `PlayerState`,ジャマー還原時一起還原。「使えない」是事先作用的限制,`mamodo_effect_block` / `restricted(NO_PARTNER_EFFECTS)` 也用來讓常駐效果失效。
-- `card_effect_blocked(game, player, slot, number)`:常駐效果的共用判斷(搭檔看 `NO_PARTNER_EFFECTS`,魔物看 `mamodo_effect_block`),各常駐登記的消費端與 `_dispatch_triggers`、`run_on_play` 呼叫它;不在 registry 包裝,因為 `STATIC_POWER` 的 fn 收的是被加成的魔物,只有消費端知道來源魔物。專用規則另有 `RULE_ON_PLAY` / `RULE_SPELL_COMPAT`,不經過它。
+- `card_effect_blocked(game, player, slot, number)`:常駐效果的共用判斷(搭檔看 `NO_PARTNER_EFFECTS`,魔物看 `mamodo_effect_block`),各常駐登記的消費端與 `Game._collect_triggers`、`run_on_play` 呼叫它;不在 registry 包裝,因為 `STATIC_POWER` 的 fn 收的是被加成的魔物,只有消費端知道來源魔物。專用規則另有 `RULE_ON_PLAY` / `RULE_SPELL_COMPAT`,不經過它。
 
 ## 結束階段的效果、事件卡上限與不能攻擊
 
@@ -276,7 +276,7 @@ negated                                                                ← 無�
 事件提交(改變狀態、game.emit)
    │
    ▼
-誘發:_dispatch_triggers 當場執行 reg.TRIGGERS(深度上限 MAX_TRIGGER_DEPTH)
+誘發:收集(_collect_triggers)→ 逐一解決(_resolve_triggered,必要時問回合玩家順序)
    │   需要決策時中止指令,回答後從快照重跑(見「誘發效果的中途決策(trigger-suspend-replay)」)
    ▼
 原本的效果繼續;整個指令處理完後才詢問ジャマー、處理 M-077 的結束戰鬥階段(_after_command)
@@ -284,8 +284,12 @@ negated                                                                ← 無�
 
 各類效果在引擎中的落點:
 - **誘發**:
-  - `reg.TRIGGERS` 在 `game.emit` 內同步執行。觸發當下以 `card_effect_blocked` 判斷「使えない」。效果樹會停下的觸發器(`reg.SUSPENDING_CARDS`,目前 P-041、M-099)以快照重跑處理決策與擲硬幣。
-  - 同一事件依登記順序 × 玩家 0、1 × 魔物槽順序執行。
+  - `reg.TRIGGERS` 在 `game.emit` 內同步處理,分成收集與解決。`_collect_triggers` 以登記的 `when` 與 `card_effect_blocked` 判斷哪些卡誘發,回傳 `Triggered(number, player, resolve)`,順序是事件 × 登記順序 × 玩家 0、1 × 魔物槽。
+  - `_resolve_triggered` 逐一解決:剩下 2 種以上卡號時,`_ask_trigger_order` 以決策 `effect_order` 問回合玩家(選項值為卡號),否則取第一個。途中新誘發的效果在內層的 `emit` 解決完才返回,所以巢狀的各組各自排序。
+  - 給畫面的資訊:順序決策的 `info.cause` 是使這組效果誘發的事件;每個效果解決前發出 `trigger_resolving`,排在它的擲硬幣與決策之前。
+  - 一件事有多個事件,或入墓的卡自己也有效果時,用 `game.emit_together(batch, events, own_effects)`:先發出全部事件,再一起收集。`_discard_slot`(`mamodo_discarded`)與 `_detach_top`(`card_discarded`、`stack_detached`)用它,並以 `_own_discard_effects` 加入 `ON_DISCARD`、`KEEP_UNDER_ON_DISCARD`。
+  - 巢狀超過 `MAX_TRIGGER_DEPTH`(20,安全值,不是規則)時拋出 `RuntimeError`,不略過。
+  - 決策(含順序)與擲硬幣以快照重跑處理。
   - 出場時效果(`run_on_play`)與各規則時點的掛鉤(`BATTLE_START_STANDBYS`、結束階段的收集等)由引擎在固定時點呼叫。
 - **防止**:在各基本操作內查詢,事件提交前判斷,包括:
   - `gain_mp` / `_allowed_mp_gain`(P-044、M-076、M-102 的上限);
@@ -306,7 +310,11 @@ negated                                                                ← 無�
 
 Python 的呼叫堆疊不能存進 state,所以誘發效果要決策時,不在原地停住,而是中止整個指令,回答後重跑:
 
-- **快照**:`engine._suspend_snapshot` 在雙方的魔書、場上或棄牌區有 `reg.SUSPENDING_CARDS` 的卡時,於指令開始前存 `{state, jammer, jammer_coin, events_len}`。其他對局不存,也不錄亂數。
+- **快照**:`engine._suspend_snapshot` 於指令開始前存 `{state, jammer, jammer_coin, events_len}`。雙方的魔書、場上與棄牌區符合任一項時才存,其他對局不存,也不錄亂數:
+  - 有 `reg.SUSPENDING_CARDS` 的卡;
+  - 有 2 種以上 `reg.orderable_cards()` 的卡(可能要問順序)。
+  快照先以 `pickle` 存成位元組,真的中止時才由 `_load_snapshot` 還原成物件:NPC 試算時每個指令都存,幾乎都用不到,`deepcopy` 會使思考時間變成約 2 倍。
+- **順序決策**:`_ask_trigger_order` 直接從 `replay_answers` 取答案並驗證,不經 `_handle_choose`;既有的 `_effect_order_resolver` 只處理勝負後的 `lose` / `counter`。
 - **中止點**:`Game._settle_nested_choices`。觸發器的 handler 執行後,`st.pending` 換成了新的物件時:
   - 重跑中有錄下的答案(`game.replay_answers`)→ 以 `_handle_choose` 套用,再檢查;
   - 沒有答案 → 拋出 `TriggerSuspended`。
@@ -323,7 +331,7 @@ Python 的呼叫堆疊不能存進 state,所以誘發效果要決策時,不在�
 - **物件換新**:回答後 `GameState` 底下的物件(魔物槽等)換成快照的副本,和干擾還原(`_restore_effect_state`)一樣。測試持有舊的魔物槽要以 UID 重新查找。
 - **副本**:
   - `npc/settle.clone` 與 `determinize.build` 一併複製 `suspended`;determinize 對快照套用同一份對手魔書替換。
-  - 保護的後果預告在副本上直接 `_handle_choose`,遇到 `TriggerSuspended` 時視為無法判定。
+  - 保護的後果預告在副本上直接 `_handle_choose`,遇到 `TriggerSuspended` 時看停下之前的事件,保護的魔物已經離場就算數,否則視為無法判定。
 - 金手指在中止期間被拒絕(`local-test-mode`「效果解決途中不能使用金手指」)。
 
 ## 事件卡的干擾與場上卡被棄掉的偵測(ex096-field-discard-jammer)
@@ -343,15 +351,29 @@ Python 的呼叫堆疊不能存進 state,所以誘發效果要決策時,不在�
 
 **相關規格:** `game-engine` › 需求「同時誘發的順序」
 
-**決定:** 同一個事件使 2 個以上常駐效果誘發時,依登記順序、玩家 0 再玩家 1、魔物槽順序解決,不詢問玩家。
+**決定:** 同一件事使 2 種以上卡號的效果誘發時,由回合玩家逐一選下一個要解決的卡號;只剩一種卡號時不詢問。「同一件事」包含魔物入墓時場上卡片的效果與入墓的卡自己的效果。
 
-**理由:** 規則書第 45 頁「効果の競合」寫「解決する順番によって結果が変わる」時由回合玩家決定順序。目前沒有卡在同一事件誘發後,會因順序不同而結果不同;一律由回合玩家排序,或只在結果會不同時才詢問,尚待決定。
+**理由:** 規則書第 45 頁「効果の競合」以「解決する順番によって結果が変わる」為條件,第 47 頁 Q&A 沒有這個條件,同時發生就由回合玩家決定。同卡號的效果相同,視為順序不影響結果,不詢問;卡號不同就問,不逐卡判斷結果會不會不同(所以只排定結束階段處理的 M-092 也列入)。玩家看到的「入墓」是一件事,不因引擎分成幾個事件而有固定的先後。
 
 **依據:**
-- 官方規則書第 45 頁「効果の競合」
-- 2026-11-27 explore(effect-resolution-model)
+- 官方規則書第 45 頁「効果の競合」、第 47 頁 Q&A
+- 使用者 2026-12-19 選定
 
-**確認狀態:** `Pending Confirmation`
+**確認狀態:** `Project Decision`
+
+### 誘發的效果在誘發當下判斷一次
+
+**相關規格:** `game-engine` › 需求「同時誘發的順序」「常駐效果的當下解決」
+
+**決定:** 誘發條件與「使えない」只在事情發生當下判斷;收集到的效果之後都會解決,輪到時來源已離場或受限也一樣。解決途中新誘發的效果先解決完,再回到剩下的。
+
+**理由:** 時點型效果本來就以該時點當下是否受限判斷(「常駐效果的「使えない」判斷時點」)。場上的卡與入墓的卡因此用同一條規則。新誘發的先解決,由第 38 頁「すぐに」推得。來源中途離場的情況,目前沒有找到會遇到的卡,也沒有查到裁定。
+
+**依據:**
+- 官方規則書第 38 頁
+- 2026-12-19 explore(simultaneous-trigger-order)
+
+**確認狀態:** `Inferred`
 
 ### 常駐效果的誘發當下解決
 

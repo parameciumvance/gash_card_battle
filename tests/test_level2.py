@@ -1298,7 +1298,9 @@ def test_p013_turns_one_page_per_opponent_mamodo_card(stack, pages):
     st.players[1].slots.append(target)
     pos1 = st.players[1].pos
     submit(g, {"type": "use_field_ability", "player": 0, "zone": "mamodo", "slot_uid": zeon.uid})
-    assert st.players[1].pos == pos1 + 2 * pages
+    assert st.pending.kind == "effect_order"                # 和 M-009 / M-028 的效果同時誘發:回合玩家選順序
+    submit(g, {"type": "choose", "player": 0, "value": "P-013"})
+    assert st.pending is None and st.players[1].pos == pos1 + 2 * pages
 
 
 def test_p013_counts_mamodo_card_discarded_from_book():

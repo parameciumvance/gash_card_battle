@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Callable
+from typing import Any, Callable, NamedTuple
 
 # fn(game, batch, player, slot) — 魔物/搭檔進場時
 ON_PLAY: dict[str, Callable] = {}
@@ -137,8 +137,16 @@ RULE_SPELL_COMPAT: dict[str, Callable] = {}
 MAX_COPIES: dict[str, int] = {}
 MAX_PARTNERS: dict[str, int] = {}   # 魔物可裝的搭檔張數(預設 1;M-131「2枚までパートナーカードをつけられる」)
 
-# [IN PLAY] 事件型觸發器: 事件型別 -> [(卡號, fn(game, batch, owner, slot, event))]
-TRIGGERS: dict[str, list[tuple[str, Callable]]] = {}
+class Trigger(NamedTuple):
+    """一張卡的事件型觸發器。when.test(game, ctx):這個事件是否使它誘發(收集時判斷,不執行效果);
+    handler(game, batch, owner, slot, ev):解決效果。"""
+    number: str
+    when: Any
+    handler: Callable
+
+
+# [IN PLAY] 事件型觸發器: 事件型別 -> [Trigger]
+TRIGGERS: dict[str, list[Trigger]] = {}
 # 效果樹會停下(Choose / Coin)的觸發器卡號(game-engine「誘發效果的中途決策」)
 SUSPENDING_CARDS: set[str] = set()
 
@@ -252,12 +260,16 @@ def on_play(number: str, *, effect=None):
 
 
 def on_discard(number: str, *, effect=None):
+    if effect is not None and effect.may_suspend:   # 和場上的誘發效果一起解決(Game.emit_together),停下時要有快照
+        SUSPENDING_CARDS.add(number)
     return _slot_hook(ON_DISCARD, number, "on_discard", effect)
 
 
 def keep_under_on_discard(number: str, *, effect):
     """「このカードが場にある→このカードが捨て札になるとき、下の…を場に残す。そうしたなら…」(M-097):
     疊放頂層的 number 被棄掉時只棄它、留下下層,再執行 effect;被「使えない」擋下時照一般規則整疊棄掉。"""
+    if effect.may_suspend:
+        SUSPENDING_CARDS.add(number)
     return _slot_hook(KEEP_UNDER_ON_DISCARD, number, "keep_under_on_discard", effect)
 
 
@@ -420,13 +432,17 @@ def choice_resolver(key: str):
     return deco
 
 
-def trigger(number: str, event_type: str, *, effect=None):
-    """[IN PLAY] 事件型觸發器:該卡在場上且事件發生時執行。effect= 註冊效果樹(ctx 含 event)。"""
+def trigger(number: str, event_type: str, *, when, effect=None):
+    """[IN PLAY] 事件型觸發器:該卡在場上、事件發生而且 when 成立時誘發。effect= 註冊效果樹(ctx 含 event)。
+    when 是效果文「…とき」「…たびに」的情況;擲硬幣、選擇等解決的內容寫在 effect,不放進 when
+    (引擎靠 when 知道哪些效果同時誘發,game-engine「同時誘發的順序」)。"""
+    if not callable(getattr(when, "test", None)):
+        raise ValueError(f"{number} 的 trigger.{event_type} 須以條件物件提供 when")
     if effect is not None:
         from . import tree
-        legacy = any(n == number for n, _ in TRIGGERS.get(event_type, []))
+        legacy = any(t.number == number for t in TRIGGERS.get(event_type, []))
         handler = tree.register_trigger(number, event_type, effect, legacy)
-        TRIGGERS.setdefault(event_type, []).append((number, handler))
+        TRIGGERS.setdefault(event_type, []).append(Trigger(number, when, handler))
         if effect.may_suspend:   # 解決途中會停下等決策:對局含這張卡時,指令要存快照(engine._suspend_snapshot)
             SUSPENDING_CARDS.add(number)
         return None
@@ -434,9 +450,14 @@ def trigger(number: str, event_type: str, *, effect=None):
     def deco(fn):
         if _tree_claimed(number, f"trigger.{event_type}"):
             raise ValueError(f"{number} 的 trigger.{event_type} 掛鉤已以效果樹註冊")
-        TRIGGERS.setdefault(event_type, []).append((number, fn))
+        TRIGGERS.setdefault(event_type, []).append(Trigger(number, when, fn))
         return fn
     return deco
+
+
+def orderable_cards() -> set[str]:
+    """可能和其他效果同時誘發、要排順序的卡:事件型觸發器與入墓時的效果(game-engine「同時誘發的順序」)。"""
+    return {t.number for regs in TRIGGERS.values() for t in regs} | ON_DISCARD.keys() | KEEP_UNDER_ON_DISCARD.keys()
 
 
 def damage_immunity(number: str, *, check=None):
@@ -470,7 +491,7 @@ def has_passive(number: str | None) -> bool:
         return False
     tables = globals()
     return (any(number in tables[name] for name in PASSIVE_TABLES)
-            or any(n == number for regs in TRIGGERS.values() for n, _ in regs))
+            or any(t.number == number for regs in TRIGGERS.values() for t in regs))
 
 
 # ---------------------------------------------------------------- 純資料登記(不是效果)

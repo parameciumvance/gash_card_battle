@@ -292,7 +292,7 @@ def test_end_phase_order_buttons(page):
     set_pending(page, {"kind": "end_phase_order", "player": p, "source": None, "options": opts})
     buttons = page.locator("#action-bar .choice-prompt .choice-options button")
     names = page.evaluate("[cname('E-041'), cname('E-042')]")
-    assert buttons.all_text_contents() == [f"先解決「{names[0]}」", f"先解決「{names[1]}」"]
+    assert buttons.all_text_contents() == [f"先解決「{names[0]}」(E-041)", f"先解決「{names[1]}」(E-042)"]
     buttons.nth(1).click()
     assert sent(page) == [{"type": "choose", "player": p, "value": 1}]
 

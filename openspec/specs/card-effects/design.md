@@ -203,7 +203,7 @@ E-013 / S-057 仍以「擁有者攻擊時消耗」實作:兩張只能在自己�
 
 ### 需要決策的觸發(P-041、M-099)
 
-- P-041、M-099 以 `reg.trigger("…", "pages_turned", effect=When(OpponentTurnedOwnBookBack(), then=…))` 登記。對手實際回翻對手自己的魔書時,當下選擇或擲硬幣,對手的效果在它解決後才繼續。
+- P-041、M-099 以 `reg.trigger("…", "pages_turned", when=OpponentTurnedOwnBookBack(), effect=…)` 登記。對手實際回翻對手自己的魔書時,當下選擇或擲硬幣,對手的效果在它解決後才繼續。
 - 效果樹會停下,所以登記時列入 `reg.SUSPENDING_CARDS`,由快照重跑處理(見 `game-engine/design.md`「誘發效果的中途決策」)。
 - 原本以 `DeferOnOpponentTurnBack` 排定 `deferred` 待命,延後到行動與干擾的詢問都解決後(引擎限制)。使用者 2026-11-27 確認依規則書第 38 頁應當下解決,trigger-suspend-replay 改正。
 - 干擾無效觸發它的行動時,P-041 的傷害、M-099 的翻頁一起還原(使用者 2026-11-28 選定,見 `game-engine/design.md`)。

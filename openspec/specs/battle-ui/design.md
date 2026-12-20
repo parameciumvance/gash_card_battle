@@ -264,6 +264,9 @@ Anim.apply(events, prevState, renderFn, actor)   每批事件排隊,前一批播
   - 本機模式與觀戰視為沒有自己(`selfPlayer()` 為 null)。
   - MP 增減只在 `reason` 為卡號(效果造成)時列出,支付費用不列。
 - **效果來源卡格**(effect-visibility):`effectSource(ev)` 依 `SOURCE_FIELD` 從事件取來源卡號(`source` / `card` / 卡號格式的 `reason`)。來源卡與目前卡片格的卡不同時另起卡片格(標題「效果生效」,`effect_blocked` 為「效果被擋下」),不經 `actor` 的不利過濾;相同時併入。常駐效果、待命 / ステイ與戰鬥後附加效果的事件本來就帶來源,所以不需要新的「效果發動」事件;P-013 因自己的行動觸發時原本只是一行併在別格的文字,玩家沒發現。`Anim.timeline` 匯出供測試直接驗證分格。
+- **誘發的效果**(simultaneous-trigger-order):`trigger_resolving` 另起卡片格並記在 `announced`,同一張卡之後的結果不再另起,所以擲硬幣之前就看得到來源卡,而且只聚焦一次。
+  - 含 `trigger_resolving` 的批次,效果造成的 `pages_turned` 與 `mp_changed` 放進所屬格的 `step.fx`(沒有格子時自成 `fx` 格),聚焦後以 `playOverlays` 播放並等 `flowMs`;重繪後不再播。此時盤面還沒重繪,特效只依賴魔書與 MP 的位置。其他批次照舊在重繪後播放。
+  - 順序決策的 `info.cause` 由 `triggerCauseText` 寫成「誘發原因」。
 - **停留時間**:標準 2000ms(只有 pass 的格 1000ms),快為一半。
   - 排隊 ≥ 2 批時自動用快。
   - ≥ 5 批時跳過該批聚焦(最後一批仍播)。

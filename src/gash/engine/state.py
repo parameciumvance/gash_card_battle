@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import random
 from dataclasses import dataclass, field
-from typing import Any, Literal, TypedDict
+from typing import Any, Callable, Literal, NamedTuple, TypedDict
 
 from .cards import CardDef
 
@@ -365,7 +365,14 @@ class GameState:
         return None
 
 
-MAX_TRIGGER_DEPTH = 4  # 被動觸發器遞迴上限(防止入墓/翻頁連鎖失控)
+MAX_TRIGGER_DEPTH = 20   # 誘發的巢狀層數的安全上限:不是規則,超過代表引擎或卡片登記有誤
+
+
+class Triggered(NamedTuple):
+    """一個已經誘發、等待解決的效果。player 為持有者;resolve(batch) 解決它。"""
+    number: str
+    player: int
+    resolve: Callable[[list[dict]], None]
 
 
 class TriggerSuspended(Exception):
@@ -417,6 +424,18 @@ class Game:
     mp_gain_replaced_by: int | None = None
 
     def emit(self, batch: list[dict], type_: str, **payload) -> dict:
+        ev = self._record(batch, type_, payload)
+        self._resolve_triggered(batch, self._collect_triggers([ev]), ev)
+        return ev
+
+    def emit_together(self, batch: list[dict], events: list[tuple[str, dict]],
+                      own_effects: Callable[[], list[Triggered]]) -> None:
+        """一件事產生多個事件、或發生這件事的卡自己也有效果時(魔物入墓):先發出全部事件,再一起收集並解決
+        誘發的效果(game-engine「同時誘發的順序」)。own_effects 在事件發出後呼叫,回傳那些卡自己誘發的效果。"""
+        evs = [self._record(batch, type_, payload) for type_, payload in events]
+        self._resolve_triggered(batch, self._collect_triggers(evs) + own_effects(), evs[0])
+
+    def _record(self, batch: list[dict], type_: str, payload: dict) -> dict:
         ev = {"seq": len(self.events), "type": type_, **payload}
         if type_ == "mp_changed" and payload.get("delta", 0) < 0 and self.state.phase == BATTLE:
             ps = self.state.players[payload["player"]]   # Ex-101:費用與效果的減少都算,只保留本回合
@@ -424,33 +443,68 @@ class Game:
             ps.battle_phase_mp_lost = {turn: ps.battle_phase_mp_lost.get(turn, 0) - payload["delta"]}
         self.events.append(ev)
         batch.append(ev)
-        self._dispatch_triggers(batch, ev)
         return ev
 
-    def _dispatch_triggers(self, batch: list[dict], ev: dict) -> None:
-        """[IN PLAY] 事件型觸發器:場上有註冊此事件型別的卡時執行其 handler;
-        該卡的效果被「使えない」擋下時不執行(觸發當下判斷)。"""
+    def _collect_triggers(self, events: list[dict]) -> list[Triggered]:
+        """[IN PLAY] 這些事件使場上哪些卡誘發。只在這時判斷一次誘發條件與「使えない」,之後輪到時不再檢查。
+        回傳的順序是固定順序:事件、登記順序、玩家 0 再玩家 1、魔物槽。"""
         from .effects import registry as reg
+        from .effects.tree import trigger_context
         from .engine import card_effect_blocked
-        regs = reg.TRIGGERS.get(ev["type"])
-        if not regs or self.state.phase == GAME_OVER:
+        found: list[Triggered] = []
+        if self.state.phase == GAME_OVER:
+            return found
+        for ev in events:
+            for number, when, handler in reg.TRIGGERS.get(ev["type"], ()):
+                for owner in (0, 1):
+                    for slot in self.state.players[owner].slots:
+                        cards = [slot.top] + ([slot.partner] if slot.partner else [])
+                        if number in cards and when.test(self, trigger_context(number, owner, slot, ev)) \
+                                and not card_effect_blocked(self, owner, slot, number):
+                            found.append(Triggered(
+                                number, owner, lambda batch, h=handler, o=owner, s=slot, e=ev: h(self, batch, o, s, e)))
+        return found
+
+    def _resolve_triggered(self, batch: list[dict], effects: list[Triggered], cause: dict) -> None:
+        """逐一解決同時誘發的效果:剩下 2 種以上卡號時由回合玩家選下一個,否則依固定順序。
+        cause 是使它們誘發的事件(一件事有多個事件時取第一個),給畫面說明正在處理什麼。
+        每個效果解決前發出 trigger_resolving,畫面以它聚焦來源卡,再演出效果的結果。
+        途中新誘發的效果在 resolve 內部的 emit 解決完,才回到這裡剩下的。"""
+        if not effects:
             return
         if self._trigger_depth >= MAX_TRIGGER_DEPTH:
-            return  # 超出深度:安全丟棄(規則上不應發生的連鎖)
+            raise RuntimeError(f"誘發的效果巢狀超過 {MAX_TRIGGER_DEPTH} 層:{effects[0].number}")
+        effects = list(effects)
         self._trigger_depth += 1
         try:
-            for number, handler in regs:
-                for owner in (0, 1):
-                    for slot in list(self.state.players[owner].slots):
-                        if self.state.phase == GAME_OVER:
-                            return
-                        cards = [slot.top] + ([slot.partner] if slot.partner else [])
-                        if number in cards and not card_effect_blocked(self, owner, slot, number):
-                            before = self.state.pending
-                            handler(self, batch, owner, slot, ev)
-                            self._settle_nested_choices(batch, before)
+            while effects and self.state.phase != GAME_OVER:
+                numbers = list(dict.fromkeys(e.number for e in effects))
+                number = numbers[0] if len(numbers) == 1 else self._ask_trigger_order(batch, numbers, cause)
+                effect = next(e for e in effects if e.number == number)
+                effects.remove(effect)
+                self._record(batch, "trigger_resolving", {"player": effect.player, "card": number})
+                before = self.state.pending
+                effect.resolve(batch)
+                self._settle_nested_choices(batch, before)
         finally:
             self._trigger_depth -= 1
+
+    def _ask_trigger_order(self, batch: list[dict], numbers: list[str], cause: dict) -> str:
+        """由回合玩家選下一個要解決的卡號。重跑中有錄下的答案就直接套用,否則中止目前的指令。"""
+        from .engine import IllegalCommand
+        st = self.state
+        before = st.pending
+        options = [{"value": n, "label": "end_phase_effect", "card": n} for n in numbers]
+        st.pending = PendingChoice(kind="effect_order", player=st.turn_player, options=options,
+                                   info={"cause": dict(cause)})
+        self.emit(batch, "choice_required", kind="effect_order", player=st.turn_player, options=options)
+        if not self.replay_answers:
+            raise TriggerSuspended()
+        value = self.replay_answers.pop(0)
+        if value not in numbers:
+            raise IllegalCommand("choose.invalid", "須選擇要先解決的效果")
+        st.pending = before
+        return value
 
     def _settle_nested_choices(self, batch: list[dict], before) -> None:
         """誘發效果建立了新的決策:重跑中有錄下的答案就直接套用,否則中止目前的指令。
