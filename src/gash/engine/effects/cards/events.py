@@ -8,6 +8,7 @@ from ...state import (
 )
 from .. import registry as reg
 from ..tree import (
+    EffectUsable,
     AnyInjuredMamodo, DeployMamodoFromDiscard, DiscardUpperCards, GainMpPerTalliedHeads, GiveMpThenScheduleReturn,
     GuardChosenPartnerThisGame, HealAllMamodoBothSides, LockOpponentFieldCards, MamodoDiscardedThisTurn, NoTailsYet,
     OpponentMamodoWithoutPartner, OpponentStackedMamodo, OwnMpAmounts, ReduceOwnThenOpponentMp, RepeatWhile,
@@ -368,7 +369,7 @@ reg.event("E-047", when=opponent_has_mamodo, effect=Choose(
 reg.event("E-048", effect=AddPowerPerOwnMamodo(amount=1000, duration=DUR_UNTIL_END_NEXT_TURN))
 
 reg.event("E-049", effect=Choose(
-    EffectOptions((("plus", "both_mp_plus_2", None), ("minus", "both_mp_minus_2", None))),
+    EffectOptions((("plus", "both_mp_plus_2", None), ("minus", "both_mp_minus_2", EffectUsable("reduce_mp")))),
     bind="mode", prompt="pick_effect",
     then=When(
         Bound("mode", "plus"),

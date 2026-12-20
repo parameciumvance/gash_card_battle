@@ -143,10 +143,23 @@ def _page_lock(game, table, holders) -> str | None:
     return next((number for p in holders for number, _s in _field_cards(game, p, table)), None)
 
 
-def turn_pages(game, batch, player, leaves, source, by=None):
+def effect_locked(game, batch, user, category, source) -> bool:
+    """M-115 / M-116 / M-117:user 的效果 source 中 category 類的部分不發生;擋下時發出 effect_blocked。
+    使用時就不能用的效果不會走到這裡,這裡擋的是攻防戰術附帶的效果、常駐效果與放出時的效果。"""
+    from ..engine import effect_lock
+    lock = effect_lock(game, user, category)
+    if lock:
+        game.emit(batch, "effect_blocked", player=user, card=source, slot=None, by=[lock], when=category)
+    return bool(lock)
+
+
+def turn_pages(game, batch, player, leaves, source, by=None, standby=False):
     """效果造成的翻頁(1 張 = 1 對頁),不獲得 MP。翻完即敗。PR-012 在場時,戰鬥階段中不翻(傷害的翻頁不經過這裡)。
-    by 為效果的使用者;是對手時記入 pages_turned_by_opponent(M-084)。"""
+    by 為效果的使用者;是對手時記入 pages_turned_by_opponent(M-084),並受 M-116 限制;standby 為已使用、待命中的效果
+    的解決,不再受 M-116 限制。"""
     from ..engine import _game_over
+    if by is not None and by != player and not standby and effect_locked(game, batch, by, "turn_book", source):
+        return
     lock = _page_lock(game, reg.BLOCK_EFFECT_PAGE_TURN, (0, 1))
     if lock:
         game.emit(batch, "page_turn_restricted", player=player, count=leaves, source=lock)
@@ -167,6 +180,8 @@ def turn_back_pages(game, batch, player, leaves, source) -> int:
     lock = _page_lock(game, reg.BLOCK_TURN_BACK, (1 - player,)) or _page_lock(game, reg.BLOCK_TURN_BACK_EFFECTS, (0, 1))
     if lock:
         game.emit(batch, "page_turn_restricted", player=player, count=-leaves, source=lock)
+        return 0
+    if effect_locked(game, batch, player, "turn_back", source):   # M-117
         return 0
     ps = game.state.players[player]
     actual = min(leaves, max(0, ps.pos // 2))
@@ -217,7 +232,10 @@ def battle_phase_mp_lock(game, player) -> bool:
 
 def reduce_opponent_mp(game, batch, player, amount, source, _counter_level=0) -> int:
     """player 的效果使對手 MP 減少(不低於 0),並記錄為「減少對手 MP」的效果。回傳實際減少量。
-    對手受 P-021 保護時不減少(發出 mp_reduction_prevented),仍算使用了減少對手 MP 的效果。"""
+    對手受 P-021 保護時不減少(發出 mp_reduction_prevented),仍算使用了減少對手 MP 的效果。
+    M-115 使這部分不能使用時不減少,也不算使用過。"""
+    if effect_locked(game, batch, player, "reduce_mp", source):
+        return 0
     mark_opp_mp_reduced(game, player)
     if amount > 0 and mp_guarded(game, 1 - player):
         game.emit(batch, "mp_reduction_prevented", player=1 - player, source=source)
@@ -247,6 +265,8 @@ def mp_counter_after_reduction(game, batch, victim, amount, level=0) -> None:
         return
     card = next((f.card for f in game.state.players[victim].field_cards if f.card in reg.MP_COUNTER), None)
     if card is None:
+        return
+    if effect_locked(game, batch, victim, "reduce_mp", card):   # M-115
         return
     game.emit(batch, "field_card_effect", player=victim, card=card, amount=amount)
     reduce_opponent_mp(game, batch, victim, amount, card, _counter_level=level + 1)

@@ -1,5 +1,4 @@
 - released level 5/16
-  - season6-mamodo-b 石版三體(M-115、M-116、M-117、M-119、M-120):先決定「効果を使えない」的範圍
   - season6-mamodo-c(M-108、M-121、M-123、M-124、M-128、M-129、PR-025)
   - season6-mamodo-d(M-125)
   - season6-partners-events(P-057〜P-070、E-061〜E-070、PR-019〜PR-022)

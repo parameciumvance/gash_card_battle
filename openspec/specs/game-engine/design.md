@@ -536,3 +536,13 @@ Python 的呼叫堆疊不能存進 state,所以誘發效果要決策時,不在�
 - **第 1 頁**:`deck.first_page_blocked(card)` 由登記推導(放出條件、疊放、W 魔物),`validate_deck` 與 `/api/meta` 的 `first_page_blocked` 共用;前端只比對清單。疊放與 W 魔物原本沒有檢查,使用者同意一起修(2026-12-20)。
 - **費用 0 的事件卡**(M-110):`event_use_block` 算出最終費用(`event_cost`,含 M-111 → M-101 → M-098)後判斷,一般使用、任意頁使用與事件卡的干擾(Ex-096)都經過這裡。
 - `reg.opponent_event_cost(..., own_battle_phase=True)`(M-111)只在持有者的戰鬥階段計入。
+
+## 「〇〇効果を使えない」與常駐效果的使用條件(season6-mamodo-b)
+
+- **使用條件**:`reg.in_play_when(number, fn)` 登記常駐效果自己的「この効果は…のとき使える」,由 `_field_cards` 檢查;以 `_field_cards` 查詢的登記表自動適用。不經過它的常駐效果(觸發器、開始階段等)要用時另外接。
+- **效果類別**:`reg.EFFECT_LOCK` 記錄卡號擋哪一類(`reduce_mp` / `turn_book` / `turn_back`)。一個效果含哪幾類由 `tree.restricted_parts(effect_id)` 從節點推導(`_restricted_part`),不逐卡列清單。新增會減對手 MP、翻對手魔書或回翻自己魔書的節點時要歸類,`test_all_nodes_classified` 會抓漏。
+- **兩層**:
+  - 使用時由 `locked_effect_category` 判斷,接在 `event_use_block`、`ability_block`、非戰鬥戰術的使用檢查與 `_collect_triggers`。`Choose(EffectOptions)` 裡的不算,由選項條件 `EffectUsable` 逐項排除。
+  - 解決時由原語 `effect_locked` 擋下並發出 `effect_blocked`(`turn_pages`、`turn_back_pages`、`reduce_opponent_mp`、MJ-006 的反減)。
+- **待命**:`turn_pages(..., standby=True)` 表示已使用的效果在解決,不再受 M-116 限制。攻防戰術排定的待命在排定時判斷,S-153 把結果存在待命的 `turn_lock`,觸發時以 ctx 的 `standby_turn_lock` 傳入。
+- **從魔書放出**(M-120):`deploy_from_book_blocked(game, ctx)` 使各「從自己魔書放出」的選項規格回傳空清單,沒有對象的卡自然不符使用條件。新增這類選項規格時也要接上;`ctx["as_opponent"]`(對手的效果使他放出)不擋。

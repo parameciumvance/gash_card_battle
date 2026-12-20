@@ -430,6 +430,31 @@ def turn_back_effects_blocked(game: Game) -> str | None:
     return next((number for p in (0, 1) for number, _s in _field_cards(game, p, reg.BLOCK_TURN_BACK_EFFECTS)), None)
 
 
+def effect_lock(game: Game, player: int, category: str) -> str | None:
+    """「相手は〇〇効果を使えない」(M-115 / M-116 / M-117):player 不能使用 category 類的效果時,回傳擋下的卡號。"""
+    return next((n for n, _s in _field_cards(game, 1 - player, reg.EFFECT_LOCK) if reg.EFFECT_LOCK[n] == category), None)
+
+
+def locked_effect_category(game: Game, player: int, effect_id: str) -> str | None:
+    """effect_id 的效果內容含 player 目前不能使用的類別時,回傳該類別(整個效果不能使用,比照 M-086)。
+    類別由效果樹的節點推導,見 tree.restricted_parts。"""
+    from .effects.tree import restricted_parts
+    return next((category for category, counts in restricted_parts(effect_id)
+                 if counts(game, player) and effect_lock(game, player, category)), None)
+
+
+EFFECT_LOCK_MESSAGES = {
+    "reduce_mp": "對手的效果使你不能使用減少對手 MP 的效果",
+    "turn_book": "對手的效果使你不能使用翻對手魔書的效果",
+    "turn_back": "對手的效果使你不能使用回翻自己魔書的效果",
+}
+
+
+def deploy_from_book_blocked(game: Game, ctx: dict) -> bool:
+    """M-120:ctx["player"] 不能以自己的卡的效果從魔書放出卡。對手的效果使他放出時(E-027)不擋。"""
+    return not ctx.get("as_opponent") and bool(_field_cards(game, 1 - ctx["player"], reg.BLOCK_DEPLOY_FROM_BOOK))
+
+
 def own_mamodo_discard_blocked(game: Game, player: int) -> bool:
     """P-048:player 不能棄掉自己場上的魔物(對手場上有未被擋下的這類卡)。"""
     return bool(_field_cards(game, 1 - player, reg.BLOCK_OWN_MAMODO_DISCARD))
@@ -528,6 +553,8 @@ def _protect_anyway(game: Game, player: int, slot: MamodoSlot, item: DamageItem 
         target = st.slot_by_uid(item["player"], item.get("slot_uid"))
         return target is not None and shares_name(fam, family(game, target))
 
+    if _field_cards(game, player, reg.PROTECT_ANYWAY):   # M-119
+        return True
     return any(m.kind == "protect_anyway" and m.target_player == player and m.active(st.turn_no)
                and m.target_slot in (None, slot.uid) and covers(m) for m in st.modifiers)
 
@@ -1539,6 +1566,8 @@ _ABILITY_ERRORS = {
     "book_damage_blocked": lambda: IllegalCommand("ability.book_damage_blocked",
                                                   "對手的效果使你不能使用傷害對手魔書的效果(P-053)"),
     "partner_no_discard": lambda: IllegalCommand("ability.partner_no_discard", "這回合不能棄掉搭檔(M-107)"),
+    **{f"{c}_locked": lambda c=c: IllegalCommand(f"ability.{c}_locked", EFFECT_LOCK_MESSAGES[c])   # M-115〜M-117
+       for c in reg.EFFECT_CATEGORIES},
 }
 
 
@@ -1574,6 +1603,9 @@ def ability_block(game: Game, player: int, zone: str, slot: MamodoSlot | None, n
         return "book_damage_blocked"            # P-053
     if turns_book_back(f"{number}:activated") and turn_back_effects_blocked(game):
         return "turn_back_blocked"              # M-086
+    category = locked_effect_category(game, player, f"{number}:activated")
+    if category:
+        return f"{category}_locked"             # M-115 / M-116 / M-117
     if views_opponent_book(game.db[number]) and book_hidden(game, 1 - player):
         return "book_hidden"                    # M-079
     if other_pages_blocked(game, player, number):
@@ -1728,6 +1760,9 @@ def event_use_block(game: Game, player: int, number: str, any_page: Standby | No
         return "event.not_implemented", f"{number} 尚未實作"
     if turns_book_back(f"{number}:event") and turn_back_effects_blocked(game):
         return "event.turn_back_blocked", "戰鬥階段中不能使用回翻魔書的效果(M-086)"
+    category = locked_effect_category(game, player, f"{number}:event")
+    if category:                                    # M-115 / M-116 / M-117
+        return f"event.{category}_locked", EFFECT_LOCK_MESSAGES[category]
     condition = reg.EVENT_CONDITION.get(number)
     if condition and not condition(game, player):
         return "event.condition", "不符合此事件卡的使用條件"
@@ -1790,6 +1825,9 @@ def _use_book_card(game: Game, batch: list[dict], player: int, command: dict) ->
         handler = reg.SPELL_NONBATTLE.get(number)
         if handler is None:
             raise IllegalCommand("spell.not_implemented", f"{number} 尚未實作")
+        category = locked_effect_category(game, player, f"{number}:spell_nonbattle")
+        if category:                                # M-115 / M-116 / M-117
+            raise IllegalCommand(f"spell.{category}_locked", EFFECT_LOCK_MESSAGES[category])
         condition = reg.SPELL_NONBATTLE_CONDITION.get(number)
         if condition and not condition(game, player):
             raise IllegalCommand("spell.condition", "不符合此戰術的使用條件(沒有可選的對象)")
@@ -2895,7 +2933,8 @@ def _run_next_on_attack(game: Game, batch: list[dict]) -> bool:
     game.emit(batch, "standby_resolved", card=sb.source, kind=sb.kind)
     run_effect(game, batch, reg.ON_ATTACK[sb.source][0],
                {"player": sb.owner, "source": sb.source, "self_slot": sb.data.get("slot_uid"),
-                "target": sb.data.get("target"), "target_mamodo": sb.data.get("target_mamodo")})
+                "target": sb.data.get("target"), "target_mamodo": sb.data.get("target_mamodo"),
+                "standby_turn_lock": sb.data.get("turn_lock", "")})   # M-116 在排定時判斷(S-153)
     return True
 
 
@@ -3232,11 +3271,12 @@ def _declare_bonus_preview(game: Game, battle: BattleState, player: int, number:
 
 def _field_cards(game: Game, player: int, table: dict) -> list[tuple[str, MamodoSlot]]:
     """player 場上(魔物頂層與搭檔)登記在 table 的常駐效果卡:[(卡號, 所在 slot)];同卡號多張各列一次,
-    被「使えない」擋下的不列。"""
+    被「使えない」擋下的、自身的使用條件(reg.in_play_when)不成立的不列。"""
     out = []
     for s in game.state.players[player].slots:
         for number in (s.top, *s.partner_cards):
-            if number in table and not card_effect_blocked(game, player, s, number):
+            if number in table and not card_effect_blocked(game, player, s, number) \
+                    and (number not in reg.IN_PLAY_WHEN or reg.IN_PLAY_WHEN[number](game, player, s)):
                 out.append((number, s))
     return out
 
@@ -4527,7 +4567,7 @@ def _thunder_book_flip(game: Game, batch: list[dict], player: int, ctx: DamageCo
             return
         st.standby.remove(sb)
         game.emit(batch, "standby_resolved", card=sb.source, kind=sb.kind)
-        turn_pages(game, batch, player, sb.data.get("leaves", 2), sb.source, by=sb.owner)
+        turn_pages(game, batch, player, sb.data.get("leaves", 2), sb.source, by=sb.owner, standby=True)
 
 
 def _note_damage_dealt(game: Game, ctx: DamageContext, receiver: int) -> None:
@@ -4855,19 +4895,20 @@ def _resolve_end_phase_effect(game: Game, batch: list[dict], effect) -> bool:
             amount = st.players[obj.owner].battle_phase_mp_lost.get(st.turn_no, 0) // 2
         gain_mp(game, batch, obj.owner, amount, source, by=obj.owner)
     elif kind == "end_phase_turn_opponent":   # E-041:效果的翻頁,不獲得 MP,翻完即敗
-        turn_pages(game, batch, 1 - obj.owner, obj.data.get("leaves", 1), source, by=obj.owner)
+        turn_pages(game, batch, 1 - obj.owner, obj.data.get("leaves", 1), source, by=obj.owner, standby=True)
     elif kind == "end_phase_mj12_assault":    # P-054:自己場上 MJ12 達 count 張時翻對手魔書(效果的翻頁,不是傷害)
         mj12 = sum(1 for f in st.players[obj.owner].field_cards if game.db[f.card].type == MJ12)
         if mj12 >= obj.data.get("count", 12):
-            turn_pages(game, batch, 1 - obj.owner, obj.data.get("leaves", 12), source, by=obj.owner)
+            turn_pages(game, batch, 1 - obj.owner, obj.data.get("leaves", 12), source, by=obj.owner, standby=True)
     elif kind == "end_phase_present":       # E-059:對手 MP 3 以上且能被減少時 -3 / 自己 +3,否則翻對手魔書
         from .effects.primitives import mp_guarded, reduce_opponent_mp
         take, opp = obj.data.get("take", 3), 1 - obj.owner
-        if st.players[opp].mp >= take and not mp_guarded(game, opp):
+        if (st.players[opp].mp >= take and not mp_guarded(game, opp)
+                and not effect_lock(game, obj.owner, "reduce_mp")):   # M-115:「MPがへらせないとき」
             actual = reduce_opponent_mp(game, batch, obj.owner, take, source)
             gain_mp(game, batch, obj.owner, actual, source, by=obj.owner)
         else:
-            turn_pages(game, batch, opp, obj.data.get("leaves", 1), source, by=obj.owner)
+            turn_pages(game, batch, opp, obj.data.get("leaves", 1), source, by=obj.owner, standby=True)
     elif kind == "end_phase_discard":       # E-042 / Ex-021:使用時選定的魔物(之後已離場的跳過)
         for player, uid in obj.data.get("slots", []):
             slot = st.slot_by_uid(player, uid)
