@@ -2698,9 +2698,12 @@ function borrowedButtons(p, borrow) {
 function eventButton(p, entry, def, timingBlock) {
   const ps = S.players[p];
   const cost = entry.cost !== undefined ? entry.cost : (def.cost || 0);   // 快照的費用含 M-040 的加成
+  const freeLocked = cost === 0                                            // M-110:不能使用費用 0 的事件卡
+    && (S.effects || []).some((e) => e.kind === "free_event_lock" && e.target_player === p);
   const blocked = timingBlock ? timingBlock
     : ps.events_exhausted ? t("ui.used")
     : entry.condition_ok === false ? t("ui.condition")
+    : freeLocked ? t("error.event.free_cost_blocked")
     : cost > ps.mp ? mpReason(p, cost)
     : (def.ad === "A" && p !== S.turn_player) ? t("ui.spell.own_turn")
     : (def.ad === "D" && p === S.turn_player) ? t("ui.spell.other_turn") : null;
@@ -3475,6 +3478,8 @@ function choiceLabel(opt, results) {
     case "pay_reflip": return t("choice.pay_reflip");
     case "stop": return t("choice.stop");
     case "skip": return t("choice.skip");
+    case "pick_none": return t("choice.pick_none");                         // M-118:選任意張,還沒選
+    case "pick_done": return t("choice.pick_done", { n: opt.count });
     case "jammer_use": {   // 多張ジャマー可用時同時列出(named):前面加上ジャマー的卡名
       const text = t(opt.event ? "choice.jammer_use.event" : opt.redo ? "choice.jammer_use.redo"
         : opt.coin ? "choice.jammer_use.coin" : opt.discard ? "choice.jammer_use.discard" : "choice.jammer_use",
@@ -3536,7 +3541,16 @@ function choosePick(value) {
     onpick(value);
     return;
   }
-  send({ type: "choose", player: PICK.player, value });
+  const submit = () => send({ type: "choose", player: PICK.player, value });
+  const opt = value === null && S.pending && (S.pending.options || []).find((o) => o.value === null);
+  if (opt && opt.label === "pick_none") {      // 一張都沒選就要結束:先確認(battle-ui「一張都沒選就結束選擇時先確認」)
+    showDialog(t("ui.pick_none.confirm"), [
+      { label: t("ui.pick_none.yes"), onpick: submit },
+      { label: t("ui.pick_none.back"), onpick: () => {} },
+    ]);
+    return;
+  }
+  submit();
 }
 
 // 實例是否為可選目標:回傳選項值,不是時 undefined

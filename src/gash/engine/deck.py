@@ -2,7 +2,7 @@
 
 構築規則(rule3.md「魔書檔案夾」):
 - 32 頁全部放入卡片
-- 第 1 頁為魔物卡、最後一頁為戰術卡
+- 第 1 頁為魔物卡、最後一頁為戰術卡;第 1 頁在準備階段放到空的場上,需要場上已有魔物的不行
 - 中級卡放在第 12 頁以後、上級卡放在第 22 頁以後
 - 相同編號最多 4 張
 - 魔物卡合計最多 8 張
@@ -38,6 +38,14 @@ class Deck:
     pages: tuple[str, ...]  # pages[i] = 第 i+1 頁的卡號
 
 
+def first_page_blocked(card: CardDef) -> bool:
+    """準備階段放不出來的魔物:場上還沒有魔物,所以疊放的魔物、W 魔物、「自分の魔物2体がいるとき場に出せる」
+    (M-126)不能放在第 1 頁。"""
+    from .effects import registry as reg   # 延遲匯入,避免循環;匯入 effects 套件即登記全部卡片
+    return card.type == MAMODO and (
+        bool(card.w_names) or card.number in reg.STACK_ON or reg.PLAY_REQUIRES_MAMODO.get(card.number, 0) > 0)
+
+
 def validate_deck(pages: list[str], db: dict[str, CardDef], season: int | None = None) -> None:
     """season 有指定時,另外拒絕不屬於該賽季可用範圍的卡(deck.season)。"""
     if len(pages) != BOOK_SIZE:
@@ -54,6 +62,8 @@ def validate_deck(pages: list[str], db: dict[str, CardDef], season: int | None =
             raise DeckError("deck.season", f"第 {season} 賽季不能使用: {', '.join(beyond)}")
     if db[pages[0]].type != MAMODO:
         raise DeckError("deck.first_page", f"第 1 頁須為魔物卡,實際為 {pages[0]}")
+    if first_page_blocked(db[pages[0]]):
+        raise DeckError("deck.first_page_condition", f"第 1 頁的魔物要場上已有魔物才能放出: {pages[0]}")
     if db[pages[-1]].type != SPELL:
         raise DeckError("deck.last_page", f"最後一頁須為戰術卡,實際為 {pages[-1]}")
     for i, number in enumerate(pages, start=1):

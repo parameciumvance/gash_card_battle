@@ -76,7 +76,7 @@ def test_meta_reports_runtime(monkeypatch):
         stats.record_npc(0.02, room="R9", level="normal")
     monkeypatch.setattr(api, "STATS", stats)
     meta = TestClient(api.app).get("/api/meta").json()
-    assert set(meta) == {"assets", "version", "runtime"}
+    assert set(meta) == {"assets", "version", "runtime", "first_page_blocked"}
     npc = meta["runtime"]["npc_decide"]
     assert npc["count"] == 3 and npc["p50_ms"] == 20 and npc["max_ms"] == 20
     assert "R9" not in str(meta["runtime"])                                # 不含房號

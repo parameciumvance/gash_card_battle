@@ -22,7 +22,7 @@ from pydantic import BaseModel
 from ..announcement import AnnouncementError, parse_announcement
 from ..engine.awaiting import awaited_player, default_command
 from ..engine.cards import DATA_DIR, card_db
-from ..engine.deck import DeckError, deck_warnings, load_deck, validate_deck
+from ..engine.deck import DeckError, deck_warnings, first_page_blocked, load_deck, validate_deck
 from ..engine.seasons import deck_season, default_season, selectable_seasons
 from ..engine.engine import IllegalCommand, end_game, new_game, submit
 from ..engine.state import BOOK_SIZE, GAME_OVER, Game
@@ -411,6 +411,7 @@ async def get_meta():
             "install_dir": str(ASSETS.dir),
         },
         "version": app_version(),
+        "first_page_blocked": [n for n, c in card_db().items() if first_page_blocked(c)],   # 構築規則:不能放第 1 頁
         "runtime": STATS.snapshot(),   # NPC 思考與事件迴圈延遲的統計(不含對局資訊)
     }
 
